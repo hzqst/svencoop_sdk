@@ -39,6 +39,9 @@
 
 #define SF_GLOBAL_SET			1	// Set global state to initial state on spawn
 
+#define SF_SPARK_TOGGLE			32
+#define SF_SPARK_START_ON		64
+
 class CEnvGlobal : public CPointEntity
 {
 public:
@@ -1300,9 +1303,9 @@ void CEnvSpark::Spawn(void)
 	SetThink( NULL );
 	SetUse( NULL );
 
-	if (FBitSet(pev->spawnflags, 32)) // Use for on/off
+	if (FBitSet(pev->spawnflags, SF_SPARK_TOGGLE)) // Use for on/off
 	{
-		if (FBitSet(pev->spawnflags, 64)) // Start on
+		if (FBitSet(pev->spawnflags, SF_SPARK_START_ON)) // Start on
 		{
 			SetThink(&CEnvSpark::SparkThink);	// start sparking
 			SetUse(&CEnvSpark::SparkStop);		// set up +USE to stop sparking

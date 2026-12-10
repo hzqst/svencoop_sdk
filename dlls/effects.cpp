@@ -204,13 +204,13 @@ void CBeam::Precache( void )
 
 void CBeam::SetStartEntity( int entityIndex ) 
 { 
-	pev->sequence = (entityIndex & 0x0FFF) | ((pev->sequence&0xF000)<<12); 
+	pev->sequence = (entityIndex & BEAM_ENTITY_MASK) | ((pev->sequence&BEAM_PACKED_ATTACHMENT_MASK)<<BEAM_ATTACHMENT_SHIFT);
 	pev->owner = g_engfuncs.pfnPEntityOfEntIndex( entityIndex );
 }
 
 void CBeam::SetEndEntity( int entityIndex ) 
 { 
-	pev->skin = (entityIndex & 0x0FFF) | ((pev->skin&0xF000)<<12); 
+	pev->skin = (entityIndex & BEAM_ENTITY_MASK) | ((pev->skin&BEAM_PACKED_ATTACHMENT_MASK)<<BEAM_ATTACHMENT_SHIFT);
 	pev->aiment = g_engfuncs.pfnPEntityOfEntIndex( entityIndex );
 }
 

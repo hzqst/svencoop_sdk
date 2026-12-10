@@ -1738,7 +1738,7 @@ void Custom_Encode( struct delta_s *pFields, const unsigned char *from, const un
 	f = (entity_state_t *)from;
 	t = (entity_state_t *)to;
 
-	beamType = t->rendermode & 0x0f;
+	beamType = t->rendermode & BEAM_TYPE_MASK;
 		
 	if ( beamType != BEAM_POINTS && beamType != BEAM_ENTPOINT )
 	{

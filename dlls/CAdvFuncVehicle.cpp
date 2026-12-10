@@ -12,6 +12,13 @@
 #define SF_ADVVEHICLE_ALWAYS_DRIFT 32
 #define SF_ADVVEHICLE_NO_REPAIR 256
 
+#define SF_ADVVEHICLE_CONTROL_STEER 1
+#define SF_ADVVEHICLE_CONTROL_FORWARD 2
+#define SF_ADVVEHICLE_CONTROL_BACKWARD 4
+#define SF_ADVVEHICLE_CONTROL_VERTICAL 8
+#define SF_ADVVEHICLE_CONTROL_ALL ( SF_ADVVEHICLE_CONTROL_STEER | SF_ADVVEHICLE_CONTROL_FORWARD | SF_ADVVEHICLE_CONTROL_BACKWARD | SF_ADVVEHICLE_CONTROL_VERTICAL )
+#define SF_ADVVEHICLE_ATTACHMENT_ROTATE 1
+
 bool VehicleEdictValid( edict_t *entity )
 {
 	return entity && !entity->free && OFFSET( entity ) != 0;
@@ -255,7 +262,7 @@ void CAdvFuncVehicle::RealSpawn( void )
 	if ( !m_pPlayerSlots )
 	{
 		m_pPlayerSlots = new PlayerSlot;
-		m_pPlayerSlots->m_iControls = 15;
+		m_pPlayerSlots->m_iControls = SF_ADVVEHICLE_CONTROL_ALL;
 		m_pPlayerSlots->m_pData = new Vector( 0, 0, 100 );
 		m_pPlayerSlots->m_pNext = NULL;
 	}
@@ -489,7 +496,7 @@ void CAdvFuncVehicle::PlaceAttachements( AnythingSlot *slot )
 		entity->pev->origin = pev->origin + *slot->m_pData;
 		UTIL_RotateVector( &entity->pev->origin, pev->angles, pev->origin, false );
 
-		if ( slot->m_iFlags & 1 )
+		if ( slot->m_iFlags & SF_ADVVEHICLE_ATTACHMENT_ROTATE )
 		{
 			entity->pev->avelocity = pev->avelocity;
 			entity->pev->angles = pev->angles;
@@ -775,7 +782,7 @@ void CAdvFuncVehicle::PlayerUse( CBasePlayer *player, int useType, int buttons )
 		return;
 	}
 
-	if ( slot->m_iControls & 1 )
+	if ( slot->m_iControls & SF_ADVVEHICLE_CONTROL_STEER )
 	{
 		if ( buttons & IN_MOVELEFT )
 		{
@@ -791,7 +798,7 @@ void CAdvFuncVehicle::PlayerUse( CBasePlayer *player, int useType, int buttons )
 			}
 		}
 
-		if ( ( slot->m_iControls & 1 ) && ( buttons & IN_MOVERIGHT ) )
+		if ( ( slot->m_iControls & SF_ADVVEHICLE_CONTROL_STEER ) && ( buttons & IN_MOVERIGHT ) )
 		{
 			if ( useType == USE_OFF )
 			{
@@ -806,7 +813,7 @@ void CAdvFuncVehicle::PlayerUse( CBasePlayer *player, int useType, int buttons )
 		}
 	}
 
-	if ( ( slot->m_iControls & 2 ) && ( buttons & IN_FORWARD ) )
+	if ( ( slot->m_iControls & SF_ADVVEHICLE_CONTROL_FORWARD ) && ( buttons & IN_FORWARD ) )
 	{
 		if ( useType == USE_OFF )
 		{
@@ -820,7 +827,7 @@ void CAdvFuncVehicle::PlayerUse( CBasePlayer *player, int useType, int buttons )
 		}
 	}
 
-	if ( ( slot->m_iControls & 4 ) && ( buttons & IN_BACK ) )
+	if ( ( slot->m_iControls & SF_ADVVEHICLE_CONTROL_BACKWARD ) && ( buttons & IN_BACK ) )
 	{
 		if ( useType == USE_OFF )
 		{
@@ -834,7 +841,7 @@ void CAdvFuncVehicle::PlayerUse( CBasePlayer *player, int useType, int buttons )
 		}
 	}
 
-	if ( slot->m_iControls & 8 )
+	if ( slot->m_iControls & SF_ADVVEHICLE_CONTROL_VERTICAL )
 	{
 		if ( buttons & IN_JUMP )
 		{
@@ -850,7 +857,7 @@ void CAdvFuncVehicle::PlayerUse( CBasePlayer *player, int useType, int buttons )
 			}
 		}
 
-		if ( ( slot->m_iControls & 8 ) && ( buttons & IN_DUCK ) )
+		if ( ( slot->m_iControls & SF_ADVVEHICLE_CONTROL_VERTICAL ) && ( buttons & IN_DUCK ) )
 		{
 			if ( useType == USE_OFF )
 			{
@@ -919,7 +926,7 @@ void CAdvFuncVehicle::ControlSteer( void )
 
 	while ( ( player = GetDriver( player ) ) != NULL )
 	{
-		if ( player->m_pVehicleSlot->m_iControls & 1 )
+		if ( player->m_pVehicleSlot->m_iControls & SF_ADVVEHICLE_CONTROL_STEER )
 		{
 			m_flCurrentTurnSpeed = player->pev->avelocity.y * 0.1;
 			player->pev->angles.y = pev->angles.y;

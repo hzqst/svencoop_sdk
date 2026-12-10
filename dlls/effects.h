@@ -15,6 +15,7 @@
 #ifndef EFFECTS_H
 #define EFFECTS_H
 
+#include "customentity.h"
 #include "TypedEntityHandle.h"
 
 #define SF_BEAM_STARTON			0x0001
@@ -125,15 +126,15 @@ public:
 
 	// These functions are here to show the way beams are encoded as entities.
 	// Encoding beams as entities simplifies their management in the client/server architecture
-	inline void	SetType( int type ) { pev->rendermode = (pev->rendermode & 0xF0) | (type&0x0F); }
-	inline void	SetFlags( int flags ) { pev->rendermode = (pev->rendermode & 0x0F) | (flags&0xF0); }
+	inline void	SetType( int type ) { pev->rendermode = (pev->rendermode & BEAM_FLAGS_MASK) | (type&BEAM_TYPE_MASK); }
+	inline void	SetFlags( int flags ) { pev->rendermode = (pev->rendermode & BEAM_TYPE_MASK) | (flags&BEAM_FLAGS_MASK); }
 	inline void SetStartPos( const Vector& pos ) { pev->origin = pos; }
 	inline void SetEndPos( const Vector& pos ) { pev->angles = pos; }
 	void SetStartEntity( int entityIndex );
 	void SetEndEntity( int entityIndex );
 
-	inline void SetStartAttachment( int attachment ) { pev->sequence = (pev->sequence & 0x0FFF) | ((attachment&0xF)<<12); }
-	inline void SetEndAttachment( int attachment ) { pev->skin = (pev->skin & 0x0FFF) | ((attachment&0xF)<<12); }
+	inline void SetStartAttachment( int attachment ) { pev->sequence = (pev->sequence & BEAM_ENTITY_MASK) | ((attachment&BEAM_ATTACHMENT_MASK)<<BEAM_ATTACHMENT_SHIFT); }
+	inline void SetEndAttachment( int attachment ) { pev->skin = (pev->skin & BEAM_ENTITY_MASK) | ((attachment&BEAM_ATTACHMENT_MASK)<<BEAM_ATTACHMENT_SHIFT); }
 
 	inline void SetTexture( int spriteIndex ) { pev->modelindex = spriteIndex; }
 	inline void SetWidth( int width ) { pev->scale = width; }
@@ -143,10 +144,10 @@ public:
 	inline void SetFrame( float frame ) { pev->frame = frame; }
 	inline void SetScrollRate( int speed ) { pev->animtime = speed; }
 
-	inline int	GetType( void ) { return pev->rendermode & 0x0F; }
-	inline int	GetFlags( void ) { return pev->rendermode & 0xF0; }
-	inline int	GetStartEntity( void ) { return pev->sequence & 0xFFF; }
-	inline int	GetEndEntity( void ) { return pev->skin & 0xFFF; }
+	inline int	GetType( void ) { return pev->rendermode & BEAM_TYPE_MASK; }
+	inline int	GetFlags( void ) { return pev->rendermode & BEAM_FLAGS_MASK; }
+	inline int	GetStartEntity( void ) { return pev->sequence & BEAM_ENTITY_MASK; }
+	inline int	GetEndEntity( void ) { return pev->skin & BEAM_ENTITY_MASK; }
 
 	const Vector &GetStartPos( void );
 	const Vector &GetEndPos( void );

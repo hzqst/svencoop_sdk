@@ -3624,10 +3624,10 @@ bool SV_movestep( edict_t *ent, Vector vecMove, bool relink, edict_t *pentTarget
 		Vector vecFeet = tr.vecEndPos + Vector( 0, 0, ent->v.mins.z + 1 );
 
 		// the contents are masked with ~2 here, which no engine contents value passes
-		if ( ( ent->v.flags & FL_SWIM ) && ent->v.waterlevel <= 1 && !( UTIL_PointContents( vecFeet ) & ~2 ) )
+		if ( ( ent->v.flags & FL_SWIM ) && ent->v.waterlevel <= 1 && !( UTIL_PointContents( vecFeet ) & CONTENTS_WATER ) )
 			return false;
 
-		if ( ( ent->v.flags & FL_FLY ) && ent->v.waterlevel == 0 && ( UTIL_PointContents( vecFeet ) & ~2 ) )
+		if ( ( ent->v.flags & FL_FLY ) && ent->v.waterlevel == 0 && ( UTIL_PointContents( vecFeet ) & CONTENTS_WATER ) )
 			return false;
 
 		if ( tr.flFraction != 1.0 )

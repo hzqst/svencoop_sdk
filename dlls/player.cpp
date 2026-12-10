@@ -1464,7 +1464,7 @@ void CBasePlayer::PlayerDeathThink(void)
 
 	if (pev->deadflag != DEAD_RESPAWNABLE )
 	{
-		if ( !( m_afPhysicsFlags & ( PFLAG_OBSERVER | 0x100 ) ) && g_pGameRules->FPlayerCanRespawn( this ) )
+		if ( !( m_afPhysicsFlags & ( PFLAG_OBSERVER | PFLAG_CAMERA_FORCE_VIEW ) ) && g_pGameRules->FPlayerCanRespawn( this ) )
 		{
 			m_fDeadTime = gpGlobals->time;
 			pev->deadflag = DEAD_RESPAWNABLE;
@@ -1495,7 +1495,7 @@ void CBasePlayer::PlayerDeathThink(void)
 		}
 	}
 
-	if ( g_pGameRules->IsMultiplayer() && gpGlobals->time > deadline + 1 && !(m_afPhysicsFlags & ( PFLAG_OBSERVER | 0x100 ) ) )
+	if ( g_pGameRules->IsMultiplayer() && gpGlobals->time > deadline + 1 && !(m_afPhysicsFlags & ( PFLAG_OBSERVER | PFLAG_CAMERA_FORCE_VIEW ) ) )
 		StartDeathCam();
 
 	if ( !(CBaseEntity *) m_hSpawnPoint )

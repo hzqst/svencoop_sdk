@@ -2082,7 +2082,7 @@ int CRobotGrunt::TakeDamage( entvars_t *inflictor, entvars_t *attacker, float da
 				m_fShockActive = true;
 			}
 		}
-		else if ( entity && inflictor && !( inflictor->spawnflags & 0x2000 ) )
+		else if ( entity && inflictor && !( inflictor->spawnflags & SF_DODAMAGE ) )
 		{
 			entity->TakeDamage( pev, pev, 25, DMG_SHOCK );
 			damage = 0.01f;

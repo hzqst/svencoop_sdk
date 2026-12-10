@@ -17,6 +17,12 @@
 #define SF_KINGPIN_NO_ROUTE_TELEPORT		0x400
 #define SF_TRIGGER_HURT_CLIENTONLYTOUCH	32
 
+#define KINGPIN_RESTORE_RENDER_MODE 1
+#define KINGPIN_RESTORE_RENDER_FX 2
+#define KINGPIN_RESTORE_RENDER_AMOUNT 4
+#define KINGPIN_RESTORE_RENDER_COLOR 8
+#define KINGPIN_RESTORE_RENDER_ALL ( KINGPIN_RESTORE_RENDER_MODE | KINGPIN_RESTORE_RENDER_FX | KINGPIN_RESTORE_RENDER_AMOUNT | KINGPIN_RESTORE_RENDER_COLOR )
+
 extern cvar_t sk_kingpin_health;
 extern cvar_t sk_kingpin_lightning;
 extern cvar_t sk_kingpin_tele_blast;
@@ -388,21 +394,21 @@ void CKingpin::ResolveRenderProps( void )
 		pev->renderamt = m_flShieldCharge;
 		pev->rendercolor = Vector( 100, 100, 255 );
 
-		if ( m_iRestoreRenderFlags & 1 )
+		if ( m_iRestoreRenderFlags & KINGPIN_RESTORE_RENDER_MODE )
 			pev->rendermode = m_iRestoreRenderMode;
 	}
 	else
 	{
-		if ( m_iRestoreRenderFlags & 1 )
+		if ( m_iRestoreRenderFlags & KINGPIN_RESTORE_RENDER_MODE )
 			pev->rendermode = m_iRestoreRenderMode;
 
-		if ( m_iRestoreRenderFlags & 2 )
+		if ( m_iRestoreRenderFlags & KINGPIN_RESTORE_RENDER_FX )
 			pev->renderfx = m_iRestoreRenderFX;
 
-		if ( m_iRestoreRenderFlags & 4 )
+		if ( m_iRestoreRenderFlags & KINGPIN_RESTORE_RENDER_AMOUNT )
 			pev->renderamt = m_flRestoreRenderAmount;
 
-		if ( m_iRestoreRenderFlags & 8 )
+		if ( m_iRestoreRenderFlags & KINGPIN_RESTORE_RENDER_COLOR )
 			pev->rendercolor = m_vecRestoreRenderColor;
 	}
 }
@@ -541,7 +547,7 @@ void CKingpin::Spawn( void )
 	m_iRestoreRenderFX = pev->renderfx;
 	m_flRestoreRenderAmount = pev->renderamt;
 	m_vecRestoreRenderColor = pev->rendercolor;
-	m_iRestoreRenderFlags = 15;
+	m_iRestoreRenderFlags = KINGPIN_RESTORE_RENDER_ALL;
 	m_fShieldEnabled = false;
 	m_flShieldCharge = 255;
 	m_fShieldRendered = false;

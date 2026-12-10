@@ -2,6 +2,7 @@
 #include "util.h"
 #include "cbase.h"
 #include "monsters.h"
+#include "squadmonster.h"
 #include "saverestore.h"
 #include "squadmaker.h"
 #include "EntityHandle.h"
@@ -434,7 +435,7 @@ edict_t *CSquadMaker::SpawnActualMonster( void )
 		vars->netname = AllocStringLocal( STRING( m_iszSquadName ) );
 
 	if ( m_bSquadLeader )
-		vars->spawnflags |= 0x20;
+		vars->spawnflags |= SF_SQUADMONSTER_LEADER;
 
 	if ( m_bGag )
 		vars->spawnflags |= SF_MONSTER_GAG;

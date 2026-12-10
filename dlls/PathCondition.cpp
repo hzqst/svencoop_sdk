@@ -8,6 +8,8 @@
 #include "CASDocumentation.h"
 #include "ASBaseEntity.h"
 
+#define SF_PATH_CONDITION_CONTROLLER_START_OFF 1
+
 LINK_ENTITY_TO_CLASS( path_condition, CPathCondition );
 LINK_ENTITY_TO_CLASS( path_condition_controller, CPathConditionController );
 
@@ -64,7 +66,7 @@ CPathWaypoint *CPathCondition::GetStartingPoint( void )
 
 void CPathConditionController::Spawn( void )
 {
-	m_fEnabled = !( pev->spawnflags & 1 );
+	m_fEnabled = !( pev->spawnflags & SF_PATH_CONDITION_CONTROLLER_START_OFF );
 
 	if ( FStringNull( pev->targetname ) )
 	{

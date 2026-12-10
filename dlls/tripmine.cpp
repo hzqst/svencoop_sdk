@@ -39,6 +39,7 @@ bool TripmineClassicMode( void )
 }
 
 #define	TRIPMINE_PRIMARY_VOLUME		450
+#define SF_TRIPMINE_POWERUP_FAST		1
 
 
 
@@ -146,7 +147,7 @@ void CTripmineGrenade::Spawn( const char *model )
 	UTIL_SetSize( pev, Vector( -8, -8, -8 ), Vector( 8, 8, 8 ) );
 	UTIL_SetOrigin( pev, pev->origin );
 	m_fSolid = false;
-	m_flPowerUp = gpGlobals->time + ( ( pev->spawnflags & 1 ) ? 1.0 : 2.5 );
+	m_flPowerUp = gpGlobals->time + ( ( pev->spawnflags & SF_TRIPMINE_POWERUP_FAST ) ? 1.0 : 2.5 );
 
 	if ( pev->owner )
 	{

@@ -32,6 +32,10 @@
 
 #define SF_DOOR_NO_LINK_CHECKING 1024
 
+#define DOOR_OPEN_PUSHABLES 1
+#define DOOR_OPEN_NO_CLIENTS 2
+#define DOOR_OPEN_OTHER_ENTITIES 4
+
 extern void SetMovedir(entvars_t* ev);
 extern Vector g_vecAttackDir;
 
@@ -1186,7 +1190,7 @@ void CBaseDoor::DoorTouch( CBaseEntity *pevToucher )
 		return;
 	}
 
-	bool canOpen = ( ( m_iOpenFlags & 1 ) && FClassnameIs( pevToucher->pev, "func_pushable" ) ) || ( !( m_iOpenFlags & 2 ) && pevToucher->IsNetClient() ) || ( ( m_iOpenFlags & 4 ) && !pevToucher->IsNetClient() && !FClassnameIs( pevToucher->pev, "func_pushable" ) );
+	bool canOpen = ( ( m_iOpenFlags & DOOR_OPEN_PUSHABLES ) && FClassnameIs( pevToucher->pev, "func_pushable" ) ) || ( !( m_iOpenFlags & DOOR_OPEN_NO_CLIENTS ) && pevToucher->IsNetClient() ) || ( ( m_iOpenFlags & DOOR_OPEN_OTHER_ENTITIES ) && !pevToucher->IsNetClient() && !FClassnameIs( pevToucher->pev, "func_pushable" ) );
 
 	// If door is somebody's target, then touching does nothing.
 	// You have to activate the owner (e.g. button).

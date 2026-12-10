@@ -56,6 +56,7 @@ struct PlayerSlot;
 #define		PFLAG_ONGRAPPLE	( 1 << 6 )
 
 #define		PFLAG_CAMERA		( 1<<7 )
+#define		PFLAG_CAMERA_FORCE_VIEW ( 1 << 8 )
 
 // CBasePlayer::SetCheat bits
 #define		PLAYER_CHEAT_GODMODE	( 1<<0 )

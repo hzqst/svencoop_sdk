@@ -8,7 +8,7 @@ struct PlayerSlot
 	PlayerSlot();
 
 	edict_t    *m_pUser;
-	Vector     *m_pData;
+	Vector      m_vecOffset;
 	PlayerSlot *m_pNext;
 	float       m_flEnterTime;
 	float       m_flExitTime;
@@ -28,7 +28,7 @@ struct AnythingSlot
 	AnythingSlot();
 
 	VehicleAttachmentEntity *m_pEntities;
-	Vector                  *m_pData;
+	Vector                   m_vecOffset;
 	AnythingSlot            *m_pNext;
 	int                      m_iFlags;
 	unsigned int             m_Unresolved10;
@@ -40,7 +40,7 @@ struct TireSlot
 	TireSlot();
 
 	edict_t      *m_pEntity;
-	Vector       *m_pData;
+	Vector        m_vecOffset;
 	TireSlot     *m_pNext;
 	unsigned int  m_Unresolved0C;
 	unsigned int  m_Unresolved10;
@@ -50,6 +50,8 @@ class CAdvFuncVehicle : public CBaseEntity
 {
 public:
 	CAdvFuncVehicle();
+	void OnDestroy( void ) override;
+	void ClearSlots( void );
 
 	void Spawn( void );
 	void Precache( void );

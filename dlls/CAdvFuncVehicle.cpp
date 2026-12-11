@@ -77,25 +77,26 @@ LINK_ENTITY_TO_CLASS( info_adv_vehicle_weapon, CVehicleSlot );
 LINK_ENTITY_TO_CLASS( info_adv_vehicle_attachement, CVehicleSlot );
 
 PlayerSlot::PlayerSlot()
-	: m_pUser( NULL ), m_pData( new Vector( 0, 0, 0 ) ), m_pNext( NULL ),
+	: m_pUser( NULL ), m_vecOffset( 0, 0, 0 ), m_pNext( NULL ),
 	  m_flEnterTime( 0 ), m_flExitTime( 0 ), m_pTank( NULL ), m_iControls( 0 ), m_iIndex( 0 )
 {
 }
 
 TireSlot::TireSlot()
-	: m_pEntity( NULL ), m_pData( new Vector( 0, 0, 0 ) ), m_pNext( NULL ),
+	: m_pEntity( NULL ), m_vecOffset( 0, 0, 0 ), m_pNext( NULL ),
 	  m_Unresolved0C( 0 ), m_Unresolved10( 0 )
 {
 }
 
 AnythingSlot::AnythingSlot()
-	: m_pEntities( NULL ), m_pData( new Vector( 0, 0, 0 ) ), m_pNext( NULL ),
+	: m_pEntities( NULL ), m_vecOffset( 0, 0, 0 ), m_pNext( NULL ),
 	  m_iFlags( 0 ), m_Unresolved10( 0 ), m_Unresolved14( 0 )
 {
 }
 
 CAdvFuncVehicle::CAdvFuncVehicle()
-	: m_Unresolved19C( 0, 0, 0 ), m_Unresolved1A8( 0, 0, 0 )
+	: m_pTires( NULL ), m_pPlayerSlots( NULL ), m_pAttachments( NULL ),
+	  m_Unresolved19C( 0, 0, 0 ), m_Unresolved1A8( 0, 0, 0 )
 {
 }
 
@@ -112,6 +113,38 @@ TYPEDESCRIPTION CAdvFuncVehicle::m_SaveData[] =
 };
 
 IMPLEMENT_SAVERESTORE( CAdvFuncVehicle, CBaseEntity );
+
+template<class T>
+static void DeleteVehicleNodes( T *&head )
+{
+	while ( head )
+	{
+		T *next = head->m_pNext;
+		delete head;
+		head = next;
+	}
+}
+
+void CAdvFuncVehicle::ClearSlots( void )
+{
+	for ( PlayerSlot *slot = m_pPlayerSlots; slot; slot = slot->m_pNext )
+	{
+		CBasePlayer *player = dynamic_cast<CBasePlayer *>( VehicleEdictEntity( slot->m_pUser ) );
+		if ( player && player->m_pVehicleSlot == slot )
+			player->m_pVehicleSlot = NULL;
+	}
+	for ( AnythingSlot *slot = m_pAttachments; slot; slot = slot->m_pNext )
+		DeleteVehicleNodes( slot->m_pEntities );
+	DeleteVehicleNodes( m_pAttachments );
+	DeleteVehicleNodes( m_pTires );
+	DeleteVehicleNodes( m_pPlayerSlots );
+}
+
+void CAdvFuncVehicle::OnDestroy( void )
+{
+	ClearSlots();
+	CBaseEntity::OnDestroy();
+}
 
 void CAdvFuncVehicle::Spawn( void )
 {
@@ -263,7 +296,7 @@ void CAdvFuncVehicle::RealSpawn( void )
 	{
 		m_pPlayerSlots = new PlayerSlot;
 		m_pPlayerSlots->m_iControls = SF_ADVVEHICLE_CONTROL_ALL;
-		m_pPlayerSlots->m_pData = new Vector( 0, 0, 100 );
+		m_pPlayerSlots->m_vecOffset = Vector( 0, 0, 100 );
 		m_pPlayerSlots->m_pNext = NULL;
 	}
 
@@ -348,7 +381,6 @@ void CAdvFuncVehicle::RegisterSlot( entvars_t *slot )
 
 	const char *classname = STRING( slot->classname );
 
-	// These stack offsets are stored in the persistent slot nodes
 	if ( FStrEq( classname, "info_adv_vehicle_control" ) )
 	{
 		PlayerSlot *position = new PlayerSlot;
@@ -356,7 +388,7 @@ void CAdvFuncVehicle::RegisterSlot( entvars_t *slot )
 
 		position->m_iControls = slot->spawnflags;
 		position->m_pUser = NULL;
-		position->m_pData = &relative;
+		position->m_vecOffset = relative;
 		position->m_iIndex = (int) slot->health;
 		AddPlayerSlot( position );
 		return;
@@ -368,7 +400,7 @@ void CAdvFuncVehicle::RegisterSlot( entvars_t *slot )
 		Vector relative = slot->origin - pev->origin;
 
 		position->m_pUser = NULL;
-		position->m_pData = &relative;
+		position->m_vecOffset = relative;
 		position->m_iIndex = (int) slot->health;
 		AddPlayerSlot( position );
 		return;
@@ -401,7 +433,7 @@ void CAdvFuncVehicle::RegisterSlot( entvars_t *slot )
 		}
 
 		position->m_pUser = NULL;
-		position->m_pData = &relative;
+		position->m_vecOffset = relative;
 		position->m_pTank->v.solid = SOLID_NOT;
 
 		CFuncTank *tank = static_cast<CFuncTank *>( VehicleEdictEntity( position->m_pTank ) );
@@ -430,7 +462,7 @@ void CAdvFuncVehicle::RegisterSlot( entvars_t *slot )
 			return;
 		}
 
-		position->m_pData = &relative;
+		position->m_vecOffset = relative;
 		PlaceTire( position );
 		position->m_pNext = m_pTires;
 		m_pTires = position;
@@ -462,7 +494,7 @@ void CAdvFuncVehicle::RegisterSlot( entvars_t *slot )
 		}
 
 		position->m_iFlags = slot->spawnflags;
-		position->m_pData = &relative;
+		position->m_vecOffset = relative;
 		PlaceAttachements( position );
 		position->m_pNext = m_pAttachments;
 		m_pAttachments = position;
@@ -493,7 +525,7 @@ void CAdvFuncVehicle::PlaceAttachements( AnythingSlot *slot )
 			continue;
 
 		entity->pev->velocity = pev->velocity;
-		entity->pev->origin = pev->origin + *slot->m_pData;
+		entity->pev->origin = pev->origin + slot->m_vecOffset;
 		UTIL_RotateVector( &entity->pev->origin, pev->angles, pev->origin, false );
 
 		if ( slot->m_iFlags & SF_ADVVEHICLE_ATTACHMENT_ROTATE )
@@ -509,7 +541,7 @@ void CAdvFuncVehicle::PlaceTire( TireSlot *slot )
 	if ( VehicleEdictValid( slot->m_pEntity ) )
 	{
 		slot->m_pEntity->v.velocity = pev->velocity;
-		slot->m_pEntity->v.origin = pev->origin + *slot->m_pData;
+		slot->m_pEntity->v.origin = pev->origin + slot->m_vecOffset;
 		UTIL_RotateVector( &slot->m_pEntity->v.origin, pev->angles, pev->origin, false );
 	}
 }
@@ -519,7 +551,7 @@ void CAdvFuncVehicle::PlaceTank( PlayerSlot *slot )
 	if ( VehicleEdictValid( slot->m_pTank ) )
 	{
 		slot->m_pTank->v.velocity = pev->velocity;
-		slot->m_pTank->v.origin = pev->origin + *slot->m_pData;
+		slot->m_pTank->v.origin = pev->origin + slot->m_vecOffset;
 		UTIL_RotateVector( &slot->m_pTank->v.origin, pev->angles, pev->origin, false );
 	}
 	else
@@ -530,7 +562,7 @@ void CAdvFuncVehicle::PlaceUser( PlayerSlot *slot )
 {
 	if ( VehicleEdictValid( slot->m_pUser ) )
 	{
-		slot->m_pUser->v.origin = pev->origin + *slot->m_pData;
+		slot->m_pUser->v.origin = pev->origin + slot->m_vecOffset;
 		UTIL_RotateVector( &slot->m_pUser->v.origin, pev->angles, pev->origin, false );
 	}
 	else

@@ -297,7 +297,7 @@ void ScorePanel::Update()
 
 	COM_FileBase(gEngfuncs.pfnGetLevelName(), mapName);
 	snprintf(mapLabel, sizeof(mapLabel), "Current map: %s", mapName);
-	m_pCurrentMapLabel->setText(mapLabel);
+	m_pCurrentMapLabel->setText("%s", mapLabel);
 
 	m_iRows = 0;
 	gViewPort->GetAllPlayersInfo();

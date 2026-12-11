@@ -660,10 +660,10 @@ void TeamFortressViewport::CreateCommandMenu()
 	char cCustom[1024];
 	char szLastButtonText[32] = "file start";
 	char *pfile = gEngfuncs.COM_ParseFile(pFile, cCustom);
-	while (cCustom[0] && m_iNumMenus < MAX_MENUS )
+	while (pfile && m_iNumMenus < MAX_MENUS )
 	{
 		// Keep looping until we hit the end of this menu
-		while (cCustom[0] != '}' && cCustom[0])
+		while (pfile && cCustom[0] != '}')
 		{
 			char cText[32], boundKey[32], command[128], map[256] = "";
 			bool iCustom = false, bGetExtraToken = true;
@@ -684,24 +684,32 @@ void TeamFortressViewport::CreateCommandMenu()
 
 				// Get the next token
 				pfile = gEngfuncs.COM_ParseFile(pfile, cCustom);
+				if (!pfile)
+					break;
 			}
 			// See if it's a map
 			else if (!strcmp(cCustom, "MAP") )
 			{
 				// Get the mapname
 				pfile = gEngfuncs.COM_ParseFile(pfile, cCustom);
+				if (!pfile)
+					break;
 				strncpy(map, cCustom, sizeof(map) - 1);
 				map[sizeof(map) -1] = 0;
 
 				// Get the next token
 				pfile = gEngfuncs.COM_ParseFile(pfile, cCustom);
+				if (!pfile)
+					break;
 			}
 
 			strncpy(boundKey, cCustom, sizeof(boundKey) - 1);
 			boundKey[sizeof(boundKey) - 1] = 0;
 
-				// Get the next token
-				pfile = gEngfuncs.COM_ParseFile(pfile, cCustom);
+			// Get the next token
+			pfile = gEngfuncs.COM_ParseFile(pfile, cCustom);
+			if (!pfile)
+				break;
 			strncpy( cText, cCustom, sizeof(cText) - 1);
 			cText[sizeof(cText) - 1] = 0;
 
@@ -710,6 +718,8 @@ void TeamFortressViewport::CreateCommandMenu()
 
 			// Get the button command
 			pfile = gEngfuncs.COM_ParseFile(pfile, cCustom);
+			if (!pfile)
+				break;
 			strncpy(command, cCustom, sizeof(command) - 1);
 			command[sizeof(command) - 1] = 0;
 
@@ -723,11 +733,11 @@ void TeamFortressViewport::CreateCommandMenu()
 				// Get the next token to see if we're a menu
 				pfile = gEngfuncs.COM_ParseFile(pfile, cCustom);
 
-				if (cCustom[0] == '{' )
+				if (pfile && cCustom[0] == '{' )
 					strcpy(command, "{");
 				else
 					bGetExtraToken = false;
-				}
+			}
 			else if (map[0])
 			{
 				// create a map button
@@ -770,14 +780,15 @@ void TeamFortressViewport::CreateCommandMenu()
 			}
 
 			// Get the next token
-			if ( bGetExtraToken )
+			if ( bGetExtraToken && pfile )
 				pfile = gEngfuncs.COM_ParseFile(pfile, cCustom);
-			}
+		}
 
 		if (m_pCurrentCommandMenu)
 			m_pCurrentCommandMenu = m_pCurrentCommandMenu->GetParentMenu();
 
-		pfile = gEngfuncs.COM_ParseFile(pfile, cCustom);
+		if (pfile)
+			pfile = gEngfuncs.COM_ParseFile(pfile, cCustom);
 	}
 
 	m_pCurrentMenu = NULL;
@@ -798,6 +809,11 @@ CommandButton *TeamFortressViewport::CreateCustomButton( char *pButtonText, char
 {
 	if ( !strcmp( pButtonName, "!CHANGETEAM" ) )
 	{
+		if ( m_iNumMenus >= MAX_MENUS )
+		{
+			gEngfuncs.Con_Printf("Too many menus in commandmenu.txt past '%s'\n", pButtonText );
+			return NULL;
+		}
 		CommandButton *pButton = new CommandButton(pButtonText, 0, BUTTON_SIZE_Y * 2, CMENU_SIZE_X, BUTTON_SIZE_Y);
 		CCommandMenu *pMenu = CreateSubMenu(pButton, m_pCurrentCommandMenu);
 		m_pCommandMenus[m_iNumMenus++] = pMenu;

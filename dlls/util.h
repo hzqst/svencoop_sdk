@@ -325,6 +325,7 @@ void UTIL_PrecacheMonster( const char *className, bool ally );
 
 int PrecacheModel_Intercept( CBaseEntity *entity, const char *model );
 void SetModel_Intercept( edict_t *entity, const char *model );
+int ModelIndex_Intercept( const char *model );
 
 #ifndef CLIENT_DLL
 class CWorld;

@@ -17,7 +17,7 @@ CASEngineFuncs::~CASEngineFuncs()
 
 int CASEngineFuncs::ModelIndex( const CString &modelName )
 {
-	return g_engfuncs.pfnModelIndex( modelName.Data() );
+	return ModelIndex_Intercept( modelName.Data() );
 }
 
 int CASEngineFuncs::ModelFrames( int modelIndex )

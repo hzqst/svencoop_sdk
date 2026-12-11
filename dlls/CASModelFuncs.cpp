@@ -1,5 +1,6 @@
 #include "extdll.h"
 #include "enginecallback.h"
+#include "util.h"
 #include "CASModelFuncs.h"
 #include "ModelUtils.h"
 
@@ -9,7 +10,7 @@ CASModelFuncs::~CASModelFuncs()
 
 int CASModelFuncs::ModelIndex(const CString &modelName)
 {
-	return MODEL_INDEX(modelName.Data());
+	return ModelIndex_Intercept(modelName.Data());
 }
 
 int CASModelFuncs::SetBodygroup(int modelIndex, int body, int group, int value)

@@ -26,6 +26,10 @@ FMOD_RESULT F_CALLBACK FMOD_HandleSystemCallback(FMOD_SYSTEM *system,
 CClient_SoundEngine::CClient_SoundEngine()
 {
 	m_pWindow = NULL;
+	m_pSystem = NULL;
+	m_bOutputInitialized = false;
+	m_pMuteUnfocused = NULL;
+	m_szMapName[0] = 0;
 	memset(m_pSoundCache, 0, sizeof(m_pSoundCache));
 	memset(m_pSentences, 0, sizeof(m_pSentences));
 	m_iReverbType = 0;
@@ -48,6 +52,20 @@ void CClient_SoundEngine::Initialize(void)
 {
 	FlushCache(false);
 	m_Materials.Reset();
+
+	char noSound[] = "-nosound";
+	if (gEngfuncs.CheckParm(noSound, NULL))
+		return;
+
+	m_pRoomOff = gEngfuncs.pfnGetCvarPointer("room_off");
+	m_pRoomType = gEngfuncs.pfnGetCvarPointer("room_type");
+	m_pVolume = gEngfuncs.pfnGetCvarPointer("volume");
+	m_pMusicVolume = gEngfuncs.pfnGetCvarPointer("MP3Volume");
+	if (!m_pRoomOff || !m_pRoomType || !m_pVolume || !m_pMusicVolume)
+	{
+		AlertMessage(at_console, "[Sound Engine] Missing engine sound cvars; client sound disabled.\n");
+		return;
+	}
 
 	if (HasCriticalStatusResult(FMOD::System_Create(&m_pSystem), NULL))
 		return;
@@ -97,14 +115,11 @@ void CClient_SoundEngine::Initialize(void)
 	if (HasCriticalStatusResult(master->addGroup(m_pMusicGroup), NULL))
 		return;
 
-	StatusResult(m_pSystem->createDSPByType(FMOD_DSP_TYPE_LOWPASS_SIMPLE, &m_pLowpassDSP));
+	if (HasCriticalStatusResult(m_pSystem->createDSPByType(FMOD_DSP_TYPE_LOWPASS_SIMPLE, &m_pLowpassDSP), NULL))
+		return;
 	m_pLowpassDSP->setParameter(0, 500.0f);
 	m_pLowpassDSP->setBypass(true);
 	m_pSfxGroup->addDSP(m_pLowpassDSP, NULL);
-	m_pRoomOff = gEngfuncs.pfnGetCvarPointer("room_off");
-	m_pRoomType = gEngfuncs.pfnGetCvarPointer("room_type");
-	m_pVolume = gEngfuncs.pfnGetCvarPointer("volume");
-	m_pMusicVolume = gEngfuncs.pfnGetCvarPointer("MP3Volume");
 	m_pSpectrumDebug = gEngfuncs.pfnGetCvarPointer("cl_spectrum_debug");
 
 	for (unsigned int i = 0; i != (unsigned int)-1; i++)
@@ -195,11 +210,14 @@ void CClient_SoundEngine::ShutDown(void)
 	FlushCache(false);
 	MediaPlayer.Shutdown();
 
-	if (m_pSystem && m_bInitialized)
+	m_bInitialized = false;
+	if (m_pSystem)
 	{
-		m_bInitialized = false;
-		m_pSystem->close();
+		if (m_bOutputInitialized)
+			m_pSystem->close();
 		m_pSystem->release();
+		m_pSystem = NULL;
+		m_bOutputInitialized = false;
 	}
 }
 

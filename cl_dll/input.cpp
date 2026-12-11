@@ -1058,7 +1058,9 @@ void ShutdownInput (void)
 }
 
 #include "interface.h"
+#include "vgui_int.h"
 void CL_UnloadParticleMan( void );
+extern cvar_t *g_pDeveloper;
 
 #if defined( _TFC )
 void ClearEventList( void );
@@ -1069,6 +1071,8 @@ void DLLEXPORT HUD_Shutdown( void )
 //	RecClShutdown();
 
 	gHUD.Shutdown();
+	VGui_Shutdown();
+	GetClientVoiceMgr()->Shutdown();
 	CClient_SoundEngine::GetSoundEngine()->ShutDown();
 	Discord::GetDiscord()->DiscordExit();
 	ShutdownInput();
@@ -1079,4 +1083,7 @@ void DLLEXPORT HUD_Shutdown( void )
 #endif
 	
 	CL_UnloadParticleMan();
+
+	// Static destructors can call AlertMessage after the engine and its cvars are unloaded.
+	g_pDeveloper = NULL;
 }

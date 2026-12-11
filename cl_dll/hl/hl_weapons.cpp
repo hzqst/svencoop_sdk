@@ -90,7 +90,7 @@ void AlertMessage( ALERT_TYPE atype, char *szFmt, ... )
 	va_list		argptr;
 	static char	string[1024];
 
-	// The client unloaded without Initialize, as when the engine refuses its version, has no console to print to.
+	// The console is unavailable before Initialize and after HUD_Shutdown.
 	if (!g_pDeveloper)
 		return;
 

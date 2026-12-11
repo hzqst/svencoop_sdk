@@ -581,6 +581,8 @@ TeamFortressViewport::TeamFortressViewport(int x,int y,int wide,int tall) : Pane
 
 TeamFortressViewport::~TeamFortressViewport()
 {
+	GetClientVoiceMgr()->OnViewportDestroyed(this);
+
 	Panel *currentRoot = gEngfuncs.VGui_GetPanel ? (Panel *)gEngfuncs.VGui_GetPanel() : NULL;
 	if (m_pLayoutRoot != NULL && (m_pLayoutRoot == currentRoot || m_pLayoutRoot == getParent()))
 		m_pLayoutRoot->setLayout(NULL);

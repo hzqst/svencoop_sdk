@@ -229,6 +229,7 @@ CHalfLifeMultiplay :: CHalfLifeMultiplay()
 CHalfLifeMultiplay::~CHalfLifeMultiplay()
 {
 	delete g_pAdminList;
+	g_pAdminList = NULL;
 }
 
 bool CHalfLifeMultiplay::ShouldCollide( edict_t *touched, edict_t *other )
@@ -301,14 +302,10 @@ bool CHalfLifeMultiplay::ShouldCollide( edict_t *touched, edict_t *other )
 		gpGlobals->v_forward * -48.0f
 	};
 	TraceResult trace;
-	Vector2D push;
+	Vector2D push( 0, 0 );
 
 	trace.vecEndPos = g_vecZero;
 	trace.vecPlaneNormal = g_vecZero;
-
-	// With all four traces blocked, this reuses the edict pointer's float bits
-	memcpy( &push.x, &other, sizeof( push.x ) );
-	push.y = push.x;
 
 	for ( int index = 0; index < 4; ++index )
 	{

@@ -44,7 +44,7 @@ CHalfLifeTeamplay :: CHalfLifeTeamplay()
 	m_szTeamList[0] = 0;
 
 	// Cache this because the team code doesn't want to deal with changing this in the middle of a game
-	strncpy( m_szTeamList, teamlist.string, TEAMPLAY_TEAMLISTLENGTH );
+	UTIL_CopyString( m_szTeamList, teamlist.string, TEAMPLAY_TEAMLISTLENGTH );
 
 	edict_t *pWorld = INDEXENT(0);
 	if ( pWorld && pWorld->v.team )
@@ -54,7 +54,7 @@ CHalfLifeTeamplay :: CHalfLifeTeamplay()
 			const char *pTeamList = STRING(pWorld->v.team);
 			if ( pTeamList && strlen(pTeamList) )
 			{
-				strncpy( m_szTeamList, pTeamList, TEAMPLAY_TEAMLISTLENGTH );
+				UTIL_CopyString( m_szTeamList, pTeamList, TEAMPLAY_TEAMLISTLENGTH );
 			}
 		}
 	}
@@ -277,7 +277,9 @@ void CHalfLifeTeamplay::ChangePlayerTeam( CBasePlayer *pPlayer, const char *pTea
 	}
 
 	// copy out the team name from the model
-	UTIL_CopyString( pPlayer->m_szTeamName, pTeamName, TEAM_NAME_LENGTH );
+	// InitHUD passes m_szTeamName itself, which UTIL_CopyString would clear before reading
+	if ( pTeamName != pPlayer->m_szTeamName )
+		UTIL_CopyString( pPlayer->m_szTeamName, pTeamName, TEAM_NAME_LENGTH );
 
 	g_engfuncs.pfnSetClientKeyValue( clientIndex, g_engfuncs.pfnGetInfoKeyBuffer( pPlayer->edict() ), "model", pPlayer->m_szTeamName );
 	g_engfuncs.pfnSetClientKeyValue( clientIndex, g_engfuncs.pfnGetInfoKeyBuffer( pPlayer->edict() ), "team", pPlayer->m_szTeamName );
@@ -553,11 +555,11 @@ void CHalfLifeTeamplay::RecountTeams( void )
 	strcpy( teamlist, m_szTeamList );
 	pName = teamlist;
 	pName = strtok( pName, ";" );
-	while ( pName != NULL && *pName )
+	while ( pName != NULL && *pName && num_teams < MAX_TEAMS )
 	{
 		if ( GetTeamIndex( pName ) < 0 )
 		{
-			strcpy( team_names[num_teams], pName );
+			UTIL_CopyString( team_names[num_teams], pName, MAX_TEAMNAME_LENGTH );
 			num_teams++;
 		}
 		pName = strtok( NULL, ";" );
@@ -585,13 +587,13 @@ void CHalfLifeTeamplay::RecountTeams( void )
 			
 			if ( tm < 0 ) // no team match found
 			{ 
-				if ( !m_teamLimit )
+				if ( !m_teamLimit && num_teams < MAX_TEAMS )
 				{
 					// add to new team
 					tm = num_teams;
 					num_teams++;
 					team_scores[tm] = 0;
-					strncpy( team_names[tm], pTeamName, MAX_TEAMNAME_LENGTH );
+					UTIL_CopyString( team_names[tm], pTeamName, MAX_TEAMNAME_LENGTH );
 				}
 			}
 

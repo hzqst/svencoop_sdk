@@ -104,8 +104,10 @@ asIScriptContext *CASContextPool::RequestContext(asIScriptEngine *engine)
 	}
 	else
 	{
-		m_uiTotalCount++;
 		context = engine->CreateContext();
+		if (!context)
+			return NULL;
+		m_uiTotalCount++;
 	}
 
 	m_uiActiveCount++;

@@ -111,21 +111,60 @@ void CASBaseCallable::Unprepare(void)
 			"CASBaseCallable::Unprepare: error while unpreparing, got error code '%d'!\n", result);
 }
 
-asIScriptContext *CASBaseCallable::AcquireContext(void)
+class CASBaseCallable::ScopedCall
 {
-	asIScriptContext *previousContext = m_pContext;
+public:
+	explicit ScopedCall(CASBaseCallable &callable) : m_Callable(callable), m_pPreviousContext(NULL)
+	{
+		// Script code can release the command's last reference to this callback.
+		m_Callable.AddRef();
+		m_bAcquired = m_Callable.AcquireContext(m_pPreviousContext);
+	}
 
-	m_pContext = CASServerManager::GetInstance()->m_pEngine->RequestContext();
-	m_pContext->AddRef();
+	~ScopedCall()
+	{
+		if (m_bAcquired)
+			m_Callable.ReleaseContext(m_pPreviousContext);
+		m_Callable.Release();
+	}
 
-	return previousContext;
+	ScopedCall(const ScopedCall &) = delete;
+	ScopedCall &operator=(const ScopedCall &) = delete;
+	bool IsAcquired() const { return m_bAcquired; }
+
+private:
+	CASBaseCallable &m_Callable;
+	asIScriptContext *m_pPreviousContext;
+	bool m_bAcquired;
+};
+
+bool CASBaseCallable::AcquireContext(asIScriptContext *&previousContext)
+{
+	asIScriptContext *context = m_pFunction->GetEngine()->RequestContext();
+	if (!context)
+	{
+		CASLog::GetInstance()->Error(AS_LOG_DEFAULT,
+			"CASBaseCallable::AcquireContext: could not request context for '%s'\n", m_pFunction->GetDeclaration());
+		return false;
+	}
+
+	context->AddRef();
+	previousContext = m_pContext;
+	m_pContext = context;
+	return true;
 }
 
 void CASBaseCallable::ReleaseContext(asIScriptContext *previousContext)
 {
-	m_pContext->Release();
-	CASServerManager::GetInstance()->m_pEngine->ReturnContext(m_pContext);
+	asIScriptContext *context = m_pContext;
 	m_pContext = previousContext;
+	if (!context)
+	{
+		CASLog::GetInstance()->Error(AS_LOG_DEFAULT, "CASBaseCallable::ReleaseContext: missing context\n");
+		return;
+	}
+	context->Release();
+	m_pFunction->GetEngine()->ReturnContext(context);
 }
 
 bool CASBaseCallable::Execute(bool unprepare)
@@ -373,7 +412,10 @@ bool CASBaseCallable::CallInternal(bool unprepare, CASArguments &arguments)
 
 bool CASBaseCallable::Call(void *returnValue, int argumentCount, va_list arguments)
 {
-	asIScriptContext *previousContext = AcquireContext();
+	ScopedCall call(*this);
+	if (!call.IsAcquired())
+		return false;
+
 	bool success = CallInternal(false, argumentCount, arguments);
 
 	if (success)
@@ -385,19 +427,17 @@ bool CASBaseCallable::Call(void *returnValue, int argumentCount, va_list argumen
 	}
 
 	Unprepare();
-	ReleaseContext(previousContext);
 
 	return success;
 }
 
 bool CASBaseCallable::Call(int argumentCount, va_list arguments)
 {
-	asIScriptContext *previousContext = AcquireContext();
-	bool success = CallInternal(true, argumentCount, arguments);
+	ScopedCall call(*this);
+	if (!call.IsAcquired())
+		return false;
 
-	ReleaseContext(previousContext);
-
-	return success;
+	return CallInternal(true, argumentCount, arguments);
 }
 
 bool CASBaseCallable::Call(void *returnValue, int argumentCount, ...)
@@ -424,7 +464,10 @@ bool CASBaseCallable::Call(int argumentCount, ...)
 
 bool CASBaseCallable::Call(CASArguments &arguments, CASReturnValue *returnValue)
 {
-	asIScriptContext *previousContext = AcquireContext();
+	ScopedCall call(*this);
+	if (!call.IsAcquired())
+		return false;
+
 	bool success = CallInternal(false, arguments);
 
 	if (success && returnValue)
@@ -440,7 +483,6 @@ bool CASBaseCallable::Call(CASArguments &arguments, CASReturnValue *returnValue)
 	}
 
 	Unprepare();
-	ReleaseContext(previousContext);
 
 	return success;
 }

@@ -1060,6 +1060,7 @@ void ShutdownInput (void)
 #include "interface.h"
 #include "vgui_int.h"
 void CL_UnloadParticleMan( void );
+void ParticleEngine_Shutdown( void );
 extern cvar_t *g_pDeveloper;
 
 #if defined( _TFC )
@@ -1083,6 +1084,7 @@ void DLLEXPORT HUD_Shutdown( void )
 #endif
 	
 	CL_UnloadParticleMan();
+	ParticleEngine_Shutdown();
 
 	// Static destructors can call AlertMessage after the engine and its cvars are unloaded.
 	g_pDeveloper = NULL;

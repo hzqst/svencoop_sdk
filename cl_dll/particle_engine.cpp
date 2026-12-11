@@ -19,6 +19,13 @@ CParticleEngine *ParticleEngine(void)
 	return g_pParticleEngine;
 }
 
+// Deletes the particle engine with its systems and muzzle effects when the client DLL shuts down.
+void ParticleEngine_Shutdown(void)
+{
+	delete g_pParticleEngine;
+	g_pParticleEngine = NULL;
+}
+
 CParticleEngine::CParticleEngine()
 {
 	m_iParticles = 0;

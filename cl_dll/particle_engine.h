@@ -49,5 +49,6 @@ public:
 };
 
 CParticleEngine *ParticleEngine(void);
+void ParticleEngine_Shutdown(void);
 
 #endif

@@ -254,7 +254,8 @@ void CASCustomEntityFuncs::RegisterCustomEntity( const CString &className, const
 		return;
 	}
 
-	CASModule *pModule = CASServerManager::GetInstance()->GetMapModule();
+	// the class lives in the calling module, which is a plugin when a plugin registers it
+	CASModule *pModule = CASServerManager::GetInstance()->m_pActiveModule;
 
 	pModule->m_bHasCustomEntities = true;
 

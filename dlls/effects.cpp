@@ -540,6 +540,8 @@ TYPEDESCRIPTION	CLightning::m_SaveData[] =
 	DEFINE_FIELD( CLightning, m_iszSpriteName, FIELD_STRING ),
 	DEFINE_FIELD( CLightning, m_frameStart, FIELD_INTEGER ),
 	DEFINE_FIELD( CLightning, m_radius, FIELD_FLOAT ),
+	DEFINE_FIELD( CLightning, m_hStrikeActivator, FIELD_EHANDLE ),
+	DEFINE_FIELD( CLightning, m_hStrikeCaller, FIELD_EHANDLE ),
 };
 
 IMPLEMENT_SAVERESTORE( CLightning, CBeam );

@@ -65,6 +65,7 @@ public:
 	int		WriteFields( const char *pname, void *pBaseData, TYPEDESCRIPTION *pFields, int fieldCount );
 
 private:
+	bool	FieldEmpty( void *data, const TYPEDESCRIPTION &field );
 	int		DataEmpty( const char *pdata, int size );
 	void	BufferField( const char *pname, int size, const char *pdata );
 	void	BufferString( char *pdata, int len );

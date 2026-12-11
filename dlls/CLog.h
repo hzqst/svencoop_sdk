@@ -21,6 +21,7 @@ public:
 	CLog(const char *directory, const char *fileName);
 	~CLog();
 
+	void SetDirectory(const char *directory);
 	bool Open(bool limitFiles = false, unsigned int count = 0);
 	void Close(void);
 	void Printf(const char *format, ...);

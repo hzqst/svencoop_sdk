@@ -1454,7 +1454,7 @@ int AddToFullPack( struct entity_state_s *state, int e, edict_t *ent, edict_t *h
 	{
 		memcpy( state->basevelocity, ent->v.basevelocity, 3 * sizeof( float ) );
 
-		state->weaponmodel  = MODEL_INDEX( STRING( ent->v.weaponmodel ) );
+		state->weaponmodel  = ModelIndex_Intercept( STRING( ent->v.weaponmodel ) );
 		state->gaitsequence = ent->v.gaitsequence;
 		state->spectator = ent->v.flags & FL_SPECTATOR;
 		state->friction     = ent->v.friction;
@@ -1863,7 +1863,7 @@ void UpdateClientData( const edict_t *ent, int sendweapons, struct clientdata_s 
 	cd->flags			= pev->flags;
 	cd->health			= pev->health;
 
-	cd->viewmodel		= MODEL_INDEX( STRING( pev->viewmodel ) );
+	cd->viewmodel		= ModelIndex_Intercept( STRING( pev->viewmodel ) );
 
 	cd->waterlevel		= pev->waterlevel;
 	cd->watertype		= pev->watertype;

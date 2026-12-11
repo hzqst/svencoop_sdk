@@ -2498,6 +2498,18 @@ void SetModel_Intercept( edict_t *entity, const char *model )
 	g_engfuncs.pfnSetModel( entity, model );
 }
 
+int ModelIndex_Intercept( const char *model )
+{
+	if ( g_szModelReplacement )
+	{
+		CWorld *world = GetModelReplacementWorld();
+
+		model = world->MODELREPLACEMENT_Find( model );
+	}
+
+	return g_engfuncs.pfnModelIndex( model );
+}
+
 int UTIL_PrecacheModel( CBaseEntity *entity, const char *model )
 {
 	return PrecacheModel_Intercept( entity, model );
@@ -2534,7 +2546,7 @@ void SetModelWithBounds( CBaseEntity *entity, const char *model )
 	Vector minimum = entity->pev->mins;
 	Vector maximum = entity->pev->maxs;
 
-	g_engfuncs.pfnSetModel( entity->edict(), model );
+	SetModel_Intercept( entity->edict(), model );
 	UTIL_SetOrigin( entity->pev, entity->pev->origin );
 	UTIL_SetSize( entity->pev, minimum, maximum );
 	entity->SetObjectCollisionBox();

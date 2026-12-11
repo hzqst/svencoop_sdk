@@ -1329,6 +1329,12 @@ void CHGrunt :: StartTask ( Task_t *pTask )
 
 		case TASK_GRUNT_CHECK_FIRE:
 		{
+			if ( ( pev->weapons & HGRUNT_RPG ) && m_hEnemy == NULL )
+			{
+				TaskFail();
+				break;
+			}
+
 			TaskComplete();
 
 			bool clear = NoFriendlyFire();

@@ -3967,8 +3967,6 @@ void CBasePlayer :: ForceClientDllUpdate( void )
 ImpulseCommands
 ============
 */
-extern float g_flWeaponCheat;
-
 void CBasePlayer::ImpulseCommands( )
 {
 	TraceResult	tr;
@@ -4059,10 +4057,18 @@ void CBasePlayer::ImpulseCommands( )
 void CBasePlayer::CheatImpulseCommands( int iImpulse )
 {
 #if !defined( HLDEMO_BUILD )
-	if ( g_flWeaponCheat == 0.0 )
-	{
+	if ( iImpulse == 0 )
 		return;
-	}
+
+	// Sven Co-op gates every cheat impulse through the live sv_cheats mode (and the
+	// admin restriction it encodes), so changing sv_cheats after the map loads takes
+	// effect immediately instead of being frozen at the value seen by CWorld::Spawn.
+	char cheatName[32];
+
+	UTIL_FormatString( cheatName, sizeof( cheatName ), "Impulse %d", iImpulse );
+
+	if ( !CheatsAllowed( this, cheatName, true, false ) )
+		return;
 
 	CBaseEntity *pEntity;
 	TraceResult tr;

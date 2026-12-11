@@ -76,7 +76,8 @@ bool CBasePlayer::IsValidInfoEntity( CBaseEntity *entity )
 	CEnvRenderIndividual *renderer = GetEntityRenderOverride( EntityHandle<CBaseEntity>( entity ) );
 
 	if ( renderer && renderer->pev
-		&& renderer->pev->rendermode == kRenderTransTexture && renderer->pev->renderamt == 0.0f )
+		&& renderer->GetRenderMode( entity->pev->rendermode ) == kRenderTransTexture
+		&& renderer->GetRenderAmt( (int) entity->pev->renderamt ) == 0 )
 	{
 		return false;
 	}

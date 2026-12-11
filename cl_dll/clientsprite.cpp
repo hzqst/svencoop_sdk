@@ -40,8 +40,9 @@ void CClientSprite::ChangeSprite(const char *pszSprite, Vector vecOrigin, float 
 
 	Vector vecVelocity(0, 0, 0);
 
+	constexpr float maxRenderAmount = 255.0f;
 	m_pSprite = gEngfuncs.pEfxAPI->R_TempSprite(vecOrigin, vecVelocity, flScale, iModel,
-		iRenderMode, iRenderFx, (float)iRenderAmt, flLife + flLife, iFlags);
+		iRenderMode, iRenderFx, iRenderAmt / maxRenderAmount, flLife + flLife, iFlags);
 
 	if (m_pSprite)
 		m_pSprite->entity.curstate.framerate = flFrameRate;

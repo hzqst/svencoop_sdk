@@ -117,7 +117,7 @@ TYPEDESCRIPTION	CBaseMonster::m_SaveData[] =
 
 	DEFINE_FIELD( CBaseMonster, m_scriptState, FIELD_INTEGER ),
 	{ FIELD_EHANDLE, "m_hCine", offsetof( CBaseMonster, m_pCine ), 1, 0 },
-	DEFINE_FIELD( CBaseMonster, m_fPlayerAlly, FIELD_BOOLEAN ),
+	DEFINE_FIELD( CBaseMonster, m_fPlayerAlly, FIELD_CHARACTER ),
 	DEFINE_FIELD( CBaseMonster, m_flThinkDelay, FIELD_FLOAT ),
 };
 

@@ -120,8 +120,8 @@ void CHyperCube::Spawn( void )
 		}
 	}
 
-	SetUse( &CHyperCube::Use );
-	SetThink( &CHyperCube::Think );
+	SetUse( &CHyperCube::CallUse );
+	SetThink( &CHyperCube::CallThink );
 	pev->nextthink = gpGlobals->time + 0.01;
 }
 
@@ -249,7 +249,7 @@ void CHyperCube::Think( void )
 		m_hSprites[i]->pev->origin.z = vertices[i][2] * pev->scale + pev->origin.z;
 	}
 
-	SetThink( &CHyperCube::Think );
+	SetThink( &CHyperCube::CallThink );
 	pev->nextthink = gpGlobals->time + 0.01;
 }
 

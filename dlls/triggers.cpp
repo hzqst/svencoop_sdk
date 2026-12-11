@@ -766,6 +766,7 @@ class CTriggerHurt : public CBaseTrigger
 public:
 	void Spawn( void );
 	void Think( void );
+	void EXPORT CallThink( void ) { Think(); }
 	void EXPORT RadiationThink( void );
 
 	float m_flNextRadiationThink;
@@ -936,6 +937,7 @@ public:
 
 	virtual void	Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value );
 	void			Think( void );
+	void EXPORT		CallThink( void ) { Think(); }
 	void			Play( CBaseEntity *pActivator = NULL );
 
 	bool			m_bActive;
@@ -973,18 +975,18 @@ void CTargetCDAudio::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYP
 
 	case USE_ON:
 		m_bActive = true;
-		SetThink( &CTargetCDAudio::Think );
+		SetThink( &CTargetCDAudio::CallThink );
 		break;
 
 	case USE_SET:
 		pev->health = (int) value;
 		m_bActive = true;
-		SetThink( &CTargetCDAudio::Think );
+		SetThink( &CTargetCDAudio::CallThink );
 		break;
 
 	case USE_TOGGLE:
 		m_bActive = !m_bActive;
-		SetThink( m_bActive ? &CTargetCDAudio::Think : NULL );
+		SetThink( m_bActive ? &CTargetCDAudio::CallThink : NULL );
 		break;
 
 	case USE_KILL:
@@ -1050,7 +1052,7 @@ void CTriggerHurt :: Spawn( void )
 	InitTrigger();
 	SetTouch ( &CTriggerHurt::HurtTouch );
 	SetUse( pev->targetname ? &CTriggerHurt::ToggleUse : NULL );
-	SetThink( &CTriggerHurt::Think );
+	SetThink( &CTriggerHurt::CallThink );
 	m_flNextRadiationThink = gpGlobals->time + 0.1f;
 		pev->nextthink = m_flNextRadiationThink;
 
@@ -2378,7 +2380,9 @@ public:
 	void Spawn( void );
 	void KeyValue( KeyValueData *pkvd );
 	void Touch( CBaseEntity *pOther );
+	void EXPORT CallTouch( CBaseEntity *pOther ) { Touch( pOther ); }
 	void Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value );
+	void EXPORT CallUse( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value ) { Use( pActivator, pCaller, useType, value ); }
 
 	float	m_flTeleportCooldown;
 	bool	m_fCustomCooldown;
@@ -2423,8 +2427,8 @@ void CTriggerTeleport :: Spawn( void )
 {
 	InitTrigger();
 	m_fActive = !( pev->spawnflags & SF_TELEPORT_START_OFF );
-	SetTouch( &CTriggerTeleport::Touch );
-	SetUse( &CTriggerTeleport::Use );
+	SetTouch( &CTriggerTeleport::CallTouch );
+	SetUse( &CTriggerTeleport::CallUse );
 }
 
 void CTriggerTeleport::Touch( CBaseEntity *pOther )

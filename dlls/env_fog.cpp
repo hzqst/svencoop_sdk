@@ -30,7 +30,7 @@ void CEnvFog::Spawn( void )
 	if ( !( pev->spawnflags & SF_FOG_START_OFF ) )
 		m_fActive = true;
 
-	SetThink( &CEnvFog::Think );
+	SetThink( &CEnvFog::CallThink );
 	pev->nextthink = gpGlobals->time + 0.1;
 }
 
@@ -105,7 +105,7 @@ void CEnvFog::Think( void )
 		MESSAGE_END();
 	}
 
-	SetThink( &CEnvFog::Think );
+	SetThink( &CEnvFog::CallThink );
 	pev->nextthink = gpGlobals->time + 0.1;
 }
 

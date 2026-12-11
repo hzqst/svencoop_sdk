@@ -43,6 +43,7 @@ public:
 	void Spawn( void );
 	void KeyValue( KeyValueData *data );
 	void Touch( CBaseEntity *other );
+	void EXPORT CallTouch( CBaseEntity *other ) { Touch( other ); }
 	void Use( CBaseEntity *activator, CBaseEntity *caller, USE_TYPE useType, float value );
 	void EXPORT PortalThink( void );
 

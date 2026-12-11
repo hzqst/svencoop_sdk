@@ -7,6 +7,7 @@ public:
 	void Spawn( void );
 	void KeyValue( KeyValueData *pkvd );
 	void Think( void );
+	void EXPORT CallThink( void ) { Think(); }
 	void Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value );
 	void OnCreate( void );
 	void OnDestroy( void );

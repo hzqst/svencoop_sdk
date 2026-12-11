@@ -9,6 +9,7 @@ public:
 
 	void Spawn( void ) override;
 	void EXPORT Think( void ) override;
+	void EXPORT CallThink( void ) { Think(); }
 	void Use( CBaseEntity *activator, CBaseEntity *caller, USE_TYPE useType, float value ) override;
 
 private:

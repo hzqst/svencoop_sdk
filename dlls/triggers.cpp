@@ -2149,6 +2149,8 @@ void CLadder :: Precache( void )
 
 void CLadder :: Spawn( void )
 {
+	// Start climbable even when the map sets skin to -1.
+	pev->skin = CONTENTS_LADDER;
 	Precache();
 
 	SET_MODEL(ENT(pev), STRING(pev->model));    // set size and link into world

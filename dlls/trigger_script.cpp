@@ -16,6 +16,30 @@
 
 LINK_ENTITY_TO_CLASS( trigger_script, CTriggerScript );
 
+TYPEDESCRIPTION CTriggerScript::m_SaveData[] = {
+	DEFINE_FIELD( CTriggerScript, m_hActivator, FIELD_EHANDLE ),
+	DEFINE_FIELD( CTriggerScript, m_iszScriptFunctionName, FIELD_STRING ),
+	DEFINE_FIELD( CTriggerScript, m_iMode, FIELD_INTEGER ),
+	DEFINE_FIELD( CTriggerScript, m_flThinkDelta, FIELD_FLOAT ),
+	DEFINE_FIELD( CTriggerScript, m_bActive, FIELD_CHARACTER ),
+	DEFINE_FIELD( CTriggerScript, m_iszScriptFunctionDeclaration, FIELD_STRING ),
+};
+
+int CTriggerScript::Save( CSave &save )
+{
+	return CBaseDelay::Save( save ) && save.WriteFields( "CTriggerScript", this, m_SaveData, ARRAYSIZE( m_SaveData ) );
+}
+
+int CTriggerScript::Restore( CRestore &restore )
+{
+	if ( !CBaseDelay::Restore( restore ) )
+		return 0;
+	if ( m_pFunction )
+		m_pFunction->Release();
+	m_pFunction = NULL;
+	return !restore.HasEntityData() || restore.ReadFields( "CTriggerScript", this, m_SaveData, ARRAYSIZE( m_SaveData ) );
+}
+
 const float CTriggerScript::DEFAULT_THINK_TIME = 0.1f;
 
 CTriggerScript::CTriggerScript()
@@ -136,27 +160,9 @@ void CTriggerScript::InitThink( void )
 		return;
 	}
 
+	if ( !BindFunction( declaration ) )
+		return;
 	m_iszScriptFunctionDeclaration = AllocStringLocal( declaration );
-
-	CASModule *module = CASServerManager::GetInstance()->GetMapModule();
-
-	if ( !module )
-	{
-		CASLog::GetInstance()->Error( AS_LOG_DEFAULT, "%s (targetname: %s): Map module does not exist!\n",
-		                              pev ? STRING( pev->classname ) : "", STRING( pev->targetname ) );
-		return;
-	}
-
-	m_pFunction = module->GetFunction( declaration );
-
-	if ( !m_pFunction )
-	{
-		CASLog::GetInstance()->Error( AS_LOG_DEFAULT, "%s (targetname: %s): Function with signature '%s' does not exist!\n",
-		                              pev ? STRING( pev->classname ) : "", STRING( pev->targetname ), declaration );
-		return;
-	}
-
-	m_pFunction->AddRef();
 
 	if ( m_iMode == MODE_CYCLIC )
 	{
@@ -173,6 +179,23 @@ void CTriggerScript::InitThink( void )
 	}
 }
 
+bool CTriggerScript::BindFunction( const char *declaration )
+{
+	CASModule *module = CASServerManager::GetInstance()->GetMapModule();
+	CASFunction *function = module ? module->GetFunction( declaration ) : NULL;
+	if ( !function )
+	{
+		CASLog::GetInstance()->Error( AS_LOG_DEFAULT, "%s: Cannot bind map script function '%s'.\n",
+		                              STRING( pev->targetname ), declaration );
+		return false;
+	}
+	function->AddRef();
+	if ( m_pFunction )
+		m_pFunction->Release();
+	m_pFunction = function;
+	return true;
+}
+
 void CTriggerScript::CyclicThink( void )
 {
 	if ( m_iMode != MODE_CYCLIC || !m_bActive )
@@ -187,7 +210,7 @@ void CTriggerScript::CyclicThink( void )
 
 int CTriggerScript::CallFunction( int argumentCount, ... )
 {
-	if ( !m_pFunction )
+	if ( !m_pFunction && ( !m_iszScriptFunctionDeclaration || !BindFunction( STRING( m_iszScriptFunctionDeclaration ) ) ) )
 		return 0;
 
 	va_list arguments;

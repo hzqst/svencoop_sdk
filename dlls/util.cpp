@@ -3608,6 +3608,16 @@ int CRestore::ReadEntVars( const char *pname, entvars_t *pev )
 	return ReadFields( pname, pev, gEntvarsDescription, ENTVARS_COUNT );
 }
 
+bool CRestore::HasEntityData( void ) const
+{
+	if ( !m_pdata || !m_pdata->pTable || m_pdata->currentIndex < 0 || m_pdata->currentIndex >= m_pdata->tableCount )
+		return false;
+
+	const ENTITYTABLE &entry = m_pdata->pTable[m_pdata->currentIndex];
+	return m_pdata->size >= entry.location && m_pdata->size < m_pdata->bufferSize
+	    && m_pdata->size - entry.location < entry.size;
+}
+
 
 int CRestore::ReadFields( const char *pname, void *pBaseData, TYPEDESCRIPTION *pFields, int fieldCount )
 {

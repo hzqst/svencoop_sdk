@@ -90,6 +90,9 @@ public:
 	virtual bool ParticleIsVisible(CParticleUnit *particle);
 	virtual void ParticleCollision(CParticleUnit *particle, Vector oldOrigin);
 
+	bool IsOverParticleBudget(void);
+	bool BindParticleSprite(CParticleUnit *particle);
+
 	bool			m_bActive;
 	float			m_flDieTime;
 	Vector			m_vecOrigin;

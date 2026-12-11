@@ -115,8 +115,19 @@ asIScriptContext *CASContextPool::RequestContext(asIScriptEngine *engine)
 	if (m_uiActiveCount > m_uiHighWater)
 		m_uiHighWater = m_uiActiveCount;
 
-	context->SetLineCallback(asMETHOD(CDebugger, LineCallback),
-	                         CASServerManager::GetInstance()->m_pDebugger, asCALL_THISCALL);
+	// The debugger's line callback is deliberately not registered here. It only
+	// serves interactive breakpoints and single-step execution, which CASDebugger
+	// does not provide: TakeCommands() is empty, no breakpoints are ever set and
+	// no stepping command is exposed. Registering it would push a callback into
+	// the VM for every script line with no benefit. Exception diagnostics do not
+	// depend on it: the VM records the exception line, column, section and
+	// function when the exception is raised, using the line table that is always
+	// compiled into the module, and CASBaseCallable reads them back through
+	// GetExceptionLineNumber(), GetExceptionFunction() and GetExceptionString().
+	// Re-enable this (ideally behind a CVar or a debug-build-only switch) once
+	// the single-step debugger is implemented.
+	//context->SetLineCallback(asMETHOD(CDebugger, LineCallback),
+	//                         CASServerManager::GetInstance()->m_pDebugger, asCALL_THISCALL);
 	return context;
 }
 

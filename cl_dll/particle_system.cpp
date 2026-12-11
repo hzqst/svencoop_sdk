@@ -295,8 +295,6 @@ void CParticleSystem::ParticleUpdate(CParticleUnit *particle)
 
 void CParticleSystem::ParticleCollision(CParticleUnit *particle, Vector oldOrigin)
 {
-	gEngfuncs.pEventAPI->EV_FindModelIndex("sprites/laserbeam.spr");
-
 	if (!(m_iFlags & PSYS_COLLIDE))
 		return;
 
@@ -416,12 +414,10 @@ void CParticleSystem::SystemSpecific(CParticleUnit *particle)
 
 void ParticleRenderMode(CParticleUnit *particle)
 {
-	cvar_t *mode = gEngfuncs.pfnGetCvarPointer("psys_rendermode");
-
-	if (!strncmp(mode->string, "0", 1))
+	if (!strncmp(psys_rendermode->string, "0", 1))
 		gEngfuncs.pTriAPI->RenderMode(particle->m_iRenderMode);
 	else
-		gEngfuncs.pTriAPI->RenderMode(atoi(mode->string));
+		gEngfuncs.pTriAPI->RenderMode(atoi(psys_rendermode->string));
 }
 
 void ParticleQuad(Vector origin, Vector right, Vector up, float width, float height)
@@ -526,9 +522,9 @@ bool CParticleSystem::SystemSpecificDraw(CParticleUnit *particle)
 	return true;
 }
 
-color24 RecursiveLightPoint(mnode_t *node, Vector start, Vector end)
+// The lightmap color of the first lit surface of world below start, down to end.
+color24 RecursiveLightPoint(model_t *world, mnode_t *node, Vector start, Vector end)
 {
-	model_t *world = IEngineStudio.GetModelByIndex(1);
 	color24 color = {};
 
 	if (node->contents < 0 || !node->plane)
@@ -539,12 +535,12 @@ color24 RecursiveLightPoint(mnode_t *node, Vector start, Vector end)
 	int side = front < 0;
 
 	if ((back < 0) == side)
-		return RecursiveLightPoint(node->children[side], start, end);
+		return RecursiveLightPoint(world, node->children[side], start, end);
 
 	float fraction = front / (front - back);
 	Vector mid = start + (end - start) * fraction;
 
-	color = RecursiveLightPoint(node->children[side], start, mid);
+	color = RecursiveLightPoint(world, node->children[side], start, mid);
 
 	if (color.r || color.g || color.b)
 		return color;
@@ -587,7 +583,7 @@ color24 RecursiveLightPoint(mnode_t *node, Vector start, Vector end)
 		return color;
 	}
 
-	return RecursiveLightPoint(node->children[!side], mid, end);
+	return RecursiveLightPoint(world, node->children[!side], mid, end);
 }
 
 color24 R_LightPoint(Vector point)
@@ -601,7 +597,7 @@ color24 R_LightPoint(Vector point)
 		return fullbright;
 	}
 
-	return RecursiveLightPoint(world->nodes, point, point - Vector(0, 0, 2048));
+	return RecursiveLightPoint(world, world->nodes, point, point - Vector(0, 0, 2048));
 }
 
 // Whether the particles of the systems before this one in this frame and its own exceed cl_particles_max.
@@ -619,8 +615,7 @@ bool CParticleSystem::BindParticleSprite(CParticleUnit *particle)
 	if (particle->m_pSprite)
 		return gEngfuncs.pTriAPI->SpriteTexture(particle->m_pSprite, (int)particle->m_flFrame) != 0;
 
-	cvar_t *sprite = gEngfuncs.pfnGetCvarPointer("psys_spritename");
-	const char *name = !strncmp(sprite->string, "0", 1) ? particle->m_pszSprite : sprite->string;
+	const char *name = !strncmp(psys_spritename->string, "0", 1) ? particle->m_pszSprite : psys_spritename->string;
 
 	particle->m_pSprite = (model_t *)g_pEngineClient->LoadClientModel(name);
 

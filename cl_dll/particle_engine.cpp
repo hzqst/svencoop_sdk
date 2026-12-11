@@ -6,6 +6,8 @@
 
 cvar_t *cl_particles_max;
 cvar_t *cl_texture_lod;
+cvar_t *psys_rendermode;
+cvar_t *psys_spritename;
 
 static CParticleEngine *g_pParticleEngine;
 

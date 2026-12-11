@@ -5,6 +5,10 @@
 
 struct cl_entity_s;
 
+// CHud::Init stores these cvar pointers when it registers them.
+extern cvar_t *psys_rendermode;
+extern cvar_t *psys_spritename;
+
 struct particle_script_effect_s
 {
 	char						name[260];

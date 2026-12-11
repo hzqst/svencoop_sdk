@@ -489,7 +489,7 @@ void ClientCommand( edict_t *pEntity )
 				pPlayer->StartObserver( pev->origin, ( (CBaseEntity *) spawnPoint )->pev->angles);
 
 			// notify other clients of player switching to spectator mode
-			UTIL_ClientPrintAll( HUD_PRINTNOTIFY, UTIL_VarArgs( "%s switched to spectator mode\n", 
+			UTIL_ClientPrintAll( HUD_PRINTNOTIFY, "%s\n", UTIL_VarArgs( "%s switched to spectator mode",
 			 	( pev->netname && STRING(pev->netname)[0] != 0 ) ? STRING(pev->netname) : "unconnected" ) );
 		}
 		else
@@ -590,7 +590,7 @@ void ClientCommand( edict_t *pEntity )
 			command[127] = '\0';
 
 			// tell the user they entered an unknown command
-			ClientPrint( &pEntity->v, HUD_PRINTCONSOLE, UTIL_VarArgs( "Unknown command: %s\n", command ) );
+			ClientPrint( &pEntity->v, HUD_PRINTCONSOLE, "%s\n", UTIL_VarArgs( "Unknown command: %s\n", command ) );
 		}
 	}
 

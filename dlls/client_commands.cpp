@@ -11,6 +11,7 @@
 #include "CASHook.h"
 #include "user_messages.h"
 #include "client_commands.h"
+#include "client.h"
 #include "CServer.h"
 #include "ConCommandDefs.h"
 #include "donid.h"
@@ -27,6 +28,8 @@
 #include "squadmonster.h"
 #include "weapons.h"
 #include <ctype.h>
+#include <string>
+#include <vector>
 
 #define COMMAND_TEXT_LENGTH      128
 #define MAX_PLAYER_NAME_LENGTH   32
@@ -36,13 +39,14 @@
 void Host_Say( edict_t *sender, int teamOnly, int argumentCount,
                const char **arguments, const char *command )
 {
+	if ( argumentCount <= 0 )
+		return;
+
 	const char *commandName = arguments[0];
 	bool console = !ENTINDEX( sender ) && IS_DEDICATED_SERVER();
 	char rawText[256];
-	char *message = (char *) command;
-
-	if ( !argumentCount )
-		return;
+	std::string chatText;
+	char *message;
 
 	if ( stricmp( commandName, "say" ) && stricmp( commandName, "say_team" ) )
 	{
@@ -53,16 +57,26 @@ void Host_Say( edict_t *sender, int teamOnly, int argumentCount,
 
 		message = rawText;
 	}
-	else if ( argumentCount < 2 )
+	else
 	{
-		return;
+		if ( argumentCount < 2 || !command || !*command )
+			return;
+
+		chatText = command;
+		message = &chatText[0];
 	}
 
 	if ( *message == '"' )
 	{
 		message++;
-		message[strlen( message ) - 1] = 0;
+		size_t length = strlen( message );
+		if ( length && message[length - 1] == '"' )
+			message[length - 1] = 0;
 	}
+
+	// The text goes to every client as it is, as in Half-Life's Host_Say
+	if ( !Q_UnicodeValidate( message ) )
+		return;
 
 	if ( CASServerManager::GetInstance()->IsScriptLifecycleEntered() )
 	{
@@ -80,13 +94,17 @@ void Host_Say( edict_t *sender, int teamOnly, int argumentCount,
 	}
 
 	char *printable = message;
+	// The text is valid UTF-8 here, so a byte past ASCII belongs to a character outside it (#1597)
+	const unsigned char lastAsciiCharacter = 0x7F;
 
 	while ( printable )
 	{
 		if ( !*printable )
 			return;
 
-		if ( isprint( (unsigned char) *printable ) && !isspace( (unsigned char) *printable ) )
+		unsigned char character = (unsigned char) *printable;
+
+		if ( character > lastAsciiCharacter || ( isprint( character ) && !isspace( character ) ) )
 			break;
 
 		printable++;
@@ -121,7 +139,12 @@ void Host_Say( edict_t *sender, int teamOnly, int argumentCount,
 	int available = sizeof( text ) - 2 - strlen( text ); // -2 for the newline and terminator
 
 	if ( (int) strlen( message ) > available )
+	{
+		// Keep the last complete UTF-8 character within the SayText limit.
+		while ( available > 0 && ( (unsigned char) message[available] & 0xC0 ) == 0x80 )
+			available--;
 		message[available] = 0;
+	}
 
 	UTIL_AppendString( text, message, sizeof( text ) );
 	UTIL_AppendString( text, "\n", sizeof( text ) );
@@ -204,7 +227,7 @@ bool PerformDebugCommands( CBasePlayer *player )
 
 		UTIL_FormatString( text, sizeof( text ), "  \"%s\" (%2f)\n",
 		                   STRING( active->pev->netname ), active->pev->health );
-		ClientPrint( player->pev, HUD_PRINTCONSOLE, text );
+		ClientPrint( player->pev, HUD_PRINTCONSOLE, "%s\n", text );
 	}
 
 	return true;
@@ -675,7 +698,7 @@ void CommandInventoryList( CBasePlayer *player )
 
 	UTIL_FormatString( text, sizeof( text ), "\nTotal weight: %.2f kG (of %.2f allowed)\n", weight,
 	                   INVENTORY_WEIGHT_LIMIT );
-	ClientPrint( to, HUD_PRINTCONSOLE, text );
+	ClientPrint( to, HUD_PRINTCONSOLE, "%s\n", text );
 	ClientPrint( to, HUD_PRINTCONSOLE, "Use the 'dropitem' command to throw away an item.\n" );
 	ClientPrint( to, HUD_PRINTCONSOLE, ">>>>>>>> INVENTORY END <<<<<<<<\n\n" );
 }
@@ -1357,10 +1380,11 @@ void CommandSubmitId( CBasePlayer *player )
 
 void CommandNodePath( void )
 {
-	int path[MAX_PATH_SIZE];
 	int start = atoi( CMD_ARGV( 1 ) );
 	int end = atoi( CMD_ARGV( 2 ) );
-	bool found = WorldGraph.FindShortestPath( path, start, end, NODE_HUMAN_HULL, NODE_PATH_CAPS ) != 0;
+	// Without routing information the path holds every node on the way, not at most MAX_PATH_SIZE
+	std::vector<int> path( V_max( WorldGraph.m_cNodes, MAX_PATH_SIZE ) );
+	bool found = WorldGraph.FindShortestPath( path.data(), start, end, NODE_HUMAN_HULL, NODE_PATH_CAPS ) != 0;
 
 	ALERT( at_console, found ? "Success: start %d, end %d\n" : "Failure: start %d, end %d\n", start, end );
 }

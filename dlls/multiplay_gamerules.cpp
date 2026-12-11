@@ -911,7 +911,7 @@ void CHalfLifeMultiplay :: UpdateGameMode( CBasePlayer *pPlayer )
 void CHalfLifeMultiplay :: InitHUD( CBasePlayer *pl )
 {
 	// notify other clients of player joining the game
-	UTIL_ClientPrintAll( HUD_PRINTNOTIFY, UTIL_VarArgs( "%s has joined the game\n", 
+	UTIL_ClientPrintAll( HUD_PRINTNOTIFY, "%s\n", UTIL_VarArgs( "%s has joined the game",
 		( pl->pev->netname && STRING(pl->pev->netname)[0] != 0 ) ? STRING(pl->pev->netname) : "unconnected" ) );
 
 	// team match?
@@ -1398,7 +1398,7 @@ void CHalfLifeMultiplay::DeathNotice( CBasePlayer *pVictim, entvars_t *pKiller, 
 			UTIL_AppendString( szText, " died mysteriously.\n", sizeof( szText ) );
 	}
 
-	UTIL_ClientPrintAll( HUD_PRINTNOTIFY, szText );
+	UTIL_ClientPrintAll( HUD_PRINTNOTIFY, "%s\n", szText );
 }
 
 //=========================================================
@@ -1756,10 +1756,14 @@ skipwhite:
 			if (c=='\"' || !c)
 			{
 				com_token[len] = 0;
-				return data;
+				return c ? data : data - 1;
 			}
-			com_token[len] = c;
-			len++;
+			// A longer token is cut at the end of com_token
+			if (len < MAX_COM_TOKEN_LENGTH - 1)
+			{
+				com_token[len] = c;
+				len++;
+			}
 		}
 	}
 
@@ -1775,9 +1779,12 @@ skipwhite:
 // parse a regular word
 	do
 	{
-		com_token[len] = c;
+		if (len < MAX_COM_TOKEN_LENGTH - 1)
+		{
+			com_token[len] = c;
+			len++;
+		}
 		data++;
-		len++;
 		c = *data;
 	if (c=='{' || c=='}'|| c==')'|| c=='(' || c=='\'' || c == ',' )
 			break;
@@ -1862,7 +1869,10 @@ void ExtractCommandString( char *s, char *szCommand, unsigned int size )
 		{
 			if ( !*s )
 				return;
-			*o++ = *s++;
+			// A longer key is cut at the end of pkey
+			if ( o < pkey + sizeof( pkey ) - 1 )
+				*o++ = *s;
+			s++;
 		}
 		*o = 0;
 		s++;
@@ -1873,7 +1883,9 @@ void ExtractCommandString( char *s, char *szCommand, unsigned int size )
 		{
 			if (!*s)
 				return;
-			*o++ = *s++;
+			if ( o < value + sizeof( value ) - 1 )
+				*o++ = *s;
+			s++;
 		}
 		*o = 0;
 
@@ -2111,7 +2123,7 @@ void CHalfLifeMultiplay :: ChangeLevel( void )
 	static char szPreviousMapCycleFile[ 256 ];
 	mapcycle_t &mapcycle = g_mapcycle;
 
-	char szNextMap[cchMapNameMost + 1];
+	char szNextMap[cchMapNameMost + 1] = {};
 	char szFirstMapInList[cchMapNameMost + 1];
 	char szCommands[ 1500 ];
 	char szRules[ 1500 ];

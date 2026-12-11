@@ -117,6 +117,12 @@ void CASTextMenus::HandleMenuSelect( CBasePlayer *player, int slot )
 	if ( expireTime != -1.0f && !( gpGlobals->time <= expireTime ) )
 		return;
 
+	// The valid slots are the bits of the mask; a larger slot would alias one of them
+	const int slotCount = sizeof( player->m_iTextMenuValidSlots ) * CHAR_BIT;
+
+	if ( slot < 1 || slot > slotCount )
+		return;
+
 	unsigned int slotMask = 1U << ( ( (unsigned int) slot - 1 ) & 31 );
 
 	if ( !( slotMask & player->m_iTextMenuValidSlots ) )

@@ -818,16 +818,19 @@ void CTriggerCamera::MouseClicked( CBasePlayer *player, unsigned int event, unsi
 	         player->entindex(), eventName, button, worldPosition.x, worldPosition.y, worldPosition.z );
 	ALERT( at_aiconsole, "%s: received.\n", description );
 
-	if ( m_flNextDigitalAction > gpGlobals->time
+	if ( event > 5 || ( event != 5 && button > 2 ) )
+		return;
+
+	// The wheel sends its delta as the button, which indexes no action
+	bool hasButton = button < ARRAYSIZE( m_iMouseActions );
+
+	if ( m_flNextDigitalAction > gpGlobals->time && hasButton
 	     && m_iMouseActions[button][0] != 0 && m_iMouseActions[button][0] != 255 )
 	{
 		ALERT( at_aiconsole, "%s blocked: Awaiting reset wait time. (%.2f remaining.)\n",
 		       description, m_flNextDigitalAction - gpGlobals->time );
 		return;
 	}
-
-	if ( event > 5 || ( event != 5 && button > 2 ) )
-		return;
 
 	int state = event == 2;
 
@@ -908,7 +911,7 @@ void CTriggerCamera::MouseClicked( CBasePlayer *player, unsigned int event, unsi
 		return;
 	}
 
-	if ( m_iMouseActions[button][0] != 0 && m_iMouseActions[button][0] != 255
+	if ( hasButton && m_iMouseActions[button][0] != 0 && m_iMouseActions[button][0] != 255
 	     && ( event == 0 || event == 2 || event == 5
 	          || ( ( event == 3 || event == 4 ) && m_iMouseActions[button][0] != 11 ) ) )
 		m_flNextDigitalAction = gpGlobals->time + m_flDigitalActionReset;
@@ -1095,6 +1098,9 @@ void CTriggerCameraTarget::MouseClicked( CBasePlayer *player, int event, int but
                                          Vector2D position, Vector worldPosition )
 {
 	if ( !( m_flNextDigitalAction <= gpGlobals->time ) || !player || !m_bActive )
+		return;
+
+	if ( button < 0 || button >= (int)ARRAYSIZE( m_iMouseActions ) )
 		return;
 
 	int state = event == 2;

@@ -107,6 +107,7 @@ void CCfgFile::ParseLine(char *line)
 	for (unsigned int i = 0; i < MAX_TOKENS; i++)
 		tokens[i][0] = 0;
 
+	// Tokens past MAX_TOKENS and characters past MAX_TOKEN_LENGTH are dropped
 	for (const char *cursor = line; *cursor; cursor++)
 	{
 		if ((*cursor == ' ' || *cursor == '\t') && !quoted)
@@ -116,6 +117,9 @@ void CCfgFile::ParseLine(char *line)
 
 			hasToken = false;
 			length = 0;
+
+			if (token >= MAX_TOKENS)
+				break;
 		}
 		else
 		{
@@ -123,12 +127,13 @@ void CCfgFile::ParseLine(char *line)
 
 			if (*cursor == '"')
 				quoted = !quoted;
-			else
+			else if (length < MAX_TOKEN_LENGTH - 1)
 				tokens[token][length++] = *cursor;
 		}
 	}
 
-	tokens[token][length] = 0;
+	if (token < MAX_TOKENS)
+		tokens[token][length] = 0;
 
 	CCfgCommand *command = new CCfgCommand;
 

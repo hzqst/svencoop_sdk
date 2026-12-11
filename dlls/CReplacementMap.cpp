@@ -94,7 +94,13 @@ bool LoadReplacementMap(const char *name, bool reportErrors,
 		char *sourceContext = NULL;
 		char *replacementContext = NULL;
 
-		if (sscanf(line, "%s %s\n", source, replacement) > 0)
+		// Each token fits MAX_TOKEN_LENGTH; a line with one token has no replacement
+		static_assert(CReplacementMap::MAX_TOKEN_LENGTH == 256, "Keep the field widths of the scan in sync");
+
+		char following = 0;
+		int fields = sscanf(line, "%255s%*[ \t\r\n\v\f]%255s%c", source, replacement, &following);
+
+		if (fields == 2 || (fields == 3 && strchr(" \t\r\n\v\f", following)))
 		{
 #ifdef _WIN32
 			char *first = strtok_s(source, "\"", &sourceContext);

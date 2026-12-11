@@ -307,6 +307,14 @@ void UTIL_PrecacheOtherWeapon( const char *szClassname )
 		memset( &II, 0, sizeof II );
 		if ( item->GetItemInfo( &II ) )
 		{
+			// Script weapons choose their own id
+			if ( (unsigned int)II.iId >= MAX_WEAPONS )
+			{
+				ALERT( at_error, "Weapon %s has an id out of range: %d\n", szClassname, II.iId );
+				REMOVE_ENTITY( pent );
+				return;
+			}
+
 			CBasePlayerItem::ItemInfoArray[II.iId] = II;
 
 				const char *weaponName;

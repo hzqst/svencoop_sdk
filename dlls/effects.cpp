@@ -2330,6 +2330,7 @@ void CEnvFunnel::KeyValue( KeyValueData *pkvd )
 
 		m_pszSprite = new char[length];
 		memcpy( m_pszSprite, pkvd->szValue, length );
+		UTIL_FixSlashes( m_pszSprite );
 		pkvd->fHandled = TRUE;
 	}
 	else

@@ -90,6 +90,10 @@ void AlertMessage( ALERT_TYPE atype, char *szFmt, ... )
 	va_list		argptr;
 	static char	string[1024];
 
+	// The client unloaded without Initialize, as when the engine refuses its version, has no console to print to.
+	if (!g_pDeveloper)
+		return;
+
 	if (atype != at_notice &&
 		(g_pDeveloper->value < 1 || (atype == at_aiconsole && g_pDeveloper->value < 4)))
 		return;

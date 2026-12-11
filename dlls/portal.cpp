@@ -56,7 +56,7 @@ void CPortal::Spawn( void )
 	{
 		pev->movetype = MOVETYPE_NOCLIP;
 		pev->solid = SOLID_TRIGGER;
-		SetTouch( &CPortal::Touch );
+		SetTouch( &CPortal::CallTouch );
 	}
 
 	if ( FClassnameIs( pev, "func_portal" ) )

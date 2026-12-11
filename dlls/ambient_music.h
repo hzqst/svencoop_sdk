@@ -15,6 +15,7 @@ public:
 	void Precache() override;
 	void Spawn() override;
 	void Think() override;
+	void EXPORT CallThink() { Think(); }
 	void Use( CBaseEntity *activator, CBaseEntity *caller, USE_TYPE useType, float value ) override;
 	void UpdateOnRemove() override;
 	int ObjectCaps() override { return 0; }

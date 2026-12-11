@@ -1267,6 +1267,7 @@ public:
 	void Spawn( void );
 	void Precache( void );
 	void Think( void );
+	void EXPORT CallThink( void ) { Think(); }
 	void Animate( float frames );
 	void KeyValue( KeyValueData *pkvd );
 	virtual int		Save( CSave &save );
@@ -1323,7 +1324,7 @@ void CGlow::Spawn( void )
 
 	if ( m_maxFrame > 0 && pev->framerate != 0 )
 	{
-		SetThink( &CGlow::Think );
+		SetThink( &CGlow::CallThink );
 		pev->nextthink	= gpGlobals->time;
 		m_lastTime = gpGlobals->time;
 	}

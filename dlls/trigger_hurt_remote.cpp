@@ -52,7 +52,7 @@ void CTriggerHurtRemote::Spawn( void )
 
 	if ( m_bActive )
 	{
-		SetThink( &CTriggerHurtRemote::Think );
+		SetThink( &CTriggerHurtRemote::CallThink );
 		pev->nextthink = gpGlobals->time + 0.1;
 	}
 }
@@ -223,7 +223,7 @@ void CTriggerHurtRemote::Think( void )
 
 	if ( m_bActive && ( pev->spawnflags & SF_HURTREMOTE_REPEAT ) )
 	{
-		SetThink( &CTriggerHurtRemote::Think );
+		SetThink( &CTriggerHurtRemote::CallThink );
 		pev->nextthink = gpGlobals->time + m_flHurtDelay;
 	}
 	else

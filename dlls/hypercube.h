@@ -12,7 +12,9 @@ public:
 	~CHyperCube();
 	void Spawn( void );
 	void Think( void );
+	void EXPORT CallThink( void ) { Think(); }
 	void Use( CBaseEntity *activator, CBaseEntity *caller, USE_TYPE useType, float value );
+	void EXPORT CallUse( CBaseEntity *activator, CBaseEntity *caller, USE_TYPE useType, float value ) { Use( activator, caller, useType, value ); }
 	void CreateBeam( int startEntity, int endEntity, Vector color );
 	void Randomize( void );
 

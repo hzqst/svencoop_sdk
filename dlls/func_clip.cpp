@@ -85,7 +85,7 @@ void CFuncClip::EnableClip( void )
 	if ( m_bMonsterClip || ( pev->spawnflags & SF_CLIP_MONSTERS ) )
 		pev->flags |= FL_MONSTERCLIP;
 
-	SetTouch( &CFuncClip::Touch );
+	SetTouch( &CFuncClip::CallTouch );
 	m_bActive = true;
 	UTIL_SetOrigin( pev, pev->origin );
 }

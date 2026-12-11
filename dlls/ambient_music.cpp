@@ -142,7 +142,7 @@ void CAmbientMusic::Play( float offset )
 	m_flStartTime = gpGlobals->time;
 	m_Clients.clear();
 	UpdateClients( offset );
-	SetThink( &CAmbientMusic::Think );
+	SetThink( &CAmbientMusic::CallThink );
 	pev->nextthink = pev->ltime + 1.0f;
 }
 
@@ -195,7 +195,7 @@ void CAmbientMusic::StopForActivator( CBaseEntity *activator )
 void CAmbientMusic::Think()
 {
 	UpdateClients();
-	SetThink( &CAmbientMusic::Think );
+	SetThink( &CAmbientMusic::CallThink );
 	pev->nextthink = pev->ltime + 1.0f;
 }
 

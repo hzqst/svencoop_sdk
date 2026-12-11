@@ -107,6 +107,14 @@ public:
 	// sets the correct image in the label for the player
 	void	UpdateSpeakerImage(vgui::Label *pLabel, int iPlayer);
 
+	// Called before the viewport is destroyed. Forgets the scoreboard labels it owns, and detaches the voice panels
+	// parented to it, which this class deletes itself.
+	void	OnViewportDestroyed(vgui::Panel *viewport);
+
+	// Call from HUD_Shutdown after the viewport is destroyed. Deletes the voice panels and images while VGUI is
+	// still loaded, and saves the banned players. The destructor can safely call it again.
+	void	Shutdown();
+
 	// Call from the HUD_CreateEntities function so it can add sprites above player heads.
 	void	CreateEntities();
 

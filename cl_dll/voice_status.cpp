@@ -149,6 +149,13 @@ CVoiceStatus::CVoiceStatus()
 
 CVoiceStatus::~CVoiceStatus()
 {
+	Shutdown();
+}
+
+
+// The client library may stay loaded until process exit. Delete the voice panels while the engine's VGUI App is loaded.
+void CVoiceStatus::Shutdown()
+{
 	g_pInternalVoiceStatus = NULL;
 	
 	for(int i=0; i < MAX_VOICE_SPEAKERS; i++)
@@ -176,6 +183,7 @@ CVoiceStatus::~CVoiceStatus()
 		}
 
 		free(m_pchGameDir);
+		m_pchGameDir = NULL;
 	}
 }
 
@@ -577,6 +585,31 @@ void CVoiceStatus::UpdateServerState(bool bForce)
 	}
 	
 	m_LastUpdateServerState = gEngfuncs.GetClientTime();
+}
+
+void CVoiceStatus::OnViewportDestroyed(Panel *viewport)
+{
+	if (!viewport)
+		return;
+
+	for (int i = 0; i < MAX_VOICE_SPEAKERS; i++)
+	{
+		if (m_Labels[i].m_pBackground && m_Labels[i].m_pBackground->getParent() == viewport)
+		{
+			m_Labels[i].m_pBackground->setParent(NULL);
+		}
+	}
+
+	if (m_pLocalLabel && m_pLocalLabel->getParent() == viewport)
+	{
+		m_pLocalLabel->setParent(NULL);
+	}
+
+	// The viewport owns the scoreboard labels. Clear the pointers before FreeBitmaps can access them.
+	for (int i = 0; i < VOICE_MAX_PLAYERS; i++)
+	{
+		m_pBanButtons[i] = NULL;
+	}
 }
 
 void CVoiceStatus::UpdateSpeakerImage(Label *pLabel, int iPlayer)

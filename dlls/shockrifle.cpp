@@ -114,6 +114,14 @@ void CShockRifle::Precache( void )
 	m_usShockRifleBeam = PRECACHE_EVENT( 1, "events/shockriflebeam.sc" );
 }
 
+void CShockRifle::OnCreate( void )
+{
+	CBasePlayerWeapon::OnCreate();
+
+	// Older saves rely on this default when restoration skips Spawn.
+	m_bExclusiveHold = true;
+}
+
 void CShockRifle::Spawn( void )
 {
 	m_bExclusiveHold = true;

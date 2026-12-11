@@ -147,6 +147,12 @@ TYPEDESCRIPTION	CBasePlayer::m_playerSaveData[] =
 	DEFINE_FIELD( CBasePlayer, m_hTank, FIELD_EHANDLE ),
 	DEFINE_FIELD( CBasePlayer, m_hVehicle, FIELD_EHANDLE ),
 	DEFINE_FIELD( CBasePlayer, m_iFOV, FIELD_INTEGER ),
+	// Older saves restore these fields as zero.
+	DEFINE_ARRAY( CBasePlayer, m_flNextWeaponPickup, FIELD_TIME, MAX_WEAPONS ),
+	DEFINE_FIELD( CBasePlayer, m_iDeaths, FIELD_INTEGER ),
+	DEFINE_FIELD( CBasePlayer, m_iPlayerClass, FIELD_INTEGER ),
+	DEFINE_FIELD( CBasePlayer, m_fOverridePlayerModel, FIELD_CHARACTER ),
+	DEFINE_ARRAY( CBasePlayer, m_szOverriddenPlayerModel, FIELD_CHARACTER, OVERRIDDEN_PLAYER_MODEL_LENGTH ),
 	
 	//DEFINE_FIELD( CBasePlayer, m_fDeadTime, FIELD_FLOAT ), // only used in multiplayer games
 	//DEFINE_FIELD( CBasePlayer, m_fGameHUDInitialized, FIELD_INTEGER ), // only used in multiplayer games
@@ -3144,6 +3150,12 @@ void CBasePlayer::Revive( void )
 	g_PlayerRevivedHook.Call( 0, this );
 }
 
+// The base speed Spawn gives a player: sv_maxspeed rounded up
+static float DefaultPlayerMaxSpeed( void )
+{
+	return (float) (int) ceil( (double) CVAR_GET_FLOAT( "sv_maxspeed" ) );
+}
+
 void CBasePlayer::SpecialSpawn( void )
 {
 	memset( m_flNextWeaponPickup, 0, sizeof( m_flNextWeaponPickup ) );
@@ -3181,7 +3193,7 @@ void CBasePlayer::SpecialSpawn( void )
 
 	m_flMaxSpeedOverride = -1.0f;
 	UpdatePlayerSpeed();
-	m_flMaxSpeed = (float) (int) ceil( (double) CVAR_GET_FLOAT( "sv_maxspeed" ) );
+	m_flMaxSpeed = DefaultPlayerMaxSpeed();
 	UpdatePlayerSpeed();
 
 	pev->iuser4 = 0;
@@ -3307,7 +3319,7 @@ void CBasePlayer::Spawn( void )
 
 	m_flMaxSpeedOverride = -1.0f;
 	UpdatePlayerSpeed();
-	m_flMaxSpeed = (float) (int) ceil( (double) CVAR_GET_FLOAT( "sv_maxspeed" ) );
+	m_flMaxSpeed = DefaultPlayerMaxSpeed();
 	UpdatePlayerSpeed();
 
 	pev->iuser4			= 0;
@@ -3469,12 +3481,28 @@ void CBasePlayer :: Precache( void )
 }
 
 
+// Optional block after PLAYER. Older saves keep the speed defaults from OnCreate.
+static TYPEDESCRIPTION playerSpeedFields[] =
+{
+	DEFINE_FIELD( CBasePlayer, m_flMaxSpeed, FIELD_FLOAT ),
+	DEFINE_FIELD( CBasePlayer, m_flMaxSpeedOverride, FIELD_FLOAT ),
+};
+
+// Optional block after the speed block. Older saves use the ammo registry limits.
+static TYPEDESCRIPTION playerMaxAmmoFields[] =
+{
+	DEFINE_ARRAY( CBasePlayer, m_rgMaxAmmo, FIELD_INTEGER, MAX_AMMO_SLOTS ),
+};
+
 int CBasePlayer::Save( CSave &save )
 {
-	if ( !CBaseMonster::Save(save) )
+	if ( !CBaseMonster::Save(save) || !save.WriteFields( "PLAYER", this, m_playerSaveData, ARRAYSIZE(m_playerSaveData) ) )
 		return 0;
 
-	return save.WriteFields( "PLAYER", this, m_playerSaveData, ARRAYSIZE(m_playerSaveData) );
+	if ( !save.WriteFields( "CBasePlayerSpeed", this, playerSpeedFields, ARRAYSIZE( playerSpeedFields ) ) )
+		return 0;
+
+	return save.WriteFields( "CBasePlayerMaxAmmo", this, playerMaxAmmoFields, ARRAYSIZE( playerMaxAmmoFields ) );
 }
 
 
@@ -3493,6 +3521,15 @@ int CBasePlayer::Restore( CRestore &restore )
 		return 0;
 
 	int status = restore.ReadFields( "PLAYER", this, m_playerSaveData, ARRAYSIZE(m_playerSaveData) );
+
+	restore.ReadOptionalFields( "CBasePlayerSpeed", this, playerSpeedFields, ARRAYSIZE( playerSpeedFields ) );
+
+	// The world is restored first, so its Precache has filled the ammo registry.
+	if ( !restore.ReadOptionalFields( "CBasePlayerMaxAmmo", this, playerMaxAmmoFields, ARRAYSIZE( playerMaxAmmoFields ) ) )
+		ResetAllMaxAmmoToDefault();
+
+	// Restore the entvars copy of the saved player class.
+	pev->playerclass = m_iPlayerClass;
 
 	// a loaded game restores the player without ClientPutInServer
 	m_fConnected = true;
@@ -4531,6 +4568,31 @@ void CBasePlayer::SetOverriddenPlayerModel( const char *model )
 	UTIL_CopyString( m_szOverriddenPlayerModel, model, sizeof( m_szOverriddenPlayerModel ) );
 }
 
+// A loaded game restores the override, but the client sends its own model again when it connects
+void CBasePlayer::ReapplyOverriddenPlayerModel( void )
+{
+	if ( !m_fOverridePlayerModel || !m_szOverriddenPlayerModel[0] )
+		return;
+
+	char *info = g_engfuncs.pfnGetInfoKeyBuffer( edict() );
+	char *currentModel = g_engfuncs.pfnInfoKeyValue( info, (char *) "model" );
+
+	if ( !stricmp( currentModel, m_szOverriddenPlayerModel ) )
+		return;
+
+	// Keep the model of the client, so that ResetOverriddenPlayerModel can give it back
+	char *previousModel = g_engfuncs.pfnInfoKeyValue( info, (char *) "cl_model" );
+
+	if ( !previousModel[0] )
+		g_engfuncs.pfnSetClientKeyValue( entindex(), info, (char *) "cl_model", currentModel );
+
+	// SetOverriddenPlayerModel clears m_szOverriddenPlayerModel before copying into it
+	char model[sizeof( m_szOverriddenPlayerModel )];
+
+	UTIL_CopyString( model, m_szOverriddenPlayerModel, sizeof( model ) );
+	SetOverriddenPlayerModel( model );
+}
+
 void CBasePlayer::AddEntityRenderOverride( EntityHandle<CBaseEntity> entity, CEnvRenderIndividual *renderer )
 {
 	m_EntityRenderOverrides[entity] = EntityHandle<CEnvRenderIndividual>( renderer );
@@ -4603,6 +4665,10 @@ void CBasePlayer::OnCreate( void )
 	m_vecClientViewModelPos = g_vecZero;
 	m_bViewModelPos = false;
 	m_bClientViewModelPos = false;
+
+	// A loaded game restores the player without Spawn
+	m_flMaxSpeedOverride = -1.0f;
+	m_flMaxSpeed = DefaultPlayerMaxSpeed();
 }
 
 void CBasePlayer::OnDestroy( void )

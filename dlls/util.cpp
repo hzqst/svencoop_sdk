@@ -3618,6 +3618,13 @@ bool CRestore::HasEntityData( void ) const
 	    && m_pdata->size - entry.location < entry.size;
 }
 
+// For a block that older saves do not have. When it is missing (end of the entity's data, or the next block has
+// another name and ReadFields rewinds), returns false and leaves the fields untouched so constructor defaults stay.
+bool CRestore::ReadOptionalFields( const char *pname, void *pBaseData, TYPEDESCRIPTION *pFields, int fieldCount )
+{
+	return HasEntityData() && ReadFields( pname, pBaseData, pFields, fieldCount ) != 0;
+}
+
 
 int CRestore::ReadFields( const char *pname, void *pBaseData, TYPEDESCRIPTION *pFields, int fieldCount )
 {

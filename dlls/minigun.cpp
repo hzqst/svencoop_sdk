@@ -375,6 +375,9 @@ void CMinigun::OnCreate( void )
 	CBasePlayerWeapon::OnCreate();
 
 	pev->spawnflags |= SF_ITEM_USE_ONLY;
+
+	// Older saves rely on this default when restoration skips Spawn.
+	m_bExclusiveHold = true;
 }
 
 void CMinigun::Materialize( void )

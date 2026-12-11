@@ -9,6 +9,8 @@ char *UTIL_CopyString(char *destination, const char *source, unsigned int size);
 char *UTIL_AppendString(char *destination, const char *source, unsigned int size);
 int UTIL_FormatString(char *destination, unsigned int size, const char *format, ...);
 char *UTIL_FixSlashes(char *path);
+// Whether server text can go into a client command: a quote, separator or line break would run the rest as commands
+bool UTIL_IsCommandTextSafe(const char *text);
 void UTIL_FormatNetAdr(char *destination, unsigned int size, struct netadr_s *address);
 
 // Clear the buffer and format a null-terminated string

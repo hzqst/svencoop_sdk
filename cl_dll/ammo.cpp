@@ -685,6 +685,10 @@ int CHudAmmo::MsgFunc_WeaponList(const char *pszName, int iSize, void *pbuf )
 	Weapon.iClip = 0;
 	safe_strcpy( Weapon.szSpriteName, Weapon.szName, sizeof(Weapon.szSpriteName) );
 
+	// The weapon cycling commands index the slots by the selected weapon's slot and position
+	if ( !gWR.CheckWeaponSlot( &Weapon ) )
+		return 1;
+
 	gWR.AddWeapon( &Weapon );
 
 	return 1;

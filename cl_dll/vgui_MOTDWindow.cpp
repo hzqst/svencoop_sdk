@@ -106,7 +106,7 @@ void CMessageWindowPanel::Initialize(const char *szText, const char *szTitle, bo
 {
 	m_BackgroundColor = Color(0, 0, 0, bShadeFullscreen ? 155 : 0);
 	m_pBackgroundPanel->m_BackgroundColor = Color(0, 0, 0, bShadeFullscreen ? 0 : 155);
-	m_pTitle->setText(szTitle);
+	m_pTitle->setText("%s", szTitle);
 	m_pText->setText(szText);
 	m_pText->setSize(m_pScrollPanel->getClientClip()->getWide() - 2, 5000);
 

@@ -168,7 +168,7 @@ HSPRITE CHud::LoadSprite(const char *name, wrect_t &rect)
 
 	int index = GetSpriteIndex(name);
 
-	if (!rect.left && !rect.top && !rect.right && !rect.bottom)
+	if (index >= 0 && !rect.left && !rect.top && !rect.right && !rect.bottom)
 		rect = GetSpriteRect(index);
 
 	return GetSprite(index);

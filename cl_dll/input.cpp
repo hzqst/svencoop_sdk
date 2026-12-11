@@ -147,6 +147,7 @@ int KB_ConvertString( char *in, char **ppout )
 	char binding[ 64 ];
 	char *p;
 	char *pOut;
+	char *pOutEnd;
 	char *pEnd;
 	const char *pBinding;
 
@@ -156,7 +157,8 @@ int KB_ConvertString( char *in, char **ppout )
 	*ppout = NULL;
 	p = in;
 	pOut = sz;
-	while ( *p )
+	pOutEnd = sz + sizeof( sz ) - 1;
+	while ( *p && pOut < pOutEnd )
 	{
 		if ( *p == '+' )
 		{
@@ -185,12 +187,12 @@ int KB_ConvertString( char *in, char **ppout )
 				pEnd = binding;
 			}
 
-			while ( *pEnd )
+			while ( *pEnd && pOut < pOutEnd )
 			{
 				*pOut++ = *pEnd++;
 			}
 
-			if ( pBinding )
+			if ( pBinding && pOut < pOutEnd )
 			{
 				*pOut++ = ']';
 			}

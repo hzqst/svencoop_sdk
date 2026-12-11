@@ -19,6 +19,8 @@ enum MediaPlayerState
 	MEDIA_PAUSED
 };
 
+#define MAX_MEDIA_SONGS 4096
+
 struct Playlist
 {
 	int		count;
@@ -62,7 +64,7 @@ public:
 	unsigned int	m_iVolume;
 	bool			m_bPlaylistLoaded;
 	bool			m_bRandom;
-	char			m_Songs[4096][1024];
+	char			m_Songs[MAX_MEDIA_SONGS][1024];
 
 	FMOD::Sound		*m_pSound;
 	FMOD::Channel	*m_pChannel;

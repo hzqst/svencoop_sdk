@@ -49,6 +49,9 @@ float *GetClientColor( int clientIndex )
 	if (clientIndex < 0)
 		return g_ColorDefault;
 
+	if (clientIndex > MAX_PLAYERS)
+		return g_ColorPlayer;
+
 	switch ( g_PlayerExtraInfo[clientIndex].teamnumber )
 	{
 	case 1:	return g_ColorBlue;

@@ -10,6 +10,11 @@
 #include "parsemsg.h"
 #include "vgui_TeamFortressViewport.h"
 
+// A user message holds at most 512 bytes of data in SvEngine, so no length read from one is longer.
+static const unsigned int CRYPT_MAX_MESSAGE_LENGTH = 512;
+// The length of the GCM authentication tag, which every cipher text holds.
+static const unsigned int CRYPT_TAG_LENGTH = 12;
+
 void CryptCheck(bool condition, const char *message)
 {
 	if (!condition)
@@ -121,10 +126,12 @@ void CClientCrypto::ReadCryptData(clientcryptdata_t *data)
 		unsigned int plainLength = READ_LONG();
 
 		CryptCheck(plainLength >= 1, "Plain data length is zero.");
+		CryptCheck(plainLength <= CRYPT_MAX_MESSAGE_LENGTH, "Plain data length too long.");
 
 		unsigned int ivLength = READ_LONG();
 
 		CryptCheck(ivLength >= 1, "IV length is zero.");
+		CryptCheck(ivLength <= CRYPT_MAX_MESSAGE_LENGTH, "IV length too long.");
 		iv = new unsigned char[ivLength];
 		for (unsigned int i = 0; i < ivLength; i++)
 			iv[i] = (unsigned char)READ_BYTE();
@@ -132,6 +139,7 @@ void CClientCrypto::ReadCryptData(clientcryptdata_t *data)
 		unsigned int encryptedDataLength = READ_LONG();
 
 		CryptCheck(encryptedDataLength >= 1, "Encrypted data length is zero.");
+		CryptCheck(encryptedDataLength <= CRYPT_MAX_MESSAGE_LENGTH, "Encrypted data length too long.");
 		encryptedData = new unsigned char[encryptedDataLength];
 		for (unsigned int i = 0; i < encryptedDataLength; i++)
 			encryptedData[i] = (unsigned char)READ_BYTE();
@@ -144,6 +152,7 @@ void CClientCrypto::ReadCryptData(clientcryptdata_t *data)
 		for (unsigned int i = 0; i < encryptedDigestLength; i++)
 			encryptedDigest[i] = (unsigned char)READ_BYTE();
 
+		CryptCheck(READ_OK(), "Message too short.");
 		CryptCheck(SetCryptData(data, plainLength, iv, ivLength, encryptedData, encryptedDataLength, encryptedDigest), "Crypt object error.");
 	}
 	catch (const std::exception &)
@@ -179,21 +188,25 @@ bool CClientCrypto::Decrypt(const clientcryptdata_t *data, unsigned char **outpu
 		m_Digester.CalculateDigest(digest, data->encryptedData, data->encryptedDataLength);
 		CryptCheck(!memcmp(digest, data->encryptedDigest, DigesterSize()), "Encrpyted digest mismatch.");
 
-		unsigned int remainingLength = data->encryptedDataLength - 12;
+		CryptCheck(data->encryptedDataLength >= CRYPT_TAG_LENGTH, "Encrypted data shorter than its tag.");
 
-		first = new unsigned char[12];
+		unsigned int remainingLength = data->encryptedDataLength - CRYPT_TAG_LENGTH;
+
+		first = new unsigned char[CRYPT_TAG_LENGTH];
 		remaining = new unsigned char[remainingLength];
-		memmove(first, data->encryptedData, 12);
-		memmove(remaining, data->encryptedData + 12, remainingLength);
+		memmove(first, data->encryptedData, CRYPT_TAG_LENGTH);
+		memmove(remaining, data->encryptedData + CRYPT_TAG_LENGTH, remainingLength);
 
 		std::string plain;
 		CryptoPP::AuthenticatedDecryptionFilter filter(m_Decrypter, new CryptoPP::StringSink(plain),
-			CryptoPP::AuthenticatedDecryptionFilter::THROW_EXCEPTION, 12, CryptoPP::BlockPaddingSchemeDef::DEFAULT_PADDING);
+			CryptoPP::AuthenticatedDecryptionFilter::THROW_EXCEPTION, CRYPT_TAG_LENGTH, CryptoPP::BlockPaddingSchemeDef::DEFAULT_PADDING);
 
-		filter.ChannelPut(CryptoPP::DEFAULT_CHANNEL, first, 12);
+		filter.ChannelPut(CryptoPP::DEFAULT_CHANNEL, first, CRYPT_TAG_LENGTH);
 		filter.ChannelPut(CryptoPP::DEFAULT_CHANNEL, remaining, remainingLength);
 		filter.ChannelMessageEnd(CryptoPP::DEFAULT_CHANNEL);
 		CryptCheck(filter.GetLastResult(), "Decrypter integrity failed.");
+		// The caller copies plainLength bytes of the output.
+		CryptCheck(plain.size() >= data->plainLength, "Plain data shorter than its length.");
 
 		*output = new unsigned char[plain.size()];
 		memset(*output, 0, plain.size());

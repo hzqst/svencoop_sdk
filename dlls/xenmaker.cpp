@@ -11,8 +11,25 @@ TYPEDESCRIPTION CXenMaker::m_SaveData[] =
 {
 	DEFINE_FIELD( CXenMaker, m_iszMonsterClassname, FIELD_STRING ),
 	DEFINE_FIELD( CXenMaker, m_flScale, FIELD_FLOAT ),
-	DEFINE_FIELD( CXenMaker, m_bMakeMonster, FIELD_BOOLEAN ),
-	DEFINE_FIELD( CXenMaker, m_bTryOnce, FIELD_BOOLEAN ),
+	DEFINE_FIELD( CXenMaker, m_bMakeMonster, FIELD_CHARACTER ),
+	DEFINE_FIELD( CXenMaker, m_bTryOnce, FIELD_CHARACTER ),
+	DEFINE_FIELD( CXenMaker, m_bHasEffectSettings, FIELD_CHARACTER ),
+	DEFINE_FIELD( CXenMaker, m_iSpawnTrys, FIELD_INTEGER ),
+	DEFINE_FIELD( CXenMaker, m_iMaxSpawnTrys, FIELD_INTEGER ),
+	DEFINE_FIELD( CXenMaker, m_iBeamCount, FIELD_INTEGER ),
+	DEFINE_FIELD( CXenMaker, m_vBeamColor, FIELD_VECTOR ),
+	DEFINE_FIELD( CXenMaker, m_iBeamAlpha, FIELD_INTEGER ),
+	DEFINE_FIELD( CXenMaker, m_flBeamRadius, FIELD_FLOAT ),
+	DEFINE_FIELD( CXenMaker, m_vLightColor, FIELD_VECTOR ),
+	DEFINE_FIELD( CXenMaker, m_flLightRadius, FIELD_FLOAT ),
+	DEFINE_FIELD( CXenMaker, m_vStartSpriteColor, FIELD_VECTOR ),
+	DEFINE_FIELD( CXenMaker, m_flStartSpriteScale, FIELD_FLOAT ),
+	DEFINE_FIELD( CXenMaker, m_flStartSpriteFramerate, FIELD_FLOAT ),
+	DEFINE_FIELD( CXenMaker, m_iStartSpriteAlpha, FIELD_INTEGER ),
+	DEFINE_FIELD( CXenMaker, m_vEndSpriteColor, FIELD_VECTOR ),
+	DEFINE_FIELD( CXenMaker, m_flEndSpriteScale, FIELD_FLOAT ),
+	DEFINE_FIELD( CXenMaker, m_flEndSpriteFramerate, FIELD_FLOAT ),
+	DEFINE_FIELD( CXenMaker, m_iEndSpriteAlpha, FIELD_INTEGER ),
 };
 
 IMPLEMENT_SAVERESTORE( CXenMaker, CBaseEntity );
@@ -26,6 +43,7 @@ CXenMaker::CXenMaker()
 
 void CXenMaker::Spawn( void )
 {
+	m_bHasEffectSettings = false;
 	Precache();
 	pev->solid = SOLID_NOT;
 
@@ -33,7 +51,10 @@ void CXenMaker::Spawn( void )
 		m_bTryOnce = true;
 
 	m_bMakeMonster = !( pev->spawnflags & SF_XENMAKER_NO_MONSTER );
+}
 
+void CXenMaker::ApplyEffectDefaults( void )
+{
 	if ( m_iBeamCount <= 0 )
 		m_iBeamCount = 8;
 
@@ -75,10 +96,15 @@ void CXenMaker::Spawn( void )
 
 	if ( m_iEndSpriteAlpha <= 0 )
 		m_iEndSpriteAlpha = 255;
+
+	m_bHasEffectSettings = true;
 }
 
 void CXenMaker::Precache( void )
 {
+	// Old saves omit the settings; newer saves may contain deliberately zeroed effects.
+	if ( !m_bHasEffectSettings )
+		ApplyEffectDefaults();
 	UTIL_PrecacheOther( STRING( m_iszMonsterClassname ) );
 	UTIL_PrecacheModel( this, "sprites/lgtning.spr" );
 	PrecacheSound_Intercept( this, "debris/beamstart7.wav" );

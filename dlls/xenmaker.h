@@ -22,6 +22,7 @@ private:
 	friend class CSquadMaker;
 
 	bool CheckClear( void );
+	void ApplyEffectDefaults( void );
 	void CreateEffect( float scale );
 	void EXPORT DestroyEffect( void );
 	void EXPORT MakeMonster( void );
@@ -33,6 +34,7 @@ private:
 	float			m_flGround;
 	bool			m_bTryOnce;
 	bool			m_bMakeMonster;
+	bool			m_bHasEffectSettings;
 	int				m_iSpawnTrys;
 	int				m_iMaxSpawnTrys;
 

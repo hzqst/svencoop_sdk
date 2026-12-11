@@ -60,7 +60,8 @@ protected:
 	virtual bool PreExecute(void);
 	virtual void PostExecute(void);
 
-	asIScriptContext *AcquireContext(void);
+	class ScopedCall;
+	bool AcquireContext(asIScriptContext *&previousContext);
 	void ReleaseContext(asIScriptContext *previousContext);
 	bool CallInternal(bool unprepare, int argumentCount, va_list arguments);
 	bool CallInternal(bool unprepare, CASArguments &arguments);

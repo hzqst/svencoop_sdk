@@ -52,6 +52,7 @@ extern int __MsgFunc_DeathMsg( const char *pszName, int iSize, void *pbuf );
 #include "pm_defs.h"
 #include "event_api.h"
 #include "r_efx.h"
+#include "particle_engine.h"
 
 hud_player_info_t	 g_PlayerInfoList[MAX_PLAYERS+1];	   // player info from the engine
 extra_player_info_t  g_PlayerExtraInfo[MAX_PLAYERS+1];   // additional player info sent directly to the client dll
@@ -859,8 +860,8 @@ void CHud :: Init( void )
 
 	CVAR_CREATE( "zoom_sensitivity_ratio", "1.2", 0 );
 	CVAR_CREATE("cl_gibcount", "10", 0);
-	CVAR_CREATE("psys_rendermode", "0", FCVAR_CLIENTDLL);
-	CVAR_CREATE("psys_spritename", "0", FCVAR_CLIENTDLL);
+	psys_rendermode = CVAR_CREATE("psys_rendermode", "0", FCVAR_CLIENTDLL);
+	psys_spritename = CVAR_CREATE("psys_spritename", "0", FCVAR_CLIENTDLL);
 	default_fov = CVAR_CREATE( "default_fov", "70", FCVAR_ARCHIVE );
 	m_pCvarStealMouse = CVAR_CREATE( "hud_capturemouse", "1", FCVAR_ARCHIVE );
 	m_pCvarDraw = CVAR_CREATE( "hud_draw", "1", FCVAR_CLIENTDLL );

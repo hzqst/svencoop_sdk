@@ -16,6 +16,20 @@ const char *LogTime(char *buffer, unsigned int size)
 	return strftime(buffer, size, "%Y-%m-%d %H:%M:%S", localtime(&now)) ? buffer : "Unknown time";
 }
 
+// Formats <logsdir>/Angelscript, reading logsdir now: the startup scripts can set it after GameDLLInit, which
+// initializes the log (#2093).
+static bool FormatLogDirectory(char *buffer, unsigned int size)
+{
+	const char *logsDir = CVAR_GET_STRING("logsdir");
+
+	if (!logsDir)
+		return false;
+
+	int length = snprintf(buffer, size, "%s/%s", logsDir, "Angelscript");
+
+	return length >= 0 && (unsigned int)length < size;
+}
+
 CASLog::CASLog() : m_pLog(NULL)
 {
 }
@@ -45,18 +59,9 @@ void CASLog::Initialize(const char *fileName)
 		return;
 	}
 
-	const char *logsDir = CVAR_GET_STRING("logsdir");
-
-	if (!logsDir)
-	{
-		GetInstance()->Error(AS_LOG_DEFAULT, "CASLog::Initialize: failed to get log directory!\n");
-		return;
-	}
-
 	char directory[CLog::MAX_DIRECTORY_LENGTH];
-	int length = snprintf(directory, sizeof(directory), "%s/%s", logsDir, "Angelscript");
 
-	if (length < 0 || (unsigned int)length >= sizeof(directory))
+	if (!FormatLogDirectory(directory, sizeof(directory)))
 	{
 		GetInstance()->Error(AS_LOG_DEFAULT, "CASLog::Initialize: failed to format log directory path!\n");
 		return;
@@ -83,6 +88,12 @@ bool CASLog::IsLogOpen(void) const
 
 void CASLog::OpenLogFile(void)
 {
+	char directory[CLog::MAX_DIRECTORY_LENGTH];
+
+	// The log opens again after each map; a logsdir that cannot be formatted keeps the previous directory.
+	if (FormatLogDirectory(directory, sizeof(directory)))
+		m_pLog->SetDirectory(directory);
+
 	unsigned int count = (unsigned int)(long long)fmaxf(0.0f, as_script_log_max.value);
 
 	m_pLog->LimitToAmount(count);
@@ -101,7 +112,8 @@ void CASLog::OpenLogFile(void)
 	}
 	else
 	{
-		GetInstance()->Error(AS_LOG_DEFAULT, "Failed to open log file!\n");
+		// Not through Error: VLog would open the log again, and fail again, without end.
+		ALERT(at_console, "ERROR: Angelscript: Failed to open log file!\n");
 	}
 }
 

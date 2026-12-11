@@ -28,6 +28,11 @@ CLog::~CLog()
 	Close();
 }
 
+void CLog::SetDirectory(const char *directory)
+{
+	UTIL_CopyString(m_szDirectory, directory, sizeof(m_szDirectory));
+}
+
 bool CLog::Open(bool limitFiles, unsigned int count)
 {
 	Close();

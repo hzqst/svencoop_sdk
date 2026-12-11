@@ -917,7 +917,8 @@ void CBasePlayerItem::Collect( CBaseEntity *other, COLLECT_TYPE collectType )
 
 	if ( result == APIR_Added )
 	{
-		SetTouch( NULL );
+		// Cancel the dropped item's pending think (FallThink / FadeStart / FadeThink), or it fades out and removes the collected item
+		SetThink( NULL );
 		AttachToPlayer( player );
 	}
 

@@ -8,11 +8,21 @@ void *GetModelPtr(int modelIndex)
 	return g_pEngineServer->GetModelPtrByIndex(modelIndex);
 }
 
-int SetBodygroupInt(void *model, int body, int group, int value)
+studiohdr_t *GetStudioHeader(void *model)
 {
 	studiohdr_t *header = (studiohdr_t *)model;
 
-	if (!header || group < 0 || group > header->numbodyparts || value < 0)
+	if (!header || header->id != IDSTUDIOHEADER)
+		return NULL;
+
+	return header;
+}
+
+int SetBodygroupInt(void *model, int body, int group, int value)
+{
+	studiohdr_t *header = GetStudioHeader(model);
+
+	if (!header || group < 0 || group >= header->numbodyparts || value < 0)
 		return 0;
 
 	mstudiobodyparts_t *bodyPart = (mstudiobodyparts_t *)((byte *)header + header->bodypartindex) + group;
@@ -27,9 +37,9 @@ int SetBodygroupInt(void *model, int body, int group, int value)
 
 int GetBodygroupInt(void *model, int body, int group)
 {
-	studiohdr_t *header = (studiohdr_t *)model;
+	studiohdr_t *header = GetStudioHeader(model);
 
-	if (!header || group < 0 || group > header->numbodyparts)
+	if (!header || group < 0 || group >= header->numbodyparts)
 		return 0;
 
 	mstudiobodyparts_t *bodyPart = (mstudiobodyparts_t *)((byte *)header + header->bodypartindex) + group;
@@ -42,9 +52,9 @@ int GetBodygroupInt(void *model, int body, int group)
 
 int GetBodygroupSubmodelCountInt(void *model, int group)
 {
-	studiohdr_t *header = (studiohdr_t *)model;
+	studiohdr_t *header = GetStudioHeader(model);
 
-	if (!header || group < 0 || group > header->numbodyparts)
+	if (!header || group < 0 || group >= header->numbodyparts)
 		return 0;
 
 	mstudiobodyparts_t *bodyPart = (mstudiobodyparts_t *)((byte *)header + header->bodypartindex) + group;
@@ -54,5 +64,10 @@ int GetBodygroupSubmodelCountInt(void *model, int group)
 
 int GetAttachmentCount(void *model)
 {
-	return ((studiohdr_t *)model)->numattachments;
+	studiohdr_t *header = GetStudioHeader(model);
+
+	if (!header)
+		return 0;
+
+	return header->numattachments;
 }

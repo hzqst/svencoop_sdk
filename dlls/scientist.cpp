@@ -28,6 +28,7 @@
 #include	"animation.h"
 #include	"soundent.h"
 #include "studio.h"
+#include "ModelUtils.h"
 #include "CClassicMode.h"
 
 extern cvar_t sk_scientist_health;
@@ -772,7 +773,7 @@ void CScientist :: RunTask( Task_t *pTask )
 				break;
 			}
 
-			studiohdr_t *model = (studiohdr_t *) GET_MODEL_PTR( m_hTargetEnt->edict() );
+			studiohdr_t *model = GetStudioHeader( GET_MODEL_PTR( m_hTargetEnt->edict() ) );
 
 			if ( !model )
 				break;

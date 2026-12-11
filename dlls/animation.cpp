@@ -55,8 +55,8 @@ int ExtractBbox( void *pmodel, int sequence, float *mins, float *maxs )
 {
 	studiohdr_t *pstudiohdr;
 	
-	pstudiohdr = (studiohdr_t *)pmodel;
-	if (! pstudiohdr)
+	pstudiohdr = GetStudioHeader( pmodel );
+	if ( !pstudiohdr || sequence < 0 || sequence >= pstudiohdr->numseq )
 		return 0;
 
 	mstudioseqdesc_t	*pseqdesc;
@@ -79,7 +79,7 @@ int LookupActivity( void *pmodel, entvars_t *pev, int activity )
 {
 	studiohdr_t *pstudiohdr;
 	
-	pstudiohdr = (studiohdr_t *)pmodel;
+	pstudiohdr = GetStudioHeader( pmodel );
 	if (! pstudiohdr)
 		return 0;
 
@@ -107,7 +107,7 @@ int LookupActivityHeaviest( void *pmodel, entvars_t *pev, int activity )
 {
 	studiohdr_t *pstudiohdr;
 	
-	pstudiohdr = (studiohdr_t *)pmodel;
+	pstudiohdr = GetStudioHeader( pmodel );
 	if ( !pstudiohdr )
 		return 0;
 
@@ -136,7 +136,7 @@ void GetEyePosition ( void *pmodel, float *vecEyePosition )
 {
 	studiohdr_t *pstudiohdr;
 	
-	pstudiohdr = (studiohdr_t *)pmodel;
+	pstudiohdr = GetStudioHeader( pmodel );
 
 	if ( !pstudiohdr )
 	{
@@ -151,7 +151,7 @@ int LookupSequence( void *pmodel, const char *label )
 {
 	studiohdr_t *pstudiohdr;
 	
-	pstudiohdr = (studiohdr_t *)pmodel;
+	pstudiohdr = GetStudioHeader( pmodel );
 	if (! pstudiohdr)
 		return 0;
 
@@ -184,7 +184,7 @@ void SequencePrecache( void *pmodel, const char *pSequenceName )
 	{
 		studiohdr_t *pstudiohdr;
 	
-		pstudiohdr = (studiohdr_t *)pmodel;
+		pstudiohdr = GetStudioHeader( pmodel );
 		if ( !pstudiohdr || index >= pstudiohdr->numseq )
 			return;
 
@@ -221,13 +221,13 @@ void GetSequenceInfo( void *pmodel, entvars_t *pev, float *pflFrameRate, float *
 {
 	studiohdr_t *pstudiohdr;
 	
-	pstudiohdr = (studiohdr_t *)pmodel;
+	pstudiohdr = GetStudioHeader( pmodel );
 	if (! pstudiohdr)
 		return;
 
 	mstudioseqdesc_t	*pseqdesc;
 
-	if (pev->sequence >= pstudiohdr->numseq)
+	if (pev->sequence < 0 || pev->sequence >= pstudiohdr->numseq)
 	{
 		*pflFrameRate = 0.0;
 		*pflGroundSpeed = 0.0;
@@ -249,15 +249,15 @@ void GetSequenceInfo( void *pmodel, entvars_t *pev, float *pflFrameRate, float *
 	}
 }
 
-// The same for the gait sequence, though the range check is on pev->sequence, not the gait sequence
+// The same for the gait sequence
 void GetGaitSequenceInfo( void *pmodel, entvars_t *pev, float *pflFrameRate, float *pflGroundSpeed )
 {
-	studiohdr_t *pstudiohdr = (studiohdr_t *)pmodel;
+	studiohdr_t *pstudiohdr = GetStudioHeader( pmodel );
 
 	if ( !pstudiohdr )
 		return;
 
-	if ( pev->sequence >= pstudiohdr->numseq )
+	if ( pev->gaitsequence < 0 || pev->gaitsequence >= pstudiohdr->numseq )
 	{
 		*pflFrameRate = 0.0;
 		*pflGroundSpeed = 0.0;
@@ -282,9 +282,9 @@ void GetGaitSequenceInfo( void *pmodel, entvars_t *pev, float *pflFrameRate, flo
 // Despite the name, this returns the sequence's activity number
 int GetSequenceActivityName( void *pmodel, int iSequence )
 {
-	studiohdr_t *pstudiohdr = (studiohdr_t *)pmodel;
+	studiohdr_t *pstudiohdr = GetStudioHeader( pmodel );
 
-	if ( !pstudiohdr )
+	if ( !pstudiohdr || iSequence < 0 || iSequence >= pstudiohdr->numseq )
 		return 0;
 
 	mstudioseqdesc_t *pseqdesc = (mstudioseqdesc_t *)( (byte *)pstudiohdr + pstudiohdr->seqindex );
@@ -296,8 +296,8 @@ int GetSequenceFlags( void *pmodel, entvars_t *pev )
 {
 	studiohdr_t *pstudiohdr;
 	
-	pstudiohdr = (studiohdr_t *)pmodel;
-	if ( !pstudiohdr || pev->sequence >= pstudiohdr->numseq )
+	pstudiohdr = GetStudioHeader( pmodel );
+	if ( !pstudiohdr || pev->sequence < 0 || pev->sequence >= pstudiohdr->numseq )
 		return 0;
 
 	mstudioseqdesc_t	*pseqdesc;
@@ -309,7 +309,7 @@ int GetSequenceFlags( void *pmodel, entvars_t *pev )
 
 int GetSequenceEventFrame( void *pmodel, int sequence, int eventNumber )
 {
-	studiohdr_t *pstudiohdr = (studiohdr_t *) pmodel;
+	studiohdr_t *pstudiohdr = GetStudioHeader( pmodel );
 
 	if ( !pstudiohdr || sequence < 0 || sequence >= pstudiohdr->numseq )
 		return -1;
@@ -333,8 +333,8 @@ int GetAnimationEvent( void *pmodel, entvars_t *pev, MonsterEvent_t *pMonsterEve
 {
 	studiohdr_t *pstudiohdr;
 	
-	pstudiohdr = (studiohdr_t *)pmodel;
-	if ( !pstudiohdr || pev->sequence >= pstudiohdr->numseq || pev->sequence == -1 || !pMonsterEvent )
+	pstudiohdr = GetStudioHeader( pmodel );
+	if ( !pstudiohdr || pev->sequence < 0 || pev->sequence >= pstudiohdr->numseq || !pMonsterEvent )
 		return 0;
 
 	int events = 0;
@@ -382,8 +382,8 @@ int GetGaitAnimationEvent( void *pmodel, entvars_t *pev, MonsterEvent_t *pMonste
 {
 	studiohdr_t *pstudiohdr;
 
-	pstudiohdr = (studiohdr_t *)pmodel;
-	if ( !pstudiohdr || pev->gaitsequence >= pstudiohdr->numseq || !pMonsterEvent )
+	pstudiohdr = GetStudioHeader( pmodel );
+	if ( !pstudiohdr || pev->gaitsequence < 0 || pev->gaitsequence >= pstudiohdr->numseq || !pMonsterEvent )
 		return 0;
 
 	mstudioseqdesc_t	*pseqdesc;
@@ -434,7 +434,7 @@ float SetController( void *pmodel, entvars_t *pev, int iController, float flValu
 	studiohdr_t *pstudiohdr;
 	int i;
 	
-	pstudiohdr = (studiohdr_t *)pmodel;
+	pstudiohdr = GetStudioHeader( pmodel );
 	if (! pstudiohdr)
 		return flValue;
 
@@ -488,13 +488,16 @@ float SetBlending( void *pmodel, entvars_t *pev, int iBlender, float flValue )
 {
 	studiohdr_t *pstudiohdr;
 	
-	pstudiohdr = (studiohdr_t *)pmodel;
-	if (! pstudiohdr)
+	pstudiohdr = GetStudioHeader( pmodel );
+	if ( !pstudiohdr || pev->sequence < 0 || pev->sequence >= pstudiohdr->numseq )
 		return flValue;
 
 	mstudioseqdesc_t	*pseqdesc;
 
 	pseqdesc = (mstudioseqdesc_t *)((byte *)pstudiohdr + pstudiohdr->seqindex) + (int)pev->sequence;
+
+	if ( iBlender < 0 || iBlender >= (int)ARRAYSIZE( pseqdesc->blendtype ) )
+		return flValue;
 
 	if (pseqdesc->blendtype[iBlender] == 0)
 		return flValue;
@@ -532,8 +535,11 @@ int FindTransition( void *pmodel, int iEndingAnim, int iGoalAnim, int *piDir )
 {
 	studiohdr_t *pstudiohdr;
 	
-	pstudiohdr = (studiohdr_t *)pmodel;
+	pstudiohdr = GetStudioHeader( pmodel );
 	if (! pstudiohdr)
+		return iGoalAnim;
+
+	if ( iEndingAnim < 0 || iEndingAnim >= pstudiohdr->numseq || iGoalAnim < 0 || iGoalAnim >= pstudiohdr->numseq )
 		return iGoalAnim;
 
 	mstudioseqdesc_t	*pseqdesc;

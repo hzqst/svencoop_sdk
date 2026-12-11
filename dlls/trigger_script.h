@@ -15,6 +15,8 @@ public:
 	};
 
 	CTriggerScript();
+	int Save( CSave &save ) override;
+	int Restore( CRestore &restore ) override;
 	void OnDestroy( void );
 	void Spawn( void );
 	void Activate( void );
@@ -26,6 +28,8 @@ public:
 	static const char *GetParametersForMode( Mode_t mode );
 
 private:
+	static TYPEDESCRIPTION m_SaveData[];
+	bool BindFunction( const char *declaration );
 	static const float DEFAULT_THINK_TIME;
 
 	CEntityHandle<CBaseEntity> m_hActivator;

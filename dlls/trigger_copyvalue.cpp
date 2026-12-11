@@ -41,6 +41,15 @@ LINK_ENTITY_TO_CLASS( trigger_copyvalue, CTriggerCopyValue );
 TYPEDESCRIPTION CTriggerCopyValue::m_SaveData[] = {
 	DEFINE_FIELD( CTriggerCopyValue, m_iszDstValueName, FIELD_STRING ),
 	DEFINE_FIELD( CTriggerCopyValue, m_iszSrcValueName, FIELD_STRING ),
+	DEFINE_FIELD( CTriggerCopyValue, m_iszValueType, FIELD_INTEGER ),
+	DEFINE_FIELD( CTriggerCopyValue, m_trigonometricBehaviour, FIELD_INTEGER ),
+	DEFINE_FIELD( CTriggerCopyValue, m_iAppendSpaces, FIELD_INTEGER ),
+	DEFINE_FIELD( CTriggerCopyValue, m_iFloatConversion, FIELD_INTEGER ),
+	DEFINE_FIELD( CTriggerCopyValue, m_bActive, FIELD_CHARACTER ),
+	DEFINE_FIELD( CTriggerCopyValue, m_hActivator, FIELD_EHANDLE ),
+	DEFINE_FIELD( CTriggerCopyValue, m_hCaller, FIELD_EHANDLE ),
+	DEFINE_FIELD( CTriggerCopyValue, m_hSource, FIELD_EHANDLE ),
+	DEFINE_FIELD( CTriggerCopyValue, m_hDestination, FIELD_EHANDLE ),
 };
 
 IMPLEMENT_SAVERESTORE( CTriggerCopyValue, CBaseDelay );
@@ -572,12 +581,11 @@ void CTriggerCopyValue::CopyValue( void )
 		{
 			m_hSource = EHANDLE();
 			m_hDestination = EHANDLE();
-			GetEntityPointers( CopyValueHandleEntity( m_hActivator ), CopyValueHandleEntity( m_hCaller ) );
-			m_pNextTarget = CopyValueHandleEntity( m_hDestination );
-
-			if ( !CopyValueHandleEntity( m_hSource ) || !CopyValueHandleEntity( m_hDestination ) )
-				break;
 		}
+		GetEntityPointers( CopyValueHandleEntity( m_hActivator ), CopyValueHandleEntity( m_hCaller ) );
+		m_pNextTarget = CopyValueHandleEntity( m_hDestination );
+		if ( !CopyValueHandleEntity( m_hSource ) || !m_pNextTarget )
+			break;
 
 		if ( m_DestinationType == VAR_INVALID )
 		{

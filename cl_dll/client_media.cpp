@@ -198,29 +198,50 @@ void MediaError(FMOD_RESULT result)
 
 bool CMediaPlayer::PlayMedia(const char *filename)
 {
-	if (!CClient_SoundEngine::GetSoundEngine()->m_bSoundListLoaded)
+	CClient_SoundEngine *soundEngine = CClient_SoundEngine::GetSoundEngine();
+
+	if (!soundEngine->m_bSoundListLoaded || !soundEngine->m_pSystem)
 		return false;
 
-	FMOD_RESULT result = CClient_SoundEngine::GetSoundEngine()->m_pSystem->createStream(filename,
-		FMOD_2D | FMOD_CREATECOMPRESSEDSAMPLE, NULL, &m_pSound);
+	Shutdown();
+
+	FMOD::Sound *pSound = NULL;
+	FMOD_RESULT result = soundEngine->m_pSystem->createStream(filename,
+		FMOD_2D | FMOD_CREATECOMPRESSEDSAMPLE, NULL, &pSound);
 
 	if (result != FMOD_OK)
 		MediaError(result);
 
-	if (!m_pSound)
+	if (result != FMOD_OK || !pSound)
 	{
+		if (pSound)
+			pSound->release();
+
 		StopMedia();
 		return false;
 	}
 
-	result = CClient_SoundEngine::GetSoundEngine()->m_pSystem->playSound(FMOD_CHANNEL_FREE,
-		m_pSound, false, &m_pChannel);
+	m_pSound = pSound;
+
+	FMOD::Channel *pChannel = NULL;
+	result = soundEngine->m_pSystem->playSound(FMOD_CHANNEL_FREE,
+		m_pSound, false, &pChannel);
 
 	if (result != FMOD_OK)
 		MediaError(result);
 
-	if (!m_pChannel)
+	if (result != FMOD_OK || !pChannel)
+	{
+		if (pChannel)
+			pChannel->stop();
+
+		Shutdown();
+		m_iPausePosition = 0;
+		m_State = MEDIA_STOPPED;
 		return false;
+	}
+
+	m_pChannel = pChannel;
 
 	char name[1024];
 	char text[512];
@@ -246,27 +267,15 @@ bool CMediaPlayer::PlayMedia(const char *filename)
 void CMediaPlayer::StopMedia(void)
 {
 	m_bPlaylistLoaded = false;
-
-	if (m_pChannel)
-	{
-		m_pChannel->stop();
-		m_pChannel = NULL;
-
-		if (m_pSound)
-		{
-			m_pSound->release();
-			m_pSound = NULL;
-		}
-
-		m_iPausePosition = 0;
-		m_State = MEDIA_STOPPED;
-	}
+	Shutdown();
+	m_iPausePosition = 0;
+	m_State = MEDIA_STOPPED;
 }
 
 void CMediaPlayer::UpdateMedia(void)
 {
 	if (!CClient_SoundEngine::GetSoundEngine()->m_bSoundListLoaded
-		|| !m_bPlaylistLoaded || m_State != MEDIA_PLAYING || !m_pChannel)
+		|| !m_bPlaylistLoaded || m_State != MEDIA_PLAYING || !m_pChannel || !m_pSound)
 		return;
 
 	unsigned int length, position;
@@ -309,8 +318,10 @@ bool CMediaPlayer::PlaySong(void)
 	_snprintf(text, sizeof(text), "* Unknown file: %s:\n", m_Songs[0]);
 	text[sizeof(text) - 1] = 0;
 	gHUD.m_SayText.Print(text, sizeof(text));
-	PauseSong();
-	return true;
+	Shutdown();
+	m_iPausePosition = 0;
+	m_State = MEDIA_STOPPED;
+	return false;
 }
 
 bool CMediaPlayer::StopSong(void)
@@ -334,6 +345,7 @@ void CMediaPlayer::PauseSong(void)
 	}
 	else
 	{
+		Shutdown();
 		m_State = MEDIA_PAUSED;
 	}
 }
@@ -391,7 +403,8 @@ unsigned int CMediaPlayer::RandomSong(unsigned int current) const
 
 void CMediaPlayer::DrawHUDIcon(void)
 {
-	if (!CClient_SoundEngine::GetSoundEngine()->m_bSoundListLoaded || m_State != MEDIA_PLAYING)
+	if (!CClient_SoundEngine::GetSoundEngine()->m_bSoundListLoaded
+		|| m_State != MEDIA_PLAYING || !m_pSound || !m_pChannel)
 		return;
 
 	unsigned int length, position;

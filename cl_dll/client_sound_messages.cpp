@@ -2,6 +2,7 @@
 #include "hud_iface.h"
 #include "parsemsg.h"
 #include "client_sound.h"
+#include "client_support.h"
 
 int __MsgFunc_StartSound(const char *name, int size, void *buffer)
 {
@@ -56,9 +57,14 @@ int __MsgFunc_Speaksent(const char *name, int size, void *buffer)
 {
 	BEGIN_READ(buffer, size);
 
+	const char *sentence = READ_STRING();
+
+	if (!UTIL_IsCommandTextSafe(sentence))
+		return 1;
+
 	char command[1024] = { 0 };
 
-	_snprintf(command, sizeof(command), "speak %s\n", READ_STRING());
+	_snprintf(command, sizeof(command), "speak %s\n", sentence);
 	command[sizeof(command) - 1] = 0;
 	gEngfuncs.pfnClientCmd(command);
 	return 1;

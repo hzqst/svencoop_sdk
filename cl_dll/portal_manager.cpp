@@ -552,6 +552,10 @@ void ClientPortalManager::DisableClipPlanes(void)
 void ClientPortalManager::MakeQuality(PortalSettings *settings, unsigned int width, unsigned int height,
 	unsigned int *outWidth, unsigned int *outHeight)
 {
+	// The monitor size comes from the server's PrtlUpdt message.
+	width = V_min(width, settings->m_iMaxTextureSize);
+	height = V_min(height, settings->m_iMaxTextureSize);
+
 	*outWidth = (int)width % 2 == 1 ? width + 1 : width;
 	*outHeight = (int)height % 2 == 1 ? height + 1 : height;
 }

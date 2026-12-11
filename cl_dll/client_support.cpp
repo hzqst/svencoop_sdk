@@ -5,6 +5,7 @@
 #include "netadr.h"
 #include "parsemsg.h"
 #include <ctype.h>
+#include <string.h>
 
 #ifdef _WIN32
 #include <winsock.h>
@@ -69,6 +70,11 @@ char *UTIL_FixSlashes(char *path)
 	}
 
 	return path;
+}
+
+bool UTIL_IsCommandTextSafe(const char *text)
+{
+	return text && !strpbrk(text, "\";\n\r");
 }
 
 char *UTIL_AppendString(char *destination, const char *source, unsigned int size)

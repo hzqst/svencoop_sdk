@@ -58,7 +58,7 @@ void CMediaPlayer::Shutdown(void)
 
 const char *CMediaPlayer::GetSongByIndex(unsigned int index) const
 {
-	if (index > m_iSongCount)
+	if (index >= m_iSongCount)
 		return NULL;
 
 	return m_Songs[index];
@@ -155,7 +155,7 @@ void CMediaPlayer::LoadFromFile(const char *filename)
 
 	char line[1024];
 
-	while (m_iSongCount < 4096 && g_pFileSystem->ReadLine(line, sizeof(line), file))
+	while (m_iSongCount < MAX_MEDIA_SONGS && g_pFileSystem->ReadLine(line, sizeof(line), file))
 	{
 		if (line[0] == '\n' || line[0] == '*' || line[0] == '#')
 			continue;
@@ -171,7 +171,7 @@ void CMediaPlayer::LoadFromFile(const char *filename)
 
 			if (playlist)
 			{
-				for (int i = 0; i < playlist->count; i++)
+				for (int i = 0; i < playlist->count && m_iSongCount < MAX_MEDIA_SONGS; i++)
 					CopyMediaString(m_Songs[m_iSongCount++], playlist->files[i], sizeof(m_Songs[0]));
 
 				FreePlaylist(playlist);
@@ -538,7 +538,8 @@ Playlist *ParsePlaylist(const char *filename)
 	int count = entries ? atoi(entries + 16) : 0;
 	Playlist *playlist = NULL;
 
-	if (count)
+	// A playlist adds at most MAX_MEDIA_SONGS songs; a larger count would only overflow the size of its arrays.
+	if (count > 0 && count <= MAX_MEDIA_SONGS)
 	{
 		playlist = (Playlist *)calloc(sizeof(Playlist), 1);
 
@@ -587,7 +588,7 @@ Playlist *ParsePlaylist(const char *filename)
 			}
 		}
 
-		if (strncmp(path, "http://", 7) != 0 && strncmp(path, "http:\\\\", 7) != 0)
+		if (path && strncmp(path, "http://", 7) != 0 && strncmp(path, "http:\\\\", 7) != 0)
 		{
 			char *copy = strdup(path);
 			char *base = copy + strlen(copy) - 1;

@@ -223,7 +223,7 @@ void CHudMessage::MessageDrawScan( client_textmessage_t *pMessage, float time )
 			width = 0;
 		}
 		else
-			width += gHUD.m_scrinfo.charWidths[*pText];
+			width += gHUD.m_scrinfo.charWidths[(unsigned char)*pText];
 		pText++;
 		length++;
 	}
@@ -242,7 +242,7 @@ void CHudMessage::MessageDrawScan( client_textmessage_t *pMessage, float time )
 	{
 		m_parms.lineLength = 0;
 		m_parms.width = 0;
-		while ( *pText && *pText != '\n' )
+		while ( *pText && *pText != '\n' && m_parms.lineLength < (int)sizeof( line ) - 1 )
 		{
 			unsigned char c = *pText;
 			line[m_parms.lineLength] = c;
@@ -250,7 +250,10 @@ void CHudMessage::MessageDrawScan( client_textmessage_t *pMessage, float time )
 			m_parms.lineLength++;
 			pText++;
 		}
-		pText++;		// Skip LF
+		while ( *pText && *pText != '\n' )
+			pText++;
+		if ( *pText == '\n' )
+			pText++;
 		line[m_parms.lineLength] = 0;
 
 		m_parms.x = gHUD.CalcXPositionLegacy( pMessage->x, m_parms.width );

@@ -1807,6 +1807,9 @@ int TeamFortressViewport::MsgFunc_TeamScore( const char *pszName, int iSize, voi
 	BEGIN_READ( pbuf, iSize );
 	char *TeamName = READ_STRING();
 
+	if ( !m_pScoreBoard )
+		return 1;
+
 	// find the team matching the name
 	int i;
 	for ( i = 1; i <= m_pScoreBoard->m_iNumTeams; i++ )

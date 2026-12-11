@@ -3,6 +3,7 @@
 #include "parsemsg.h"
 #include "vgui_VotePanel.h"
 #include "client_sound.h"
+#include "client_support.h"
 
 #include <stdio.h>
 
@@ -174,7 +175,7 @@ void CVotePanel::Update(void)
 	UpdatePlayers();
 
 	if (m_pActiveButton && m_pActiveButton->isVisible())
-		m_pSelection->setText(m_pActiveButton->m_sMainText);
+		m_pSelection->setText("%s", m_pActiveButton->m_sMainText);
 	else
 		m_pSelection->setText(CHudTextMessage::BufferedLocaliseTextString("#Votemenu_Topnoplayer"));
 }
@@ -189,7 +190,7 @@ void CVotePanel::FireAction(const char *action)
 {
 	Update();
 
-	if (!m_pActiveButton || !m_pActiveButton->isVisible() || !action)
+	if (!m_pActiveButton || !m_pActiveButton->isVisible() || !action || !UTIL_IsCommandTextSafe(m_pActiveButton->m_sMainText))
 		return;
 
 	char command[128];
@@ -297,7 +298,7 @@ void CMapVotePanel::Open(void)
 void CMapVotePanel::Update(void)
 {
 	if (m_pActiveButton && m_pActiveButton->isVisible())
-		m_pSelection->setText(m_pActiveButton->m_sMainText);
+		m_pSelection->setText("%s", m_pActiveButton->m_sMainText);
 	else
 		m_pSelection->setText(CHudTextMessage::BufferedLocaliseTextString("#Votemenu_Topnomap"));
 
@@ -315,7 +316,7 @@ void CMapVotePanel::FireAction(const char *action)
 {
 	Update();
 
-	if (!m_pActiveButton || !m_pActiveButton->isVisible() || !action)
+	if (!m_pActiveButton || !m_pActiveButton->isVisible() || !action || !UTIL_IsCommandTextSafe(m_pActiveButton->m_sMainText))
 		return;
 
 	char command[128];
@@ -347,27 +348,31 @@ int CMapVotePanel::MsgFunc_MapList(const char *pszName, int iSize, void *pbuf)
 	{
 		first = READ_SHORT();
 		end = READ_SHORT();
+		if (!m_pMaps || first < 0 || end < first || end > m_iMaps)
+			return 1;
 	}
 	else
 	{
-		for (int i = 0; i < m_iMaps; i++)
+		end = READ_SHORT();
+		if (end < 0)
+			return 1;
+
+		CScrollButton **maps = end > 0 ? new CScrollButton *[end]() : NULL;
+		m_pActiveButton = NULL;
+
+		for (int i = 0; m_pMaps && i < m_iMaps; i++)
 		{
+			if (!m_pMaps[i])
+				continue;
+
 			m_pMaps[i]->setParent(NULL);
 			delete m_pMaps[i];
 		}
 
 		delete[] m_pMaps;
-		m_pMaps = NULL;
-		end = READ_SHORT();
+		m_pMaps = maps;
 		m_iMaps = end;
-		m_pActiveButton = NULL;
 	}
-
-	if (m_iMaps < 0)
-		m_iMaps = 0;
-
-	if (operation == MAPLIST_RESET)
-		m_pMaps = new CScrollButton *[m_iMaps];
 
 	float sx = (float)ScreenWidth / 640.0f;
 	float sy = (float)ScreenHeight / 480.0f;
@@ -379,6 +384,18 @@ int CMapVotePanel::MsgFunc_MapList(const char *pszName, int iSize, void *pbuf)
 		float buttonX = (i & 1) ? buttonWide : 0;
 		float buttonY = (i / 2) * buttonTall;
 		const char *name = READ_STRING();
+
+		if (!*name)
+			break;
+
+		if (m_pMaps[i])
+		{
+			if (m_pActiveButton == m_pMaps[i])
+				m_pActiveButton = NULL;
+
+			m_pMaps[i]->setParent(NULL);
+			delete m_pMaps[i];
+		}
 
 		m_pMaps[i] = new CScrollButton(name, (int)buttonX, (int)buttonY, (int)buttonWide, (int)buttonTall);
 		m_pMaps[i]->m_bNoBorder = true;
@@ -467,7 +484,7 @@ int CVotePopup::MsgFunc_VoteMenu(const char *pszName, int iSize, void *pbuf)
 	BEGIN_READ(pbuf, iSize);
 
 	m_iVoteType = READ_BYTE();
-	m_pText->setText(READ_STRING());
+	m_pText->setText("%s", READ_STRING());
 
 	const char *yes = READ_STRING();
 

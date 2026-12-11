@@ -158,15 +158,17 @@ int CHudBaseTextBlock::Draw(float flTime)
 			if ((*line == 1 || *line == 2 || *line == 3) && m_pflNameColors[i])
 			{
 				char name[160];
+				// The name ends inside the line, which may have been cut short since it was printed.
+				int nameLength = V_min(m_iNameLengths[i], (int)strlen(line) - 1);
 
 				CopyText(name, line + 1, sizeof(name));
-				name[V_min(m_iNameLengths[i], (int)sizeof(name) - 1)] = 0;
+				name[V_min(nameLength, (int)sizeof(name) - 1)] = 0;
 				gEngfuncs.pfnDrawSetTextColor(m_pflNameColors[i][0], m_pflNameColors[i][1], m_pflNameColors[i][2]);
 
 				int x = gHUD.DrawConsoleString(m_iX, y, name);
 
 				gEngfuncs.pfnDrawSetTextColor(defaultColor[0], defaultColor[1], defaultColor[2]);
-				gHUD.DrawConsoleString(x, y, line + m_iNameLengths[i] + 1);
+				gHUD.DrawConsoleString(x, y, line + nameLength + 1);
 			}
 			else
 			{
@@ -261,7 +263,12 @@ void CHudBaseTextBlock::FitInBlock(int line)
 			continue;
 
 		if (!lastBreak)
+		{
+			if (p == m_szLineBuffer[line])
+				return;
+
 			lastBreak = p - 1;
+		}
 
 		int nextLine;
 
@@ -274,7 +281,17 @@ void CHudBaseTextBlock::FitInBlock(int line)
 			}
 
 			if (nextLine == m_iNumLines)
-				lastBreak -= MAX_TEXT_LINE_LENGTH * ScrollTextUp();
+			{
+				int scrolled = ScrollTextUp();
+
+				// The rest of the line has nowhere to go once the line itself scrolls out.
+				if (scrolled > line)
+					return;
+
+				int breakOffset = lastBreak - m_szLineBuffer[line];
+				line -= scrolled;
+				lastBreak = m_szLineBuffer[line] + breakOffset;
+			}
 		}
 		while (nextLine == m_iNumLines);
 
@@ -347,8 +364,10 @@ void CHudSayText::PrintText(int line, const char *text, int size, int clientInde
 	int bufferSize = size;
 	const char *serverStart = strstr(text, "<");
 	const char *serverEnd = strstr(text, "> ");
+	// The server's console text names it as "<...> ".
+	bool serverText = serverStart && serverEnd && serverStart < serverEnd;
 
-	if (type == 1 && clientIndex == 0 && (unsigned int)(serverEnd - serverStart) < SERVER_CONSOLE_LENGTH)
+	if (type == 1 && clientIndex == 0 && serverText && (unsigned int)(serverEnd - serverStart) < SERVER_CONSOLE_LENGTH)
 		bufferSize += SERVER_CONSOLE_LENGTH - (serverEnd - serverStart);
 
 	m_iNameLengths[line] = 0;
@@ -363,7 +382,7 @@ void CHudSayText::PrintText(int line, const char *text, int size, int clientInde
 
 	if (type == 1 || type == 2 || type == 3)
 	{
-		if (clientIndex != 0)
+		if (clientIndex > 0 && clientIndex <= MAX_PLAYERS)
 		{
 			gEngfuncs.pfnGetPlayerInfo(clientIndex, &g_PlayerInfoList[clientIndex]);
 
@@ -376,7 +395,7 @@ void CHudSayText::PrintText(int line, const char *text, int size, int clientInde
 				m_pflNameColors[line] = GetClientColor(clientIndex);
 			}
 		}
-		else
+		else if (clientIndex == 0 && serverText)
 		{
 			memset(buffer, 0, bufferSize);
 			UTIL_AppendString(buffer, text, serverStart - text);

@@ -18,7 +18,7 @@ bool CClient_SoundEngine::AddSentence(sndSentence_t *sentence)
 
 const char *CClient_SoundEngine::LookupSoundBySentenceIndex(int index)
 {
-	if ((unsigned int)index > 4095)
+	if ((unsigned int)index >= MAX_SOUNDLIST_SENTENCES)
 	{
 		AlertMessage(at_error, "Tried to look up sound by sentence index out of bounds.\n");
 		return NULL;

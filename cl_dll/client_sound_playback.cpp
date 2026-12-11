@@ -232,7 +232,7 @@ void CClient_SoundEngine::PlayFMODSound(int messageFlags, int entityIndex,
 
 		if (start >= length)
 		{
-			if (!(mode & FMOD_LOOP_NORMAL))
+			if (!(mode & FMOD_LOOP_NORMAL) || !length)
 				return;
 
 			start %= length;

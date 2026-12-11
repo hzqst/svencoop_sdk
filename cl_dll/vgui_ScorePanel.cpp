@@ -289,7 +289,7 @@ void ScorePanel::Update()
 	{
 		char sz[MAX_SERVERNAME_LENGTH + 16];
 		sprintf(sz, "%s", gViewPort->m_szServerName );
-		m_TitleLabel.setText(sz);
+		m_TitleLabel.setText("%s", sz);
 	}
 
 	char mapName[64];

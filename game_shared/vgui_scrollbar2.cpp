@@ -59,22 +59,30 @@ public:
 // Purpose: Default scrollbar button
 //			Draws in new scoreboard style
 //-----------------------------------------------------------------------------
-class ScrollBarButton : public Button
+class ScrollBar2::ScrollBarButton : public Button
 {
 private:
 	LineBorder m_Border;
+	BitmapTGA *m_pTGA;
 
 public:
-	ScrollBarButton(const char *filename, int x, int y, int wide, int tall) : m_Border(Color(60, 60, 60, 0)), Button("", x, y, wide, tall)
+	ScrollBarButton(const char *filename, int x, int y, int wide, int tall)
+		: Button("", x, y, wide, tall), m_Border(Color(60, 60, 60, 0)), m_pTGA(vgui_LoadTGA(filename))
 	{
-		Image *image = vgui_LoadTGA(filename);
-		if (image)
+		if (m_pTGA)
 		{
-			image->setColor(Color(140, 140, 140, 0));
-			setImage(image);
+			m_pTGA->setColor(Color(140, 140, 140, 0));
+			setImage(m_pTGA);
 		}
 
 		setBorder(&m_Border);
+	}
+
+	~ScrollBarButton()
+	{
+		setImage(NULL);
+		setBorder(NULL);
+		delete m_pTGA;
 	}
 
 	virtual void paintBackground()
@@ -108,16 +116,19 @@ ScrollBar2::ScrollBar2(int x,int y,int wide,int tall,bool vertical) : Panel(x,y,
 	if(vertical)
 	{
 		setSlider(new Slider2(0,wide-1,wide,(tall-(wide*2))+2,true));
-		setButton(new ScrollBarButton("gfx/vgui/arrowup.tga",0,0,wide,wide),0);
-		setButton(new ScrollBarButton("gfx/vgui/arrowdown.tga",0,tall-wide,wide,wide),1);
+		_defaultButton[0]=new ScrollBarButton("gfx/vgui/arrowup.tga",0,0,wide,wide);
+		_defaultButton[1]=new ScrollBarButton("gfx/vgui/arrowdown.tga",0,tall-wide,wide,wide);
 	}
 	else
 	{
 		// untested code
 		setSlider(new Slider2(tall,0,wide-(tall*2),tall,false));
-		setButton(new ScrollBarButton("gfx/vgui/320_arrowlt.tga",0,0,tall+1,tall+1),0);
-		setButton(new ScrollBarButton("gfx/vgui/320_arrowrt.tga",wide-tall,0,tall+1,tall+1),1);
+		_defaultButton[0]=new ScrollBarButton("gfx/vgui/320_arrowlt.tga",0,0,tall+1,tall+1);
+		_defaultButton[1]=new ScrollBarButton("gfx/vgui/320_arrowrt.tga",wide-tall,0,tall+1,tall+1);
 	}
+
+	setButton(_defaultButton[0],0);
+	setButton(_defaultButton[1],1);
 
 	setPaintBorderEnabled(true);
 	setPaintBackgroundEnabled(true);
@@ -126,6 +137,15 @@ ScrollBar2::ScrollBar2(int x,int y,int wide,int tall,bool vertical) : Panel(x,y,
 
 	validate();
  }
+
+ScrollBar2::~ScrollBar2()
+{
+	for (ScrollBarButton *button : _defaultButton)
+	{
+		button->setParent(NULL);
+		delete button;
+	}
+}
 
 void ScrollBar2::setSize(int wide,int tall)
 {

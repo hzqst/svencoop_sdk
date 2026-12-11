@@ -24,13 +24,11 @@ public:
 	CScrollButton(const char *text, int x, int y, int wide, int tall, bool noHighlight = false);
 	~CScrollButton();
 
-	virtual void setText(const char *text);
 	virtual void cursorExited(Panel *panel);
 
 private:
 	friend class CMediaSelect;
 
-	char			*m_pszText;
 	void			*m_pUserData;
 	bool			m_bKeepArmed;
 	bool			m_bInUse;
@@ -65,11 +63,14 @@ private:
 	ScrollPanel			*m_pScrollPanel;
 	Label				*m_pEmptyLabel;
 	CScrollButton		**m_pButtons;
+	LineBorder			**m_pButtonBorders;
 	CTransparentPanel	*m_pDetails;
 	Label				*m_pName;
 	Label				*m_pDescription;
 	CommandButton		*m_pActivate;
+	LineBorder			*m_pActivateBorder;
 	CommandButton		*m_pDrop;
+	LineBorder			*m_pDropBorder;
 	CommandButton		*m_pDropAll;
 };
 

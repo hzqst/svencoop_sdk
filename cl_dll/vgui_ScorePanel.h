@@ -14,6 +14,7 @@
 #include<VGUI_TextGrid.h>
 #include<VGUI_Label.h>
 #include<VGUI_TextImage.h>
+#include<VGUI_BitmapTGA.h>
 #include "../game_shared/vgui_listbox.h"
 
 #include <ctype.h>
@@ -276,9 +277,9 @@ private:
 	CLabelHeader	m_PlayerExtraEntries[NUM_ROWS];
 
 	ScorePanel::HitTestPanel	m_HitTestPanel;
-	Image			*m_pExtrasIcons[6];
-	Image			*m_pAdminIcon;
-	Image			*m_pOwnerIcon;
+	BitmapTGA		*m_pExtrasIcons[6];
+	BitmapTGA		*m_pAdminIcon;
+	BitmapTGA		*m_pOwnerIcon;
 	CLabelHeader*	GetPlayerEntry(int x, int y)	{return &m_PlayerEntries[x][y];}
 
 public:
@@ -298,6 +299,7 @@ public:
 public:
 
 	ScorePanel(int x,int y,int wide,int tall);
+	~ScorePanel();
 
 	void Update( void );
 

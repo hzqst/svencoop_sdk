@@ -63,31 +63,17 @@ public:
 CScrollButton::CScrollButton(const char *text, int x, int y, int wide, int tall, bool noHighlight)
 	: CommandButton(text, x, y, wide, tall, noHighlight)
 {
-	m_pszText = NULL;
 	m_pUserData = NULL;
 	m_bKeepArmed = false;
+	m_bInUse = false;
 	m_Unknown340 = 0;
 	m_pActionSignal = NULL;
-	setText(text);
 }
 
 CScrollButton::~CScrollButton()
 {
 	operator delete(m_pUserData);
 	m_pUserData = NULL;
-}
-
-void CScrollButton::setText(const char *text)
-{
-	operator delete(m_pszText);
-
-	if (text)
-	{
-		m_pszText = (char *)operator new[](strlen(text) + 2);
-		strcpy(m_pszText, text);
-	}
-
-	CommandButton::setText(text);
 }
 
 void CScrollButton::cursorExited(Panel *panel)
@@ -112,6 +98,9 @@ CInventoryPanel::CInventoryPanel(int iTrans, int iRemoveMe, int x, int y, int wi
 	m_pActiveItem = NULL;
 	m_pActiveButton = NULL;
 	m_pButtons = NULL;
+	m_pButtonBorders = NULL;
+	m_pActivateBorder = NULL;
+	m_pDropBorder = NULL;
 
 	m_pTitle = new Label(CHudTextMessage::BufferedLocaliseTextString("#Invmenu_Topcaption"),
 		(int)(sx * 25), (int)(sy * 18), (int)(sx * 579), (int)(sx * 35));
@@ -181,7 +170,8 @@ CInventoryPanel::CInventoryPanel(int iTrans, int iRemoveMe, int x, int y, int wi
 		(int)(sx * 579 * 0.5f - sx * 80 * 0.5f), (int)buttonY, (int)(sx * 80), (int)(sy * 16));
 	m_pActivate->setParent(m_pDetails);
 	m_pActivate->addActionSignal(new CMenuHandler_InventoryActivate());
-	m_pActivate->setBorder(new LineBorder(Color(115, 150, 180, 0)));
+	m_pActivateBorder = new LineBorder(Color(115, 150, 180, 0));
+	m_pActivate->setBorder(m_pActivateBorder);
 	m_pActivate->setFgColor(159, 159, 159, 80);
 	m_pActivate->setTextAlignment(Label::a_center);
 	m_pActivate->setContentAlignment(Label::a_center);
@@ -193,7 +183,8 @@ CInventoryPanel::CInventoryPanel(int iTrans, int iRemoveMe, int x, int y, int wi
 		(int)(sx * 2), (int)buttonY, (int)(sx * 80), (int)(sy * 16));
 	m_pDrop->setParent(m_pDetails);
 	m_pDrop->addActionSignal(new CMenuHandler_InventoryDrop());
-	m_pDrop->setBorder(new LineBorder(Color(115, 150, 180, 0)));
+	m_pDropBorder = new LineBorder(Color(115, 150, 180, 0));
+	m_pDrop->setBorder(m_pDropBorder);
 	m_pDrop->setFgColor(159, 159, 159, 80);
 	m_pDrop->setTextAlignment(Label::a_center);
 	m_pDrop->setContentAlignment(Label::a_center);
@@ -239,10 +230,21 @@ CInventoryPanel::~CInventoryPanel()
 	for (int i = 0; i < m_iItems; i++)
 	{
 		m_pButtons[i]->setParent(NULL);
+		m_pButtons[i]->setBorder(NULL);
 		delete m_pButtons[i];
+		delete m_pButtonBorders[i];
 	}
 
 	free(m_pButtons);
+	m_pButtons = NULL;
+	free(m_pButtonBorders);
+	m_pButtonBorders = NULL;
+	m_pActivate->setBorder(NULL);
+	delete m_pActivateBorder;
+	m_pActivateBorder = NULL;
+	m_pDrop->setBorder(NULL);
+	delete m_pDropBorder;
+	m_pDropBorder = NULL;
 }
 
 bool CInventoryPanel::HasItem(const clientinventory_s *item) const
@@ -291,18 +293,32 @@ void CInventoryPanel::Update(void)
 
 		if (button && button != m_pActiveButton)
 		{
-			button->setBorder(new LineBorder(Color(0, 0, 128, 0)));
+			if (m_pButtonBorders && m_pButtonBorders[i])
+				m_pButtonBorders[i]->setLineColor(0, 0, 128, 0);
+
 			button->setBgColor(159, 159, 159, 120);
 			button->setFgColor(0, 0, 255, 0);
 			button->repaint();
 		}
 	}
 
-	m_pDrop->setBorder(new LineBorder(Color(115, 150, 180, 0)));
+	if (m_pActivateBorder)
+		m_pActivateBorder->setLineColor(115, 150, 180, 0);
 
-	if (m_pActiveButton && m_pActiveButton->isVisible())
+	if (m_pDropBorder)
+		m_pDropBorder->setLineColor(115, 150, 180, 0);
+
+	if (m_pActiveButton && m_pActiveButton->isVisible() && m_pActiveItem)
 	{
-		m_pActiveButton->setBorder(new LineBorder(Color(255, 255, 0, 0)));
+		for (int i = 0; i < m_iItems; i++)
+		{
+			if (m_pButtons[i] == m_pActiveButton && m_pButtonBorders && m_pButtonBorders[i])
+			{
+				m_pButtonBorders[i]->setLineColor(255, 255, 0, 0);
+				break;
+			}
+		}
+
 		m_pActiveButton->setBgColor(255, 255, 63, 31);
 		m_pActiveButton->setFgColor(255, 0, 0, 0);
 		m_pActiveButton->repaint();
@@ -337,11 +353,11 @@ void CInventoryPanel::Update(void)
 		m_pActivate->setEnabled(true);
 		m_pDrop->setEnabled(true);
 
-		if (!m_pActiveItem->canActivate)
-			m_pActivate->setBorder(new LineBorder(Color(255, 0, 0, 0)));
+		if (!m_pActiveItem->canActivate && m_pActivateBorder)
+			m_pActivateBorder->setLineColor(255, 0, 0, 0);
 
-		if (!m_pActiveItem->canDrop)
-			m_pDrop->setBorder(new LineBorder(Color(255, 0, 0, 0)));
+		if (!m_pActiveItem->canDrop && m_pDropBorder)
+			m_pDropBorder->setLineColor(255, 0, 0, 0);
 	}
 	else
 	{
@@ -370,11 +386,15 @@ void CInventoryPanel::RebuildGrid(void)
 	for (int i = 0; i < m_iItems; i++)
 	{
 		m_pButtons[i]->setParent(NULL);
+		m_pButtons[i]->setBorder(NULL);
 		delete m_pButtons[i];
+		delete m_pButtonBorders[i];
 	}
 
 	free(m_pButtons);
 	m_pButtons = NULL;
+	free(m_pButtonBorders);
+	m_pButtonBorders = NULL;
 	m_iItems = 0;
 
 	for (clientinventory_s *item = m_pItems; item; item = item->next)
@@ -394,6 +414,7 @@ void CInventoryPanel::RebuildGrid(void)
 
 		icon = m_pItems->icon;
 		m_pButtons = (CScrollButton **)malloc(sizeof(*m_pButtons) * m_iItems);
+		m_pButtonBorders = (LineBorder **)malloc(sizeof(*m_pButtonBorders) * m_iItems);
 
 		for (clientinventory_s *item = m_pItems; item && i < m_iItems; item = item->next, ++i)
 		{
@@ -416,11 +437,13 @@ void CInventoryPanel::RebuildGrid(void)
 			}
 
 			CScrollButton *button = new CScrollButton("Unknown item", x, y, (int)(size + size), (int)(size * 0.5f));
+			LineBorder *border = new LineBorder(Color(0, 0, 128, 0));
 
 			m_pButtons[i] = button;
+			m_pButtonBorders[i] = border;
 			button->setParent(m_pScrollPanel->getClient());
 			button->addActionSignal(new CMenuHandler_InventorySelect(item, button));
-			button->setBorder(new LineBorder(Color(0, 0, 128, 0)));
+			button->setBorder(border);
 			button->setFont(schemes->getFont(textScheme));
 			button->setBgColor(159, 159, 159, 120);
 			button->setFgColor(0, 0, 255, 0);

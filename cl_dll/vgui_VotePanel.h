@@ -36,6 +36,7 @@ class CMapVotePanel : public CMenuPanel
 {
 public:
 	CMapVotePanel(int iTrans, int iRemoveMe, int x, int y, int wide, int tall);
+	~CMapVotePanel();
 
 	virtual void Reset(void);
 	virtual void Open(void);
@@ -50,6 +51,8 @@ private:
 	bool				m_bReceivingMaps;
 	Label				*m_pTitle;
 	Label				*m_pSelection;
+	void ClearMaps(void);
+
 	ScrollPanel			*m_pScrollPanel;
 	CScrollButton		**m_pMaps;
 	CTransparentPanel	*m_pActions;

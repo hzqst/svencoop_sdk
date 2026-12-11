@@ -21,6 +21,7 @@
 #include<VGUI_ScrollPanel.h>
 #include<VGUI_ScrollBar.h>
 #include<VGUI_Slider.h>
+#include<VGUI_BorderLayout.h>
 
 // custom scheme handling
 #include "vgui_SchemeManager.h"
@@ -141,6 +142,7 @@ public:
 	void LoadImage(const char * pImageName);
 	CImageLabel( const char* pImageName,int x,int y );
 	CImageLabel( const char* pImageName,int x,int y,int wide,int tall );
+	~CImageLabel();
 
 	virtual int getImageTall();
 	virtual int getImageWide();
@@ -240,6 +242,7 @@ public:
 	void setBoundKey( char boundKey );
 	char getBoundKey( void );
 	void setNoKeyPrefix(bool noPrefix);
+	virtual ~CommandButton() = default;
 };
 
 class ColorButton : public CommandButton
@@ -261,6 +264,18 @@ public:
 		  ArmedBorderColor = NULL;
 		  UnArmedBorderColor = NULL;
 	  }
+
+	~ColorButton()
+	{
+		delete ArmedColor;
+		ArmedColor = NULL;
+		delete UnArmedColor;
+		UnArmedColor = NULL;
+		delete ArmedBorderColor;
+		ArmedBorderColor = NULL;
+		delete UnArmedBorderColor;
+		UnArmedBorderColor = NULL;
+	}
 	
 
 	virtual void paintBackground()
@@ -322,22 +337,34 @@ public:
 	
 	void setArmedColor ( int r, int g, int b, int a )
 	{
-		ArmedColor = new Color( r, g, b, a );
+		if ( ArmedColor )
+			ArmedColor->setColor( r, g, b, a );
+		else
+			ArmedColor = new Color( r, g, b, a );
 	}
 
 	void setUnArmedColor ( int r, int g, int b, int a )
 	{
-		UnArmedColor = new Color( r, g, b, a );
+		if ( UnArmedColor )
+			UnArmedColor->setColor( r, g, b, a );
+		else
+			UnArmedColor = new Color( r, g, b, a );
 	}
 
 	void setArmedBorderColor ( int r, int g, int b, int a )
 	{
-		ArmedBorderColor = new Color( r, g, b, a );
+		if ( ArmedBorderColor )
+			ArmedBorderColor->setColor( r, g, b, a );
+		else
+			ArmedBorderColor = new Color( r, g, b, a );
 	}
 
 	void setUnArmedBorderColor ( int r, int g, int b, int a )
 	{
-		UnArmedBorderColor = new Color( r, g, b, a );
+		if ( UnArmedBorderColor )
+			UnArmedBorderColor->setColor( r, g, b, a );
+		else
+			UnArmedBorderColor = new Color( r, g, b, a );
 	}
 };
 
@@ -400,7 +427,7 @@ public:
 		m_iButtons = 0;
 	}
 
-	void		AddButton( CommandButton *pButton );
+	bool		AddButton( CommandButton *pButton );
 	bool		RecalculateVisibles( int iNewYPos, bool bHideAll );
 	void		RecalculatePositions( int iYOffset );
 	void		MakeVisible( CCommandMenu *pChildMenu );
@@ -520,6 +547,8 @@ private:
 	char			m_sDetpackStrings[3][MAX_TEAMNAME_SIZE];
 
 	CMessageWindowPanel	*m_pTextWindows[2];
+	BorderLayout		*m_pRootLayout;
+	Panel				*m_pLayoutRoot;
 
 	void CreateSpectatorMenu( void );
 	void CreateTeamMenu( void );
@@ -530,6 +559,8 @@ private:
 
 public:
 	TeamFortressViewport(int x,int y,int wide,int tall);
+	~TeamFortressViewport();
+	void AttachRootLayout( Panel *root );
 	void Initialize( void );
 	void VidInit( void );
 
@@ -1321,6 +1352,15 @@ public:
 		m_pBorder = new LineBorder();
 	}
 
+	~DragNDropPanel()
+	{
+		if (_border == m_pBorder)
+			setBorder(NULL);
+
+		delete m_pBorder;
+		m_pBorder = NULL;
+	}
+
 	virtual void setDragged( bool bState )
 	{
 		m_bBeingDragged = bState;
@@ -1450,6 +1490,7 @@ private:
 
 public:
 	CTFScrollButton(int iArrow, const char* text,int x,int y,int wide,int tall);
+	~CTFScrollButton();
 
 	virtual void paint( void );
 	virtual void paintBackground( void );

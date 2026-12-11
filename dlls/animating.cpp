@@ -263,9 +263,7 @@ void CBaseAnimating :: GetAttachment ( int iAttachment, Vector &origin, Vector &
 
 int CBaseAnimating::GetAttachmentCount( void )
 {
-	void *pmodel = GET_MODEL_PTR( ENT(pev) );
-
-	return ( (studiohdr_t *) pmodel )->numattachments;
+	return ::GetAttachmentCount( GET_MODEL_PTR( ENT( pev ) ) );
 }
 
 //=========================================================

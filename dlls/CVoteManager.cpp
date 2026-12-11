@@ -360,9 +360,9 @@ bool CVoteManager::PerformVoteAction( VOTETYPE type )
 			UTIL_LogPrintf( "Vote to %s \"%s\" has been passed, performing action.\n", action, log );
 
 			if ( type == VOTE_KILL )
-				UTIL_ClientPrintAll( HUD_PRINTNOTIFY, UTIL_VarArgs( "Vote killing \"%s\".\n", m_szVotedPlayerName ) );
+				UTIL_ClientPrintAll( HUD_PRINTNOTIFY, "%s\n", UTIL_VarArgs( "Vote killing \"%s\".\n", m_szVotedPlayerName ) );
 			else
-				UTIL_ClientPrintAll( HUD_PRINTNOTIFY, UTIL_VarArgs( type == VOTE_KICK
+				UTIL_ClientPrintAll( HUD_PRINTNOTIFY, "%s\n", UTIL_VarArgs( type == VOTE_KICK
 				                                                        ? "Vote kicking \"%s\" for %0.1f minutes.\n"
 				                                                        : "Vote banning \"%s\" for %0.1f minutes.\n",
 				                                                    m_szVotedPlayerName,
@@ -386,11 +386,11 @@ bool CVoteManager::PerformVoteAction( VOTETYPE type )
 				return false;
 
 			UTIL_LogPrintf( "Vote for map change to \"%s\" has been passed, performing action.\n", m_szVotedMap );
-			UTIL_ClientPrintAll( HUD_PRINTCENTER, UTIL_VarArgs( "Changing map to \"%s\" by vote...\n", m_szVotedMap ) );
+			UTIL_ClientPrintAll( HUD_PRINTCENTER, "Changing map to \"%s\" by vote...\n", m_szVotedMap );
 			CVAR_SET_STRING( "mp_nextmap", m_szVotedMap );
 			CVAR_SET_STRING( "mp_nextmap_cycle", m_szVotedMap );
 			static_cast<CHalfLifeMultiplay *>( g_pGameRules )->ChangeLevel();
-			UTIL_ClientPrintAll( HUD_PRINTNOTIFY, UTIL_VarArgs( "Vote map changing to \"%s\".\n", m_szVotedMap ) );
+			UTIL_ClientPrintAll( HUD_PRINTNOTIFY, "Vote map changing to \"%s\".\n", m_szVotedMap );
 			return true;
 
 		case VOTE_CLASSICMODE:
@@ -435,7 +435,7 @@ void CVoteManager::EndVote()
 		{
 			UTIL_LogPrintf( "Vote for map change to \"%s\" finished, %s. (%0.3f%% reached, needed %0.3f%%.)\n",
 			                m_szVotedMap, failed ? "but failed" : "succeeded", percentage, PercentageNeeded( m_iVoteType ) );
-			UTIL_ClientPrintAll( HUD_PRINTNOTIFY, UTIL_VarArgs( "Vote for map change to \"%s\" %s.\n", m_szVotedMap, status ) );
+			UTIL_ClientPrintAll( HUD_PRINTNOTIFY, "Vote for map change to \"%s\" %s.\n", m_szVotedMap, status );
 		}
 		else if ( m_szVotedAuthId[0] )
 		{
@@ -445,7 +445,7 @@ void CVoteManager::EndVote()
 
 			UTIL_LogPrintf( "Vote against player \"%s\" finished, %s. (%0.3f%% reached, needed %0.3f%%.)\n",
 			                log, failed ? "but failed" : "succeeded", percentage, PercentageNeeded( m_iVoteType ) );
-			UTIL_ClientPrintAll( HUD_PRINTNOTIFY, UTIL_VarArgs( "Vote against player \"%s\" %s.\n", m_szVotedPlayerName, status ) );
+			UTIL_ClientPrintAll( HUD_PRINTNOTIFY, "%s\n", UTIL_VarArgs( "Vote against player \"%s\" %s.\n", m_szVotedPlayerName, status ) );
 		}
 		else if ( m_iVoteType != VOTE_NONE )
 		{
@@ -563,7 +563,7 @@ void CVoteManager::StartVote( VOTETYPE type, CBaseEntity *initiator, const char 
 			                : type == VOTE_KICK ? "\"%s\" started a kick vote against \"%s\".\n"
 			                                    : "\"%s\" started a ban vote against \"%s\".\n",
 			                PlayerLog( player->edict() ), PlayerLog( VotedPlayer()->edict() ) );
-			UTIL_ClientPrintAll( HUD_PRINTNOTIFY, UTIL_VarArgs( "Vote to %s \"%s\" started by \"%s\".\n", action, argument, STRING( player->pev->netname ) ) );
+			UTIL_ClientPrintAll( HUD_PRINTNOTIFY, "%s\n", UTIL_VarArgs( "Vote to %s \"%s\" started by \"%s\".\n", action, argument, STRING( player->pev->netname ) ) );
 			subject = STRING( VotedPlayer()->pev->netname );
 			menu = type == VOTE_KILL   ? "Would you like to kill \"%s\"? (%.0f percent needed.)"
 			       : type == VOTE_KICK ? "Would you like to kick \"%s\" from the server? (%.0f percent needed.)"
@@ -575,7 +575,7 @@ void CVoteManager::StartVote( VOTETYPE type, CBaseEntity *initiator, const char 
 
 			if ( !IsMapAllowedForVote( m_szVotedMap ) )
 			{
-				ClientPrint( player->pev, HUD_PRINTCONSOLE, UTIL_VarArgs( "Map \"%s\" not allowed for voting.\n", m_szVotedMap ) );
+				ClientPrint( player->pev, HUD_PRINTCONSOLE, "Map \"%s\" not allowed for voting.\n", m_szVotedMap );
 				return;
 			}
 
@@ -612,7 +612,7 @@ void CVoteManager::StartVote( VOTETYPE type, CBaseEntity *initiator, const char 
 
 			subject = enabled ? "disable" : "enable";
 			UTIL_LogPrintf( "\"%s\" started a vote to %s %s mode.\n", PlayerLog( player->edict() ), subject, mode );
-			UTIL_ClientPrintAll( HUD_PRINTNOTIFY, UTIL_VarArgs( "%s %s mode started by \"%s\".\n", enabled ? "Disable" : "Enable", mode, STRING( player->pev->netname ) ) );
+			UTIL_ClientPrintAll( HUD_PRINTNOTIFY, "%s %s mode started by \"%s\".\n", enabled ? "Disable" : "Enable", mode, STRING( player->pev->netname ) );
 			menu = type == VOTE_CLASSICMODE ? "Would you like to %s classic mode? (%.0f percent needed.)" : "Would you like to %s survival mode? (%.0f percent needed.)";
 			break;
 		}

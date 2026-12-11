@@ -191,27 +191,19 @@ void CMultiSource::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE 
 	int i = 0;
 
 	// Find the entity in our list
-	while (i < m_iTotal)
-		if ( m_rgEntities[i++] == pCaller )
-			break;
+	while ( i < m_iTotal && i < MS_MAX_TARGETS && m_rgEntities[i] != pCaller )
+		i++;
 
 	// if we didn't find it, report error and leave
-	if (i > m_iTotal)
+	if ( i >= m_iTotal || i >= MS_MAX_TARGETS )
 	{
 		ALERT(at_console, "Multisource used by non member %s.\n", STRING(pCaller->pev->classname));
 		return;
 	}
 
-	if ( i > MS_MAX_TARGETS )
-	{
-		ALERT( at_console, "Multisource is accessing an ivalid index." );
-		return;
-	}
-
 	// CONSIDER: a Use input to the multisource always toggles.  Could check useType for ON/OFF/TOGGLE
 
-	if ( i > 0 )
-		m_rgTriggered[i-1] ^= 1;
+	m_rgTriggered[i] ^= 1;
 
 	// 
 	if ( IsTriggered( pActivator ) )
@@ -230,7 +222,7 @@ BOOL CMultiSource::IsTriggered( CBaseEntity * )
 	int i = 0;
 
 	// Still initializing?
-	if ( pev->spawnflags & SF_MULTI_INIT )
+	if ( ( pev->spawnflags & SF_MULTI_INIT ) || (unsigned int) m_iTotal > MS_MAX_TARGETS )
 		return 0;
 
 	while (i < m_iTotal)

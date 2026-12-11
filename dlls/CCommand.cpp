@@ -100,50 +100,50 @@ void CCommand::Reset(void)
 
 bool CCommand::Initialize(int count, void *context, const char *(*getArgument)(void *, int))
 {
-	m_iArgCount = count;
+	Reset();
+
+	if (count <= 0 || count > MAX_ARGUMENTS)
+		return false;
+
 	char *command = m_szCommand;
 	char *arguments = m_szArguments;
 
-	for (int i = 0; i < m_iArgCount; i++)
+	for (int i = 0; i < count; i++)
 	{
 		const char *argument = getArgument(context, i);
-		unsigned int length = strlen(argument);
+		if (!argument)
+			return false;
+
+		size_t length = strlen(argument);
 		bool quoted = strchr(argument, ' ') != NULL;
+		bool separator = i < count - 1;
+		size_t commandLength = length + (quoted ? 2 : 0) + (separator ? 1 : 0);
 
-		if (quoted && sizeof(m_szCommand) - (command - m_szCommand) > 1)
+		if ((!i && !length) || commandLength >= sizeof(m_szCommand) - (command - m_szCommand)
+			|| length >= sizeof(m_szArguments) - (arguments - m_szArguments))
+			return false;
+
+		if (quoted)
 			*command++ = '"';
 
-		if (length >= sizeof(m_szCommand) - (command - m_szCommand))
-		{
-			m_iArgCount = 0;
-		}
-		else
-		{
-			strncpy(command, argument, length + 1);
-			command += length;
-		}
+		memcpy(command, argument, length);
+		command += length;
 
-		if (quoted && sizeof(m_szCommand) - (command - m_szCommand) > 1)
+		if (quoted)
 			*command++ = '"';
 
-		if (i < m_iArgCount - 1 && sizeof(m_szCommand) - (command - m_szCommand) > 1)
+		if (separator)
 			*command++ = ' ';
 
-		if (!m_iArgCount || command <= m_szCommand)
-		{
-			m_iArgCount = 0;
-			return false;
-		}
-
 		m_Arguments[i] = arguments;
-		strncpy(arguments, argument, length + 1);
+		memcpy(arguments, argument, length + 1);
 		arguments += length + 1;
-
-		if (!i)
-			m_iArg0Length = length;
 	}
 
-	return m_iArgCount > 0;
+	*command = 0;
+	m_iArg0Length = strlen(m_Arguments[0]);
+	m_iArgCount = count;
+	return true;
 }
 
 bool CCommand::Initialize(const char *command)

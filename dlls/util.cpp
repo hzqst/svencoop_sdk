@@ -2977,6 +2977,12 @@ unsigned int CSaveRestoreBuffer :: HashString( const char *pszToken )
 
 unsigned short CSaveRestoreBuffer :: TokenHash( const char *pszToken )
 {
+	if ( !m_pdata || m_pdata->tokenCount <= 0 || !m_pdata->pTokens || !pszToken )
+	{
+		ALERT( at_error, "No token table array in TokenHash()!" );
+		return 0;
+	}
+
 	unsigned short	hash = (unsigned short)(HashString( pszToken ) % (unsigned)m_pdata->tokenCount );
 	
 #if _DEBUG
@@ -3593,7 +3599,11 @@ int CRestore::ReadEntVars( const char *pname, entvars_t *pev )
 
 int CRestore::ReadFields( const char *pname, void *pBaseData, TYPEDESCRIPTION *pFields, int fieldCount )
 {
-	unsigned short	i, token;
+	if ( !m_pdata || m_pdata->tokenCount <= 0 || !m_pdata->pTokens )
+		return 0;
+
+	unsigned short	token;
+	int		i;
 	int		lastField, fileCount;
 	HEADER	header;
 
@@ -3612,6 +3622,9 @@ int CRestore::ReadFields( const char *pname, void *pBaseData, TYPEDESCRIPTION *p
 
 	// Skip over the struct name
 	fileCount = ReadInt();						// Read field count
+	const int headerSize = 2 * sizeof(short);	// Field size and token
+	if ( fileCount < 0 || fileCount > ( m_pdata->bufferSize - m_pdata->size ) / headerSize )
+		return 0;
 
 	lastField = 0;								// Make searches faster, most data is read/written in the same order
 
@@ -3625,7 +3638,18 @@ int CRestore::ReadFields( const char *pname, void *pBaseData, TYPEDESCRIPTION *p
 
 	for ( i = 0; i < fileCount; i++ )
 	{
+		const int remaining = m_pdata->bufferSize - m_pdata->size;
+		if ( remaining < headerSize )
+			return 0;
+
 		BufferReadHeader( &header );
+		if ( header.size > remaining - headerSize )
+			return 0;
+
+		// The token comes from the save file
+		if ( header.token >= m_pdata->tokenCount || !m_pdata->pTokens[header.token] )
+			continue;
+
 		lastField = ReadField( pBaseData, pFields, fieldCount, lastField, header.size, m_pdata->pTokens[header.token], header.pData );
 		lastField++;
 	}

@@ -164,28 +164,24 @@ void CServer_SoundEngine::LoadSentenceList(void)
 			char *text = &line[end];
 			int nameLength = end - start;
 
-			if (nameLength > MAX_SENTENCE_NAME)
+			if (nameLength >= MAX_SENTENCE_NAME)
 			{
 				ALERT(at_error, "[Sound Engine] - Sentence name length too long! Greater than %d characters! (Line #%d)\n",
-					MAX_SENTENCE_NAME, lineNumber);
+					MAX_SENTENCE_NAME - 1, lineNumber);
 				continue;
 			}
-
-			while (name[nameLength] && isspace((unsigned char)name[nameLength]) && nameLength > 1)
-				nameLength--;
 
 			while (isspace((unsigned char)*text))
 				text++;
 
-			int textEnd = strlen(text) - 1;
+			size_t textLength = strlen(text);
 
-			while (text[textEnd] && (text[textEnd] == '\n' || text[textEnd] == '\r' ||
-				text[textEnd] == '\t' || text[textEnd] == ' ') && textEnd > 1)
-				textEnd--;
+			while (textLength && isspace((unsigned char)text[textLength - 1]))
+				textLength--;
 
-			text[textEnd + 1] = 0;
+			text[textLength] = 0;
 
-			if (strlen(text) >= MAX_SENTENCE_TEXT)
+			if (textLength >= MAX_SENTENCE_TEXT)
 			{
 				ALERT(at_error, "[Sound Engine] - Sentence length too long! Greater than %d characters! (Line #%d)\n",
 					MAX_SENTENCE_TEXT, lineNumber);
@@ -194,7 +190,7 @@ void CServer_SoundEngine::LoadSentenceList(void)
 
 			char sentenceName[MAX_SENTENCE_NAME] = {};
 
-			UTIL_CopyString(sentenceName, name, nameLength + 2);
+			memcpy(sentenceName, name, nameLength);
 
 			int index = LookupSentenceIndex(sentenceName);
 
@@ -202,7 +198,7 @@ void CServer_SoundEngine::LoadSentenceList(void)
 			{
 				server_sentence_t &sentence = m_Sentences[count];
 
-				UTIL_CopyString(sentence.name, name, nameLength + 2);
+				UTIL_CopyString(sentence.name, sentenceName, sizeof(sentence.name));
 				UTIL_CopyString(sentence.text, text, sizeof(sentence.text));
 				ALERT(at_aiconsole, "[Sound Engine] - Sentence #%d loaded: \"%s\" as \"%s\"\n",
 					count, sentence.name, sentence.text);
@@ -212,7 +208,7 @@ void CServer_SoundEngine::LoadSentenceList(void)
 			{
 				server_sentence_t &sentence = m_Sentences[index];
 
-				UTIL_CopyString(sentence.name, name, nameLength + 2);
+				UTIL_CopyString(sentence.name, sentenceName, sizeof(sentence.name));
 				UTIL_CopyString(sentence.text, text, sizeof(sentence.text));
 				ALERT(at_aiconsole, "[Sound Engine] - Sentence #%d replaced: \"%s\" as \"%s\"\n",
 					index, sentence.name, sentence.text);

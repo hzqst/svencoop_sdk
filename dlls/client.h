@@ -64,4 +64,6 @@ extern int	InconsistentFile( const edict_t *player, const char *filename, char *
 
 extern int AllowLagCompensation( void );
 
+extern bool Q_UnicodeValidate( const char *pUTF8 );
+
 #endif		// CLIENT_H

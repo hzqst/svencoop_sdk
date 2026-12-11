@@ -476,7 +476,7 @@ void CMultiManager :: ManagerThink ( void )
 	float	time;
 
 	time = gpGlobals->time - m_startTime;
-	while ( m_index < m_cTargets && m_index <= MAX_MULTI_TARGETS && m_flTargetDelay[ m_index ] <= time )
+	while ( m_index < m_cTargets && (unsigned int) m_index < MAX_MULTI_TARGETS && m_flTargetDelay[ m_index ] <= time )
 	{
 		if ( m_flTargetAction[ m_index ] == USE_KILL )
 		{
@@ -499,7 +499,7 @@ void CMultiManager :: ManagerThink ( void )
 		m_index++;
 	}
 
-	if ( m_index >= m_cTargets )// have we fired all targets?
+	if ( m_index >= m_cTargets || (unsigned int) m_index >= MAX_MULTI_TARGETS )// have we fired all targets?
 	{
 		SetThink( NULL );
 		if ( IsClone() )
@@ -509,7 +509,7 @@ void CMultiManager :: ManagerThink ( void )
 		}
 		SetUse ( &CMultiManager::ManagerUse );// allow manager re-use 
 	}
-	else if ( (unsigned int) m_index <= 256 )
+	else
 		pev->nextthink = m_startTime + m_flTargetDelay[ m_index ];
 }
 
@@ -1742,14 +1742,16 @@ void CChangeLevel :: KeyValue( KeyValueData *pkvd )
 	{
 		if (strlen(pkvd->szValue) >= cchMapNameMost)
 			ALERT( at_error, "Map name '%s' too long (32 chars)\n", pkvd->szValue );
-		strcpy(m_szMapName, pkvd->szValue);
+		strncpy(m_szMapName, pkvd->szValue, cchMapNameMost - 1);
+		m_szMapName[cchMapNameMost - 1] = 0;
 		pkvd->fHandled = TRUE;
 	}
 	else if (FStrEq(pkvd->szKeyName, "landmark"))
 	{
 		if (strlen(pkvd->szValue) >= cchMapNameMost)
 			ALERT( at_error, "Landmark name '%s' too long (32 chars)\n", pkvd->szValue );
-		strcpy(m_szLandmarkName, pkvd->szValue);
+		strncpy(m_szLandmarkName, pkvd->szValue, cchMapNameMost - 1);
+		m_szLandmarkName[cchMapNameMost - 1] = 0;
 		pkvd->fHandled = TRUE;
 	}
 	else if (FStrEq(pkvd->szKeyName, "changetarget"))

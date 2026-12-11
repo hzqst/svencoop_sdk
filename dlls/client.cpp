@@ -1801,7 +1801,8 @@ int GetWeaponData( struct edict_s *player, struct weapon_data_s *info )
 			while ( pPlayerItem )
 			{
 			CBasePlayerWeapon *gun = dynamic_cast<CBasePlayerWeapon *>( pPlayerItem->GetWeaponPtr() );
-				if ( gun )
+				// The weapons read the player's ammo through m_hPlayer; one whose handle no longer resolves is not packed.
+				if ( gun && gun->m_hPlayer )
 			{
 				ItemInfo II;
 

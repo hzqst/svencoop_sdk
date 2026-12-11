@@ -71,7 +71,6 @@ public:
 	BOOL		IsTriggered( CBaseEntity *pEntity );
 	BOOL		IsAlive( void ) { return m_fEnabled; }
 	void		Use( CBaseEntity *activator, CBaseEntity *caller, USE_TYPE useType, float value );
-	Vector		GetSpawnSpot( void );
 	void		PlayerSpawns( CBasePlayer *player );
 
 private:
@@ -139,8 +138,11 @@ void CBaseDMStart::KeyValue( KeyValueData *pkvd )
 		CBaseDelay::KeyValue( pkvd );
 }
 
-Vector CBaseDMStart::GetSpawnSpot( void )
+// Takes a CBaseEntity: info_player_start is a CPointEntity, not a CBaseDMStart
+static Vector GetSpawnSpotNear( CBaseEntity *point )
 {
+	entvars_t *pev = point->pev;
+
 	if ( CVAR_GET_POINTER( "mp_multiplespawn" )->value >= 1 )
 		return pev->origin;
 
@@ -199,7 +201,7 @@ Vector GetSpawnSpotPlace( CBaseEntity *point )
 		|| FClassnameIs( point->pev, "info_player_deathmatch" )
 		|| FClassnameIs( point->pev, "info_player_dm2" ) )
 	{
-		return ( (CBaseDMStart *) point )->GetSpawnSpot();
+		return GetSpawnSpotNear( point );
 	}
 
 	return point->pev->origin;

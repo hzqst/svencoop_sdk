@@ -2383,6 +2383,10 @@ public:
 	void EXPORT CallTouch( CBaseEntity *pOther ) { Touch( pOther ); }
 	void Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value );
 	void EXPORT CallUse( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value ) { Use( pActivator, pCaller, useType, value ); }
+	virtual int		Save( CSave &save );
+	virtual int		Restore( CRestore &restore );
+
+	static	TYPEDESCRIPTION m_SaveData[];
 
 	float	m_flTeleportCooldown;
 	bool	m_fCustomCooldown;
@@ -2391,6 +2395,33 @@ public:
 };
 
 LINK_ENTITY_TO_CLASS( trigger_teleport, CTriggerTeleport );
+
+TYPEDESCRIPTION	CTriggerTeleport::m_SaveData[] =
+{
+	DEFINE_FIELD( CTriggerTeleport, m_flTeleportCooldown, FIELD_FLOAT ),
+	DEFINE_FIELD( CTriggerTeleport, m_fCustomCooldown, FIELD_CHARACTER ),
+	DEFINE_FIELD( CTriggerTeleport, m_fActive, FIELD_CHARACTER ),
+	DEFINE_FIELD( CTriggerTeleport, m_fTeleportIfBlocked, FIELD_CHARACTER ),
+};
+
+int CTriggerTeleport::Save( CSave &save )
+{
+	if ( !CBaseTrigger::Save( save ) )
+		return 0;
+	return save.WriteFields( "CTriggerTeleport", this, m_SaveData, ARRAYSIZE( m_SaveData ) );
+}
+
+int CTriggerTeleport::Restore( CRestore &restore )
+{
+	if ( !CBaseTrigger::Restore( restore ) )
+		return 0;
+	if ( restore.HasEntityData() )
+		return restore.ReadFields( "CTriggerTeleport", this, m_SaveData, ARRAYSIZE( m_SaveData ) );
+
+	// Older saves have no teleport block; Spawn's merged spawnflags still give the initial state.
+	m_fActive = !( pev->spawnflags & SF_TELEPORT_START_OFF );
+	return 1;
+}
 
 void CTriggerTeleport::KeyValue( KeyValueData *pkvd )
 {

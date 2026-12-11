@@ -5,6 +5,8 @@ set(SVENCOOP_SERVER_SOURCES
 	dlls/ASBLOB.cpp
 	dlls/ASDateTime.cpp
 	dlls/ASDebugEntities.cpp
+	# Static command constructors must be linked into the server to register at startup.
+	dlls/ASDiagnosticsCommands.cpp
 	dlls/ASEngine.cpp
 	dlls/ASEngineFuncs.cpp
 	dlls/ASEntityClassification.cpp
@@ -357,7 +359,6 @@ set(SVENCOOP_SERVER_SCRIPT_RUNTIME_SOURCES
 	dlls/ASClassicMode.cpp
 	dlls/ASClientSayParameters.cpp
 	dlls/ASDiagnostics.cpp
-	dlls/ASDiagnosticsCommands.cpp
 	dlls/ASEdict.cpp
 	dlls/ASEntityDependencies.cpp
 	dlls/ASEntityDependencyLeaves.cpp
@@ -700,7 +701,6 @@ set(SVENCOOP_LINUX_DIRECT_SCRIPT_SOURCES
 	dlls/ASBaseMonster.cpp
 	dlls/ASBasePathTrack.cpp
 	dlls/ASDiagnostics.cpp
-	dlls/ASDiagnosticsCommands.cpp
 	dlls/ASInventory.cpp
 	dlls/ASPlayerEntity.cpp
 	dlls/ASSound.cpp

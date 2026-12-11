@@ -513,6 +513,76 @@ typedef struct
 
 /*
 ==================
+V_GetSpectatorTarget
+
+The player the observer follows in OBS_CHASE_FREE, OBS_CHASE_LOCKED or OBS_IN_EYE, or NULL when the observer is in
+another mode or the target is not in the latest packet, as CPlayerMove::SpectatorMove finds no physent for it then.
+==================
+*/
+static cl_entity_t *V_GetSpectatorTarget( void )
+{
+	const bool bFollowMode = g_iUser1 == OBS_CHASE_FREE || g_iUser1 == OBS_CHASE_LOCKED || g_iUser1 == OBS_IN_EYE;
+
+	if ( !bFollowMode || !g_iUser2 )
+		return NULL;
+
+	cl_entity_t *pTarget = gEngfuncs.GetEntityByIndex( g_iUser2 );
+	cl_entity_t *pLocal = gEngfuncs.GetLocalPlayer();
+	const bool bInPacket = pTarget && pLocal && pTarget->curstate.messagenum == pLocal->curstate.messagenum;
+
+	return bInPacket ? pTarget : NULL;
+}
+
+/*
+==================
+V_LockSpectatorAngles
+
+Turns the observer's view to the target's yaw and roll in OBS_CHASE_LOCKED and OBS_IN_EYE, as
+CPlayerMove::SpectatorMove does. OBS_CHASE_FREE keeps the observer's own angles.
+==================
+*/
+static void V_LockSpectatorAngles( const cl_entity_t *pTarget, float *angles )
+{
+	if ( g_iUser1 == OBS_CHASE_LOCKED || g_iUser1 == OBS_IN_EYE )
+	{
+		angles[PITCH] = 0;
+		angles[YAW] = pTarget->angles[YAW];
+		angles[ROLL] = pTarget->angles[ROLL];
+	}
+}
+
+/*
+==================
+V_GetSpectatorOrigin
+
+The view origin CPlayerMove::SpectatorMove gives the observer, before the view height is added: the target's origin
+in OBS_IN_EYE, and in the chase modes the point OBS_CHASE_DISTANCE behind the target's eyes, stopped by the world
+and the solid entities. Unlike CPlayerMove::GetChaseOrigin, the camera does not ease toward that point.
+==================
+*/
+static void V_GetSpectatorOrigin( const cl_entity_t *pTarget, const float *angles, float *origin )
+{
+	if ( g_iUser1 == OBS_IN_EYE )
+	{
+		VectorCopy( pTarget->origin, origin );
+		return;
+	}
+
+	vec3_t forward, start, end;
+
+	AngleVectors( angles, forward, NULL, NULL );
+	VectorCopy( pTarget->origin, start );
+	start[2] += OBS_CHASE_EYE_HEIGHT;
+	VectorMA( start, -OBS_CHASE_DISTANCE, forward, end );
+
+	// The physents hold no players outside of the prediction, so the trace cannot hit the target
+	pmtrace_t *trace = gEngfuncs.PM_TraceLine( start, end, PM_TRACELINE_PHYSENTSONLY, 2, -1 );
+
+	VectorMA( trace->endpos, OBS_CHASE_WALL_OFFSET, trace->plane.normal, origin );
+}
+
+/*
+==================
 V_CalcRefdef
 
 ==================
@@ -551,7 +621,17 @@ void V_CalcNormalRefdef ( ref_params_t *pparams )
 	// model origin for the view
 	bob = V_CalcBob ( pparams );
 
-	if (iHasNewViewOrigin)
+	// SpectatorMove publishes the observer's view only on the formal commands, and the player models move every frame
+	// between them, so a followed player is placed here every frame (HLND2T/HLND2T-DiligentGraphics#2284).
+	cl_entity_t *pSpectatorTarget = V_GetSpectatorTarget();
+	const bool bFollowTarget = pSpectatorTarget != NULL;
+
+	if (bFollowTarget)
+	{
+		V_LockSpectatorAngles(pSpectatorTarget, pparams->cl_viewangles);
+		V_GetSpectatorOrigin(pSpectatorTarget, pparams->cl_viewangles, pparams->simorg);
+	}
+	else if (iHasNewViewOrigin)
 	{
 		VectorCopy(vecNewViewOrigin, pparams->vieworg);
 		VectorCopy(vecNewViewOrigin, pparams->simorg);
@@ -562,7 +642,7 @@ void V_CalcNormalRefdef ( ref_params_t *pparams )
 	pparams->vieworg[2] += ( bob );
 	VectorAdd( pparams->vieworg, pparams->viewheight, pparams->vieworg );
 
-	if (iHasNewViewAngles)
+	if (iHasNewViewAngles && !bFollowTarget)
 		VectorCopy(vecNewViewAngles, pparams->cl_viewangles);
 
 	{
@@ -580,7 +660,8 @@ void V_CalcNormalRefdef ( ref_params_t *pparams )
 		}
 	}
 
-	if (cl_vsmoothing && cl_vsmoothing->value && (iIsSpectator & SPEC_SMOOTH_ANGLES))
+	// A followed player is already interpolated, so the observer's view stays on it
+	if (cl_vsmoothing && cl_vsmoothing->value && (iIsSpectator & SPEC_SMOOTH_ANGLES) && !bFollowTarget)
 	{
 		if (cl_vsmoothing->value < 0)
 			gEngfuncs.Cvar_SetValue("cl_vsmoothing", 0);
@@ -888,7 +969,7 @@ void V_CalcNormalRefdef ( ref_params_t *pparams )
 
 	// Smooth out whole view in multiplayer when on trains, lifts
 	if ( cl_vsmoothing && cl_vsmoothing->value &&
-		((iIsSpectator & SPEC_SMOOTH_ORIGIN) || (pparams->smoothing && pparams->maxclients > 1 ) ) )
+		(((iIsSpectator & SPEC_SMOOTH_ORIGIN) && !bFollowTarget) || (pparams->smoothing && pparams->maxclients > 1 ) ) )
 	{
 		int foundidx;
 		int i;

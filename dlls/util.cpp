@@ -3579,7 +3579,7 @@ int CRestore::ReadField( void *pBaseData, TYPEDESCRIPTION *pFields, int fieldCou
 					break;
 					case FIELD_FUNCTION:
 						if ( *(char *)pInputData == '\0' )
-							memset( pOutputData, 0, gSizes[FIELD_FUNCTION] );
+							memset( pOutputData, 0, FieldMemoryStride( FIELD_FUNCTION ) );
 						else
 							*((int *)pOutputData) = FUNCTION_FROM_NAME( (char *)pInputData );
 					break;
@@ -3614,13 +3614,12 @@ int CRestore::ReadFields( const char *pname, void *pBaseData, TYPEDESCRIPTION *p
 	if ( !m_pdata || m_pdata->tokenCount <= 0 || !m_pdata->pTokens )
 		return 0;
 
-	unsigned short	token;
-	int		i;
-	int		lastField, fileCount;
+	unsigned short	size, token;
+	int		i, lastField, fileCount;
 	HEADER	header;
 
-	i = ReadShort();
-	ASSERT( i == sizeof(int) );			// First entry should be an int
+	size = ReadShort();
+	ASSERT( size == sizeof(int) );			// First entry should be an int
 
 	token = ReadShort();
 

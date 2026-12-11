@@ -112,6 +112,7 @@ TYPEDESCRIPTION	CBaseMonster::m_SaveData[] =
 	DEFINE_FIELD( CBaseMonster, m_flDistLook, FIELD_FLOAT ),
 	DEFINE_FIELD( CBaseMonster, m_iTriggerCondition, FIELD_INTEGER ),
 	DEFINE_FIELD( CBaseMonster, m_iszTriggerTarget, FIELD_STRING ),
+	DEFINE_FIELD( CBaseMonster, m_FormattedName, FIELD_STRING ),
 
 	DEFINE_FIELD( CBaseMonster, m_HackedGunPos, FIELD_VECTOR ),
 

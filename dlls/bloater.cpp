@@ -40,6 +40,7 @@ public:
 
 	void Spawn( void );
 	void Precache( void );
+	int Restore( CRestore &restore ) override;
 	void SetYawSpeed( void );
 	int  Classify ( void );
 	void HandleAnimEvent( MonsterEvent_t *pEvent );
@@ -201,16 +202,13 @@ void CBloater :: Spawn()
 
 	pev->solid			= SOLID_SLIDEBOX;
 	pev->movetype		= MOVETYPE_FLY;
-	pev->spawnflags		|= FL_FLY;
+	pev->flags			|= FL_FLY;
 	m_bloodColor		= BLOOD_COLOR_GREEN;
 	if ( !pev->health )
 		pev->health			= 40;
 	pev->view_ofs		= VEC_VIEW;// position of the eyes relative to monster's origin.
 	m_flFieldOfView		= 0.5;// indicates the width of this monster's forward view cone ( as a dotproduct result )
 	m_MonsterState		= MONSTERSTATE_NONE;
-
-	if ( !m_FormattedName )
-		m_FormattedName = MAKE_STRING( "Bloater" );
 
 	MonsterInit();
 }
@@ -221,7 +219,21 @@ void CBloater :: Spawn()
 void CBloater :: Precache()
 {
 	PRECACHE_MODEL("models/floater.mdl");
+
+	if ( !m_FormattedName )
+		m_FormattedName = MAKE_STRING( "Bloater" );
 }	
+
+int CBloater :: Restore( CRestore &restore )
+{
+	int status = CBaseMonster::Restore( restore );
+	if ( status && pev->movetype == MOVETYPE_FLY )
+	{
+		// Older saves may lack FL_FLY. Keep the saved wait-until-seen spawn flag.
+		pev->flags |= FL_FLY;
+	}
+	return status;
+}
 
 //=========================================================
 // AI Schedules Specific to this monster

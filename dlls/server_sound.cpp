@@ -10,7 +10,6 @@ CServer_SoundEngine::CServer_SoundEngine()
 {
 	memset(m_szSentenceFile, 0, sizeof(m_szSentenceFile));
 	memset(m_szMaterialsFile, 0, sizeof(m_szMaterialsFile));
-	m_iLastSound = 0;
 }
 
 CServer_SoundEngine *CServer_SoundEngine::GetSoundEngine(void)
@@ -28,7 +27,8 @@ void CServer_SoundEngine::Initialize(void)
 	m_Materials.Reset();
 	memset(m_szMaterialsFile, 0, sizeof(m_szMaterialsFile));
 	m_bSoundListGenerated = false;
-	memset(m_Sounds, 0, sizeof(m_Sounds));
+	m_Sounds.clear();
+	m_Sounds.reserve(MAX_SOUNDLIST_SOUNDS);
 	memset(m_Sentences, 0, sizeof(m_Sentences));
 	memset(m_SentenceGroups, 0, sizeof(m_SentenceGroups));
 	memset(m_szSentenceFile, 0, sizeof(m_szSentenceFile));
@@ -39,10 +39,10 @@ int CServer_SoundEngine::LookupSoundIndex(char *sample)
 	if (!sample)
 		return -1;
 
-	for (int i = 0; i < MAX_SOUNDLIST_SOUNDS && m_Sounds[i]; i++)
+	for (std::size_t i = 0; i < m_Sounds.size(); ++i)
 	{
-		if (!strcmp(sample, m_Sounds[i]))
-			return i;
+		if (m_Sounds[i] == sample)
+			return static_cast<int>(i);
 	}
 
 	ALERT(at_console, "[Sound Engine] - %s not precached!\n", sample);

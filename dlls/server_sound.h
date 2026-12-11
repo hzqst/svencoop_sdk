@@ -1,6 +1,9 @@
 #ifndef SERVER_SOUND_H
 #define SERVER_SOUND_H
 
+#include <string>
+#include <vector>
+
 #include "materials.h"
 #include "sound_message.h"
 
@@ -56,10 +59,9 @@ public:
 	CMaterialsList			m_Materials;
 	char					m_szSentenceFile[260];
 	char					m_szMaterialsFile[260];
-	const char				*m_Sounds[MAX_SOUNDLIST_SOUNDS];
+	std::vector<std::string> m_Sounds;
 	server_sentence_t		m_Sentences[MAX_SOUNDLIST_SENTENCES];
 	server_sentencegroup_t	m_SentenceGroups[MAX_SENTENCE_GROUPS];
-	int						m_iLastSound;
 	bool					m_bSoundListGenerated;
 };
 

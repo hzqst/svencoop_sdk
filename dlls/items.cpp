@@ -165,7 +165,7 @@ void CItem::Spawn( void )
 
 	SetSequenceFromLookup(pev, m_iszSequence, pev->sequence );
 	SetTouch(&CItem::ItemTouch);
-	SetUse( &CBaseEntity::Use );
+	SetUse( &CItem::CallUse );
 
 	if ( ( pev->spawnflags & SF_GIVENITEM ) || pev->movetype == MOVETYPE_NONE
 	     || pev->movetype == MOVETYPE_FLY || pev->movetype == MOVETYPE_NOCLIP )
@@ -308,7 +308,7 @@ void CItem::Materialize( void )
 		pev->effects |= EF_MUZZLEFLASH;
 	}
 
-	SetUse( &CBaseEntity::Use );
+	SetUse( &CItem::CallUse );
 	SetTouch( &CItem::ItemTouch );
 }
 

@@ -674,7 +674,6 @@ void CWorld::WeaponModelKey( KeyValueData *pkvd )
 
 void CWorld :: Spawn( void )
 {
-	g_fGameOver = FALSE;
 	Precache( );
 
 	if ( g_iMapForGameVersion > MAX_MAP_GAME_VERSION )
@@ -756,6 +755,10 @@ void CWorld :: Precache( void )
 	CServer_SoundEngine::GetSoundEngine()->Precache();
 
 	g_flNextAmbientRefresh = 0;
+
+	// Cleared here, not in Spawn, as the official 5.26 server.dll does: loading a save restores the world
+	// with Precache alone, and a game over left from the previous map would change the level at once.
+	g_fGameOver = FALSE;
 
 	// Set up game rules
 	if (g_pGameRules)

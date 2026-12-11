@@ -675,8 +675,6 @@ void CWorld::WeaponModelKey( KeyValueData *pkvd )
 
 void CWorld :: Spawn( void )
 {
-	SetupEntVars();
-
 	g_fGameOver = FALSE;
 	Precache( );
 
@@ -705,6 +703,10 @@ static const char *g_szMapGenericFiles[] =
 
 void CWorld :: Precache( void )
 {
+	// Restoring a save in a new process calls Precache directly. Build the table
+	// here so trigger_copyvalue can resolve entvar fields.
+	SetupEntVars();
+
 	g_pLastSpawn = NULL;
 
 	g_engfuncs.pfnForceUnmodified( force_exactfile, NULL, NULL, "cl_dlls/client.dll" );

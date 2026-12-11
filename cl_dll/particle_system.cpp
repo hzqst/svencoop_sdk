@@ -604,31 +604,44 @@ color24 R_LightPoint(Vector point)
 	return RecursiveLightPoint(world->nodes, point, point - Vector(0, 0, 2048));
 }
 
+// Whether the particles of the systems before this one in this frame and its own exceed cl_particles_max.
+bool CParticleSystem::IsOverParticleBudget(void)
+{
+	if (!cl_particles_max)
+		return false;
+
+	return (float)(ParticleEngine()->m_iParticles + m_iParticleCount) > cl_particles_max->value;
+}
+
+// Binds the sprite frame of the particle for drawing, loading the sprite on first use.
+bool CParticleSystem::BindParticleSprite(CParticleUnit *particle)
+{
+	if (particle->m_pSprite)
+		return gEngfuncs.pTriAPI->SpriteTexture(particle->m_pSprite, (int)particle->m_flFrame) != 0;
+
+	cvar_t *sprite = gEngfuncs.pfnGetCvarPointer("psys_spritename");
+	const char *name = !strncmp(sprite->string, "0", 1) ? particle->m_pszSprite : sprite->string;
+
+	particle->m_pSprite = (model_t *)g_pEngineClient->LoadClientModel(name);
+
+	if (!particle->m_pSprite || !gEngfuncs.pTriAPI->SpriteTexture(particle->m_pSprite, (int)particle->m_flFrame))
+	{
+		gEngfuncs.Con_Printf("Particle_Engine: Couldn't get sprite pointer for \"%s\"!\n", name);
+		return false;
+	}
+
+	return true;
+}
+
 void CParticleSystem::ParticleDraw(CParticleUnit *particle)
 {
-	if (cl_particles_max &&
-		(float)(ParticleEngine()->m_iParticles + m_iParticleCount) > cl_particles_max->value)
+	bool bDrawable = !IsOverParticleBudget() && BindParticleSprite(particle);
+
+	if (!bDrawable)
 	{
+		// Not drawn this frame, but the particle still fades, resizes and expires as a drawn one does.
+		SystemSpecific(particle);
 		return;
-	}
-
-	if (particle->m_pSprite)
-	{
-		if (!gEngfuncs.pTriAPI->SpriteTexture(particle->m_pSprite, (int)particle->m_flFrame))
-			return;
-	}
-	else
-	{
-		cvar_t *sprite = gEngfuncs.pfnGetCvarPointer("psys_spritename");
-		const char *name = !strncmp(sprite->string, "0", 1) ? particle->m_pszSprite : sprite->string;
-
-		particle->m_pSprite = (model_t *)g_pEngineClient->LoadClientModel(name);
-
-		if (!particle->m_pSprite || !gEngfuncs.pTriAPI->SpriteTexture(particle->m_pSprite, (int)particle->m_flFrame))
-		{
-			gEngfuncs.Con_Printf("Particle_Engine: Couldn't get sprite pointer for \"%s\"!\n", name);
-			return;
-		}
 	}
 
 	if (SystemSpecificDraw(particle))

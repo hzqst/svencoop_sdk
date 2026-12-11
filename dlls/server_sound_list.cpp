@@ -52,17 +52,13 @@ void CServer_SoundEngine::PrecacheSound(const char *sample)
 	if (*sample == '*')
 		sample++;
 
-	int index = 0;
-
-	while (index < MAX_SOUNDLIST_SOUNDS && m_Sounds[index])
+	for (const auto& sound : m_Sounds)
 	{
-		if (!strcmp(m_Sounds[index], sample))
+		if (sound == sample)
 			return;
-
-		index++;
 	}
 
-	if (index >= MAX_SOUNDLIST_SOUNDS)
+	if (m_Sounds.size() >= MAX_SOUNDLIST_SOUNDS)
 	{
 		ALERT(at_error, "[Sound Engine] - Can't precache %s, %i sounds already precached!\n", sample, MAX_SOUNDLIST_SOUNDS);
 		return;
@@ -74,8 +70,7 @@ void CServer_SoundEngine::PrecacheSound(const char *sample)
 		return;
 	}
 
-	m_Sounds[index] = sample;
-	m_iLastSound = index;
+	m_Sounds.emplace_back(sample);
 
 	char path[MAX_PATH];
 
@@ -124,8 +119,8 @@ void CServer_SoundEngine::WriteSoundList(bool force)
 		fprintf(file, "%s\n", GetIpAddr());
 		fprintf(file, "SOUNDLIST {\n");
 
-		for (int i = 0; i < MAX_SOUNDLIST_SOUNDS && m_Sounds[i]; i++)
-			fprintf(file, "%s\n", m_Sounds[i]);
+		for (const auto& sound : m_Sounds)
+			fprintf(file, "%s\n", sound.c_str());
 
 		fprintf(file, "}\n");
 		fprintf(file, "SENTENCELIST {\n");

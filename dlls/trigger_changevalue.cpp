@@ -28,6 +28,7 @@ TYPEDESCRIPTION CTriggerChangeValue::m_SaveData[] = {
 	DEFINE_FIELD( CTriggerChangeValue, m_iszValueType, FIELD_INTEGER ),
 	DEFINE_FIELD( CTriggerChangeValue, m_iszValueName, FIELD_STRING ),
 	DEFINE_FIELD( CTriggerChangeValue, m_iszNewValue, FIELD_STRING ),
+	DEFINE_FIELD( CTriggerChangeValue, m_trigonometricBehaviour, FIELD_INTEGER ),
 };
 
 IMPLEMENT_SAVERESTORE( CTriggerChangeValue, CBaseDelay );

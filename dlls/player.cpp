@@ -641,6 +641,9 @@ int CBasePlayer :: TakeDamage( entvars_t *pevInflictor, entvars_t *pevAttacker, 
 //=========================================================
 // PackDeadPlayerItems - drop the weapons and ammo selected by the game rules
 //=========================================================
+CBasePlayerItem *ValidPlayerInventoryItem( CBasePlayerItem *item );
+static bool IsPlayerOwnedInventoryItem( const CBasePlayer *player, const CBasePlayerItem *item );
+
 void CBasePlayer::PackDeadPlayerItems( void )
 {
 	int weaponRules = g_pGameRules->DeadPlayerWeapons( this );
@@ -651,24 +654,30 @@ void CBasePlayer::PackDeadPlayerItems( void )
 
 	if ( weaponRules != GR_PLR_DROP_GUN_NO )
 	{
-		if ( m_pActiveItem )
+		CBasePlayerItem *activeItem = ValidPlayerInventoryItem( m_pActiveItem );
+
+		if ( IsPlayerOwnedInventoryItem( this, activeItem ) )
 		{
-			CBasePlayerWeapon *weapon = (CBasePlayerWeapon *) m_pActiveItem->GetWeaponPtr();
+			CBasePlayerWeapon *weapon = (CBasePlayerWeapon *) activeItem->GetWeaponPtr();
 
 			if ( weapon )
 				weapon->FinishReload();
 		}
 
-		if ( m_pActiveItem && m_pActiveItem->m_iId == WEAPON_SHOCKRIFLE )
-			DropPlayerItem( (char *) STRING( m_pActiveItem->pev->classname ) );
+		activeItem = ValidPlayerInventoryItem( m_pActiveItem );
+
+		if ( IsPlayerOwnedInventoryItem( this, activeItem ) && activeItem->m_iId == WEAPON_SHOCKRIFLE )
+			DropPlayerItem( (char *) STRING( activeItem->pev->classname ) );
 	}
 
 	if ( weaponRules == GR_PLR_DROP_GUN_ACTIVE )
 	{
-		if ( !m_pActiveItem )
+		CBasePlayerItem *activeItem = ValidPlayerInventoryItem( m_pActiveItem );
+
+		if ( !IsPlayerOwnedInventoryItem( this, activeItem ) )
 			return;
 
-		CBasePlayerItem *weapon = m_pActiveItem->GetWeaponPtr();
+		CBasePlayerItem *weapon = activeItem->GetWeaponPtr();
 
 		if ( !weapon )
 			return;
@@ -731,8 +740,10 @@ void CBasePlayer::RemoveAllItems( bool removeSuit, bool removeLongJump )
 	{
 		ResetAutoaim();
 
-		if ( m_pActiveItem )
-			m_pActiveItem->Holster();
+		CBasePlayerItem *activeItem = ValidPlayerInventoryItem( m_pActiveItem );
+
+		if ( IsPlayerOwnedInventoryItem( this, activeItem ) )
+			activeItem->Holster();
 
 		m_pActiveItem = NULL;
 	}
@@ -741,12 +752,16 @@ void CBasePlayer::RemoveAllItems( bool removeSuit, bool removeLongJump )
 
 	for ( int slot = 0; slot < MAX_ITEM_TYPES; ++slot )
 	{
-		CBasePlayerItem *item = m_rgpPlayerItems[slot];
+		CBasePlayerItem *item = ValidPlayerInventoryItem( m_rgpPlayerItems[slot] );
 
 		while ( item )
 		{
-			item->Kill();
-			item = item->m_pNext;
+			CEntityHandle<CBasePlayerItem> next = item->m_pNext;
+
+			if ( IsPlayerOwnedInventoryItem( this, item ) )
+				item->Kill();
+
+			item = ValidPlayerInventoryItem( next );
 		}
 
 		m_rgpPlayerItems[slot] = NULL;
@@ -793,8 +808,10 @@ void CBasePlayer::Killed( entvars_t *pevAttacker, int iGib )
 		pev->health = 0;
 
 	// Holster weapon immediately, to allow it to cleanup
-	if ( m_pActiveItem )
-		m_pActiveItem->Holster( );
+	CBasePlayerItem *activeItem = ValidPlayerInventoryItem( m_pActiveItem );
+
+	if ( IsPlayerOwnedInventoryItem( this, activeItem ) )
+		activeItem->Holster( );
 
 	if ( m_flRespawnDelayTime < 0 )
 		m_flRespawnDelayTime = 0;
@@ -4278,45 +4295,74 @@ int CBasePlayer::AddPlayerItem( CBasePlayerItem *pItem )
 
 
 
+static bool FindPlayerInventoryItem( CBasePlayerItem *head, CBasePlayerItem *target, CBasePlayerItem **prevOut )
+{
+	CBasePlayerItem *prev = NULL;
+	CBasePlayerItem *curr = head;
+
+	while ( curr )
+	{
+		if ( curr == target )
+		{
+			if ( prevOut )
+				*prevOut = prev;
+			return true;
+		}
+
+		prev = curr;
+		curr = curr->m_pNext;
+	}
+
+	return false;
+}
+
 bool CBasePlayer::RemovePlayerItem( CBasePlayerItem *pItem )
 {
 	if ( !pItem )
 		return false;
 
-	if (m_pActiveItem == pItem)
+	const int slot = pItem->iItemSlot();
+
+	if ( slot < 0 || slot >= MAX_ITEM_TYPES )
+		return false;
+
+	if ( !FindPlayerInventoryItem( m_rgpPlayerItems[slot], pItem, NULL ) )
+		return false;
+
+	if ( m_pActiveItem == pItem )
 	{
 		ResetAutoaim( );
 		pItem->Holster( );
 		pItem->pev->nextthink = 0;// crowbar may be trying to swing again, etc.
 		pItem->SetThink( NULL );
-		m_pActiveItem = NULL;
-		pev->viewmodel = 0;
-		pev->weaponmodel = 0;
+
+		if ( m_pActiveItem == pItem )
+		{
+			m_pActiveItem = NULL;
+			pev->viewmodel = 0;
+			pev->weaponmodel = 0;
+		}
 	}
-	else if ( m_pLastItem == pItem )
+
+	if ( m_pLastItem == pItem )
 		m_pLastItem = NULL;
 
-	CBasePlayerItem *pPrev = m_rgpPlayerItems[pItem->iItemSlot()];
+	CBasePlayerItem *pPrev = NULL;
 
-	if (pPrev == pItem)
+	if ( !FindPlayerInventoryItem( m_rgpPlayerItems[slot], pItem, &pPrev ) )
+		return false;
+
+	if ( !pPrev )
 	{
 		CEntityHandle<CBasePlayerItem> next = pItem->m_pNext;
-		m_rgpPlayerItems[pItem->iItemSlot()] = next;
-		return TRUE;
+		m_rgpPlayerItems[slot] = next;
 	}
 	else
 	{
-		while (pPrev && pPrev->m_pNext != pItem)
-		{
-			pPrev = pPrev->m_pNext;
-		}
-		if (pPrev)
-		{
-			pPrev->m_pNext = pItem->m_pNext;
-			return TRUE;
-		}
+		pPrev->m_pNext = pItem->m_pNext;
 	}
-	return FALSE;
+
+	return true;
 }
 
 
@@ -5322,6 +5368,11 @@ CBasePlayerItem *ValidPlayerInventoryItem( CBasePlayerItem *item )
 	return CBaseEntity::Instance( item->edict() ) == item ? item : NULL;
 }
 
+static bool IsPlayerOwnedInventoryItem( const CBasePlayer *player, const CBasePlayerItem *item )
+{
+	return item != NULL && static_cast<CBasePlayer *>( item->m_hPlayer ) == player;
+}
+
 void UpdatePlayerInactiveItems( CBasePlayer *player, bool preFrame )
 {
 	for ( int slot = 0; slot < MAX_ITEM_TYPES; ++slot )
@@ -5330,7 +5381,10 @@ void UpdatePlayerInactiveItems( CBasePlayer *player, bool preFrame )
 
 		while ( item )
 		{
-			if ( item != ValidPlayerInventoryItem( player->m_pActiveItem ) )
+			CEntityHandle<CBasePlayerItem> next = item->m_pNext;
+
+			if ( item != ValidPlayerInventoryItem( player->m_pActiveItem ) &&
+				IsPlayerOwnedInventoryItem( player, item ) )
 			{
 				if ( preFrame )
 					item->InactiveItemPreFrame();
@@ -5338,7 +5392,7 @@ void UpdatePlayerInactiveItems( CBasePlayer *player, bool preFrame )
 					item->InactiveItemPostFrame();
 			}
 
-			item = ValidPlayerInventoryItem( item->m_pNext );
+			item = ValidPlayerInventoryItem( next );
 		}
 	}
 }
@@ -5359,7 +5413,7 @@ void CBasePlayer::ItemPreFrame()
 
 	CBasePlayerItem *item = ValidPlayerInventoryItem( m_pActiveItem );
 
-	if ( item )
+	if ( IsPlayerOwnedInventoryItem( this, item ) )
 		item->ItemPreFrame( );
 }
 
@@ -5379,7 +5433,7 @@ void CBasePlayer::ItemPostFrame()
 	{
 		CBasePlayerItem *item = ValidPlayerInventoryItem( m_pActiveItem );
 
-		if ( item && m_hTank == NULL && m_hVehicle == NULL && !item->m_bIsBeingRemoved )
+		if ( IsPlayerOwnedInventoryItem( this, item ) && m_hTank == NULL && m_hVehicle == NULL && !item->m_bIsBeingRemoved )
 			item->ItemPostFrame( );
 	}
 

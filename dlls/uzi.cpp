@@ -448,7 +448,7 @@ void CUzi::FinishReload( void )
 		return;
 	}
 
-	if ( !m_fInReload )
+	if ( !m_fInReload || !m_hPlayer )
 		return;
 
 	if ( UTIL_WeaponTimeBase() < m_hPlayer->m_flNextAttack )

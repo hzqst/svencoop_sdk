@@ -682,6 +682,9 @@ void CBasePlayerWeapon::FinishReload( void )
 
 	CBasePlayer *player = ResolveWeaponPlayer( m_hPlayer );
 
+	if ( !player )
+		return;
+
 	if ( player->m_flNextAttack <= UTIL_WeaponTimeBase() )
 	{
 		ReloadClip( iMaxClip(), m_iClip, m_iPrimaryAmmoType );
@@ -980,7 +983,7 @@ BOOL CanAttack( float attack_time, float curtime, BOOL isPredicted )
 
 void CBasePlayerWeapon::ItemPostFrame( void )
 {
-	if ( m_hPlayer->m_fWeaponsBlocked || m_bIsBeingRemoved )
+	if ( !m_hPlayer || m_hPlayer->m_fWeaponsBlocked || m_bIsBeingRemoved )
 		return;
 
 	FinishReload();
@@ -1978,13 +1981,18 @@ bool CWeaponBox::CriticalRemove( void )
 bool CWeaponBox::PackWeapon( CBasePlayerItem *pWeapon )
 {
 	// is one of these weapons already packed in this box?
-	if ( !pWeapon || HasWeapon( STRING( pWeapon->pev->classname ) ) )
-		return FALSE;
-
-	pWeapon->Unhook();
-	pWeapon->pev->owner = ENT( pev );
+	if ( !pWeapon || !pWeapon->pev || HasWeapon( STRING( pWeapon->pev->classname ) ) )
+		return false;
 
 	int iWeaponSlot = pWeapon->iItemSlot();
+
+	if ( iWeaponSlot < 0 || iWeaponSlot >= MAX_ITEM_TYPES )
+		return false;
+
+	if ( !pWeapon->Unhook() )
+		return false;
+
+	pWeapon->pev->owner = ENT( pev );
 
 	if ( m_rgpPlayerItems[ iWeaponSlot ] )
 		pWeapon->m_pNext = m_rgpPlayerItems[ iWeaponSlot ];
@@ -1992,7 +2000,7 @@ bool CWeaponBox::PackWeapon( CBasePlayerItem *pWeapon )
 		pWeapon->m_pNext = NULL;
 
 	m_rgpPlayerItems[ iWeaponSlot ] = pWeapon;
-	return TRUE;
+	return true;
 }
 
 bool CWeaponBox::PackAmmo( int iszName, int iCount )
@@ -2096,12 +2104,18 @@ void CWeaponBox::SetObjectCollisionBox( void )
 
 void AddWeaponToPack( CBasePlayerItem *item, CWeaponBox *box )
 {
-	box->PackWeapon( item );
-	item->pev->spawnflags |= SF_CREATEDWEAPON;
+	if ( !item || !box )
+		return;
+
+	if ( box->PackWeapon( item ) )
+		item->pev->spawnflags |= SF_CREATEDWEAPON;
 }
 
 void PackWeapons( CBasePlayer *player, CWeaponBox *box )
 {
+	if ( !player || !box )
+		return;
+
 	int policy = g_pGameRules->DeadPlayerWeapons( player );
 
 	if ( policy == GR_PLR_DROP_GUN_NO )
@@ -2109,8 +2123,10 @@ void PackWeapons( CBasePlayer *player, CWeaponBox *box )
 
 	if ( policy == GR_PLR_DROP_GUN_ACTIVE )
 	{
-		if ( player->m_pActiveItem )
-			AddWeaponToPack( player->m_pActiveItem, box );
+		CBasePlayerItem *activeItem = player->m_pActiveItem;
+
+		if ( activeItem && static_cast<CBasePlayer *>( activeItem->m_hPlayer ) == player )
+			AddWeaponToPack( activeItem, box );
 
 		return;
 	}
@@ -2121,9 +2137,11 @@ void PackWeapons( CBasePlayer *player, CWeaponBox *box )
 
 		while ( item )
 		{
-			CBasePlayerItem *next = item->m_pNext;
+			CEntityHandle<CBasePlayerItem> next = item->m_pNext;
 
-			AddWeaponToPack( item, box );
+			if ( static_cast<CBasePlayer *>( item->m_hPlayer ) == player )
+				AddWeaponToPack( item, box );
+
 			item = next;
 		}
 	}

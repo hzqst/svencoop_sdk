@@ -31,6 +31,7 @@ public:
 	virtual void EXPORT Materialize( void );
 	void EXPORT CallMaterialize( void ) { Materialize(); }
 	void Use( CBaseEntity *activator, CBaseEntity *caller, USE_TYPE useType, float value );
+	void EXPORT CallUse( CBaseEntity *activator, CBaseEntity *caller, USE_TYPE useType, float value ) { Use( activator, caller, useType, value ); }
 	bool CanCollect( CBaseEntity *other, COLLECT_TYPE collectType );
 	void Collect( CBaseEntity *other, COLLECT_TYPE collectType );
 

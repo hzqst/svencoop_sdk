@@ -3149,10 +3149,13 @@ void CSave :: WriteFunction( const char *pname, void **data, int count )
 	const char *functionName;
 
 	functionName = NAME_FOR_FUNCTION( (uint32)*data );
-	if ( functionName )
-		BufferField( pname, strlen(functionName) + 1, functionName );
-	else
-		ALERT( at_error, "Invalid function pointer in entity!" );
+	if ( !functionName )
+	{
+		ALERT( at_error, "Invalid function pointer in entity! %s = %p\n", pname, *data );
+		// WriteFields already counted this field. Keep the next block aligned.
+		functionName = "";
+	}
+	BufferField( pname, strlen(functionName) + 1, functionName );
 }
 
 
@@ -3557,8 +3560,8 @@ int CRestore::ReadField( void *pBaseData, TYPEDESCRIPTION *pFields, int fieldCou
 						*((int *)pOutputData) = *( int *)pInputData;
 					break;
 					case FIELD_FUNCTION:
-						if ( strlen( (char *)pInputData ) == 0 )
-							*((int *)pOutputData) = 0;
+						if ( *(char *)pInputData == '\0' )
+							memset( pOutputData, 0, gSizes[FIELD_FUNCTION] );
 						else
 							*((int *)pOutputData) = FUNCTION_FROM_NAME( (char *)pInputData );
 					break;

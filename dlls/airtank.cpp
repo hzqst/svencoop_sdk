@@ -36,7 +36,8 @@ class CAirtank : public CGrenade
 	int ObjectCaps( void );
 	void EXPORT TankThink( void );
 	void EXPORT TankTouch( CBaseEntity *pOther );
-	void Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value );
+	void EXPORT TankUse( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value );
+	void Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value ) { TankUse( pActivator, pCaller, useType, value ); }
 	void GiveAir( CBaseEntity *pOther );
 	int	 BloodColor( void ) { return DONT_BLEED; };
 	void Killed( entvars_t *pevAttacker, int iGib );
@@ -174,7 +175,7 @@ void CAirtank :: Spawn( void )
 
 	SetTouch( &CAirtank::TankTouch );
 	SetThink( &CAirtank::TankThink );
-	SetUse( &CBaseEntity::Use );
+	SetUse( &CAirtank::TankUse );
 
 	pev->flags |= FL_MONSTER;
 	pev->takedamage		= ( pev->spawnflags & SF_AIRTANK_NO_DAMAGE ) ? DAMAGE_NO : DAMAGE_YES;
@@ -260,7 +261,7 @@ void CAirtank::TankTouch( CBaseEntity *pOther )
 }
 
 
-void CAirtank::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
+void CAirtank::TankUse( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
 {
 	switch ( useType )
 	{

@@ -257,6 +257,21 @@ ScorePanel::ScorePanel(int x,int y,int wide,int tall) : Panel(x,y,wide,tall)
 	Initialize();
 }
 
+ScorePanel::~ScorePanel()
+{
+	for (int col = 0; col < NUM_COLUMNS; col++)
+	{
+		for (int row = 0; row < NUM_ROWS; row++)
+			m_PlayerEntries[col][row].setImage(NULL);
+	}
+
+	for (BitmapTGA *pIcon : m_pExtrasIcons)
+		delete pIcon;
+
+	delete m_pAdminIcon;
+	delete m_pOwnerIcon;
+}
+
 
 //-----------------------------------------------------------------------------
 // Purpose: Called each time a new level is started.

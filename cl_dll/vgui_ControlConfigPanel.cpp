@@ -38,6 +38,22 @@ public:
 		_textEntry=new TextEntry("",0,0,100,20);
 		//_textEntry->setFont(Scheme::sf_primary3);
 	}
+	~FooTablePanel()
+	{
+		stopCellEditing();
+		if(_label!=null)
+		{
+			_label->setParent(null);
+			delete _label;
+			_label=null;
+		}
+		if(_textEntry!=null)
+		{
+			_textEntry->setParent(null);
+			delete _textEntry;
+			_textEntry=null;
+		}
+	}
 public:
 	virtual int getRowCount()
 	{
@@ -157,10 +173,32 @@ ControlConfigPanel::ControlConfigPanel(int x,int y,int wide,int tall) : Panel(x,
 	_tablePanel->setGridSize(1,1);
 }
 
+ControlConfigPanel::~ControlConfigPanel()
+{
+	if (_tablePanel != NULL)
+	{
+		_tablePanel->setParent(NULL);
+		delete static_cast<FooTablePanel*>(_tablePanel);
+		_tablePanel = NULL;
+	}
+
+	for(int i=0;i<_cvarDar.getCount();i++)
+	{
+		free(_cvarDar[i]);
+	}
+	_cvarDar.removeAll();
+
+	for(int i=0;i<_descDar.getCount();i++)
+	{
+		free(_descDar[i]);
+	}
+	_descDar.removeAll();
+}
+
 void ControlConfigPanel::AddCVar(const char* cvar,const char* desc)
 {
-	_cvarDar.addElement(vgui_strdup(cvar));
-	_descDar.addElement(vgui_strdup(desc));
+	_cvarDar.addElement(strdup(cvar));
+	_descDar.addElement(strdup(desc));
 }
 
 int ControlConfigPanel::GetCVarCount()

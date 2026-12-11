@@ -29,6 +29,7 @@ class VGUIAPI ScrollBar2 : public Panel
 {
 public:
 	ScrollBar2(int x,int y,int wide,int tall,bool vertical);
+	~ScrollBar2();
 public:
 	virtual void    setValue(int value);
 	virtual int     getValue();
@@ -55,6 +56,9 @@ protected:
 	Slider2 *_slider;
 	Dar<IntChangeSignal*> _intChangeSignalDar;
 	int     _buttonPressedScrollValue;
+private:
+	class ScrollBarButton;
+	ScrollBarButton* _defaultButton[2];
 };
 
 }

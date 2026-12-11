@@ -199,10 +199,10 @@ char* GetVGUITGAName(const char *pszName)
 //================================================================
 // COMMAND MENU
 //================================================================
-void CCommandMenu::AddButton( CommandButton *pButton )
+bool CCommandMenu::AddButton( CommandButton *pButton )
 {
 	if (m_iButtons >= MAX_BUTTONS)
-		return;
+		return false;
 
 	m_aButtons[m_iButtons] = pButton;
 	m_iButtons++;
@@ -218,27 +218,29 @@ void CCommandMenu::AddButton( CommandButton *pButton )
 	{
 		pButton->setBoundKey( '0' );
 	}
+
+	return true;
 }
 
 void CCommandMenu::RemoveAllButtons(void)
 {
-	/*
-	for(int i=0;i<m_iButtons;i++)
+	int count = m_iButtons;
+	m_iButtons = 0;
+
+	for ( int i = 0; i < count; i++ )
 	{
-		CommandButton *pTemp = m_aButtons[i]; 
+		CommandButton *pButton = m_aButtons[i];
 		m_aButtons[i] = NULL;
-		
-		pTemp
-		if(pTemp)
+
+		if ( pButton )
 		{
-			delete(pTemp);
+			pButton->setParent(NULL);
+			delete pButton;
 		}
-		
 	}
-	*/
-	removeAllChildren();
-	m_iButtons=0;
-	
+
+	while ( getChildCount() > 0 )
+		removeChild(getChild(getChildCount() - 1));
 }
 
 //-----------------------------------------------------------------------------
@@ -504,6 +506,8 @@ TeamFortressViewport::TeamFortressViewport(int x,int y,int wide,int tall) : Pane
 	m_pCameraPanel = NULL;
 	m_pInventory = NULL;
 	m_pTextWindows[0] = m_pTextWindows[1] = NULL;
+	m_pRootLayout = NULL;
+	m_pLayoutRoot = NULL;
 	m_pScoreBoard = NULL;
 	m_pSpectatorPanel = NULL;
 	m_pCurrentMenu = NULL;
@@ -573,6 +577,44 @@ TeamFortressViewport::TeamFortressViewport(int x,int y,int wide,int tall) : Pane
 	CreateInventoryMenu();
 
 
+}
+
+TeamFortressViewport::~TeamFortressViewport()
+{
+	Panel *currentRoot = gEngfuncs.VGui_GetPanel ? (Panel *)gEngfuncs.VGui_GetPanel() : NULL;
+	if (m_pLayoutRoot != NULL && (m_pLayoutRoot == currentRoot || m_pLayoutRoot == getParent()))
+		m_pLayoutRoot->setLayout(NULL);
+
+	delete m_pRootLayout;
+	m_pRootLayout = NULL;
+	m_pLayoutRoot = NULL;
+
+	if (gViewPort == this)
+		gViewPort = NULL;
+}
+
+void TeamFortressViewport::AttachRootLayout( Panel *root )
+{
+	if (m_pLayoutRoot == root && m_pRootLayout != NULL)
+	{
+		if (m_pLayoutRoot != NULL)
+			m_pLayoutRoot->setLayout(m_pRootLayout);
+		return;
+	}
+
+	Panel *currentRoot = gEngfuncs.VGui_GetPanel ? (Panel *)gEngfuncs.VGui_GetPanel() : NULL;
+	if (m_pLayoutRoot != NULL && (m_pLayoutRoot == currentRoot || m_pLayoutRoot == getParent()))
+		m_pLayoutRoot->setLayout(NULL);
+
+	m_pLayoutRoot = root;
+
+	if (m_pLayoutRoot != NULL)
+	{
+		if (m_pRootLayout == NULL)
+			m_pRootLayout = new BorderLayout(0);
+
+		m_pLayoutRoot->setLayout(m_pRootLayout);
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -824,7 +866,8 @@ void TeamFortressViewport::CreateCommandMenu()
 			// Custom button handling
 			if ( iCustom )
 			{
-				pButton = CreateCustomButton( cText, command);
+				if ( m_pCurrentCommandMenu->GetNumButtons() < MAX_BUTTONS )
+					pButton = CreateCustomButton( cText, command);
 
 				// Get the next token to see if we're a menu
 				pfile = ParseCommandMenuToken(pfile, pEnd, cCustom);
@@ -848,12 +891,19 @@ void TeamFortressViewport::CreateCommandMenu()
 			// add the button into the command menu
 			if ( pButton )
 			{
-				m_pCurrentCommandMenu->AddButton( pButton );
-				pButton->setBoundKey(boundKey[0] );
-				pButton->setParentMenu( m_pCurrentCommandMenu );
+				if ( m_pCurrentCommandMenu->AddButton( pButton ) )
+				{
+					pButton->setBoundKey(boundKey[0] );
+					pButton->setParentMenu( m_pCurrentCommandMenu );
 
-				// Override font in CommandMenu
-				pButton->setFont( Scheme::sf_primary3 );
+					// Override font in CommandMenu
+					pButton->setFont( Scheme::sf_primary3 );
+				}
+				else
+				{
+					delete pButton;
+					pButton = NULL;
+				}
 			}
 
 			// Find out if it's a submenu or a button we're dealing with

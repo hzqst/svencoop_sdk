@@ -284,6 +284,28 @@ CMapVotePanel::CMapVotePanel(int iTrans, int iRemoveMe, int x, int y, int wide, 
 	Update();
 }
 
+CMapVotePanel::~CMapVotePanel()
+{
+	ClearMaps();
+}
+
+void CMapVotePanel::ClearMaps(void)
+{
+	m_pActiveButton = NULL;
+	for (int i = 0; i < m_iMaps; i++)
+	{
+		if (!m_pMaps[i])
+			continue;
+
+		m_pMaps[i]->setParent(NULL);
+		delete m_pMaps[i];
+	}
+
+	delete[] m_pMaps;
+	m_pMaps = NULL;
+	m_iMaps = 0;
+}
+
 void CMapVotePanel::Reset(void)
 {
 	m_pActiveButton = NULL;
@@ -358,18 +380,7 @@ int CMapVotePanel::MsgFunc_MapList(const char *pszName, int iSize, void *pbuf)
 			return 1;
 
 		CScrollButton **maps = end > 0 ? new CScrollButton *[end]() : NULL;
-		m_pActiveButton = NULL;
-
-		for (int i = 0; m_pMaps && i < m_iMaps; i++)
-		{
-			if (!m_pMaps[i])
-				continue;
-
-			m_pMaps[i]->setParent(NULL);
-			delete m_pMaps[i];
-		}
-
-		delete[] m_pMaps;
+		ClearMaps();
 		m_pMaps = maps;
 		m_iMaps = end;
 	}

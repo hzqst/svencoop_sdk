@@ -951,7 +951,8 @@ void CHalfLifeMultiplay :: InitHUD( CBasePlayer *pl )
 		}
 	}
 
-	memset( pl->m_flNextWeaponPickup, 0, sizeof( pl->m_flNextWeaponPickup ) );
+	// Spawn clears m_flNextWeaponPickup for a new player. Restored players keep their saved delays.
+	pl->ReapplyOverriddenPlayerModel();
 
 	CVoteManager &votes = CServer::GetInstance()->GetVoteManager();
 

@@ -425,7 +425,33 @@ TYPEDESCRIPTION	CBasePlayerItem::m_SaveData[] =
 	// DEFINE_FIELD( CBasePlayerItem, m_iIdPrimary, FIELD_INTEGER ),
 	// DEFINE_FIELD( CBasePlayerItem, m_iIdSecondary, FIELD_INTEGER ),
 };
-IMPLEMENT_SAVERESTORE( CBasePlayerItem, CBaseAnimating );
+
+// Optional block after CBasePlayerItem. Older saves keep the defaults from construction.
+static TYPEDESCRIPTION playerItemFlagFields[] =
+{
+	DEFINE_FIELD( CBasePlayerItem, m_bIsNotAmmoItem, FIELD_CHARACTER ),
+	DEFINE_FIELD( CBasePlayerItem, m_bExclusiveHold, FIELD_CHARACTER ),
+};
+
+int CBasePlayerItem::Save( CSave &save )
+{
+	if ( !CBaseAnimating::Save( save ) || !save.WriteFields( "CBasePlayerItem", this, m_SaveData, ARRAYSIZE( m_SaveData ) ) )
+		return 0;
+
+	return save.WriteFields( "CBasePlayerItemFlags", this, playerItemFlagFields, ARRAYSIZE( playerItemFlagFields ) );
+}
+
+int CBasePlayerItem::Restore( CRestore &restore )
+{
+	if ( !CBaseAnimating::Restore( restore ) )
+		return 0;
+
+	int status = restore.ReadFields( "CBasePlayerItem", this, m_SaveData, ARRAYSIZE( m_SaveData ) );
+
+	restore.ReadOptionalFields( "CBasePlayerItemFlags", this, playerItemFlagFields, ARRAYSIZE( playerItemFlagFields ) );
+
+	return status;
+}
 
 
 TYPEDESCRIPTION	CBasePlayerWeapon::m_SaveData[] =

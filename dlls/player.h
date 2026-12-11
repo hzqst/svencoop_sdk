@@ -92,6 +92,7 @@ struct PlayerSlot;
 #define	SOUND_FLASHLIGHT_OFF	"items/flashlight1.wav"
 
 #define TEAM_NAME_LENGTH	16
+#define OVERRIDDEN_PLAYER_MODEL_LENGTH	64
 
 typedef enum
 {
@@ -159,6 +160,7 @@ private:
 public:
 	void SetOverriddenPlayerModel( const char *model );
 	void ResetOverriddenPlayerModel( bool restorePreviousModel, bool forceRestore );
+	void ReapplyOverriddenPlayerModel( void );
 
 #ifndef CLIENT_DLL
 	CBasePlayer();
@@ -633,7 +635,7 @@ public:
 #ifndef CLIENT_DLL
 	bool	m_fOverridePlayerModel;
 	bool	m_fOverridePlayerModelAcknowledged;
-	char	m_szOverriddenPlayerModel[64];
+	char	m_szOverriddenPlayerModel[OVERRIDDEN_PLAYER_MODEL_LENGTH];
 
 private:
 	EntityRenderOverrideMap m_EntityRenderOverrides;

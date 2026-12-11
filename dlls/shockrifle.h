@@ -5,6 +5,7 @@ class CShockRifle : public CBasePlayerWeapon
 {
 public:
 	void Spawn( void );
+	void OnCreate( void );
 	void Precache( void );
 	int iItemSlot( void ) { return 4; }
 	bool GetItemInfo( ItemInfo *info );

@@ -38,7 +38,7 @@ edict_t *CreateNamedEntity_Intercept( int className )
 
 	if ( strlen( name ) < 1 )
 	{
-		ALERT( at_error, "Tried to create an entity with no class name.\n", name );
+		ALERT( at_error, "Tried to create an entity with no class name.\n" );
 		return NULL;
 	}
 

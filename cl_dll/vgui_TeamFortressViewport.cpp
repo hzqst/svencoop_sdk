@@ -631,6 +631,100 @@ void TeamFortressViewport::VidInit()
 }
 
 class CException;
+
+static char *ParseCommandMenuToken( char *pfile, const char *pEnd, char *token )
+{
+	if ( !pfile || pfile >= pEnd )
+	{
+		token[0] = '\0';
+		return NULL;
+	}
+
+	pfile = gEngfuncs.COM_ParseFile( pfile, token );
+	if ( !pfile || pfile > pEnd )
+	{
+		token[0] = '\0';
+		return NULL;
+	}
+
+	return pfile;
+}
+
+static char *SkipCommandMenuBlock( char *pfile, const char *pEnd, char *token )
+{
+	int depth = 1;
+	bool bHasLookahead = false;
+	token[0] = '\0';
+
+	while ( depth > 0 && pfile )
+	{
+		if ( !bHasLookahead )
+		{
+			pfile = ParseCommandMenuToken( pfile, pEnd, token );
+			if ( !pfile )
+				break;
+		}
+		bHasLookahead = false;
+
+		if ( token[0] == '}' )
+		{
+			depth--;
+			continue;
+		}
+
+		bool bIsCustom = false;
+		if ( !strcmp( token, "CUSTOM" ) )
+		{
+			bIsCustom = true;
+			pfile = ParseCommandMenuToken( pfile, pEnd, token );
+			if ( !pfile )
+				break;
+		}
+		else if ( !strcmp( token, "MAP" ) )
+		{
+			pfile = ParseCommandMenuToken( pfile, pEnd, token );
+			if ( !pfile )
+				break;
+
+			pfile = ParseCommandMenuToken( pfile, pEnd, token );
+			if ( !pfile )
+				break;
+		}
+
+		// boundKey is in token; consume title (cText) without treating quotes-stripped
+		// empty or brace titles ("", "{", "}") as EOF or block delimiters.
+		pfile = ParseCommandMenuToken( pfile, pEnd, token );
+		if ( !pfile )
+			break;
+
+		// Consume command (or '{' for a nested submenu).
+		pfile = ParseCommandMenuToken( pfile, pEnd, token );
+		if ( !pfile )
+			break;
+
+		if ( bIsCustom )
+		{
+			pfile = ParseCommandMenuToken( pfile, pEnd, token );
+			if ( !pfile )
+				break;
+
+			if ( token[0] == '{' )
+				depth++;
+			else
+				bHasLookahead = true;
+		}
+		else if ( token[0] == '{' )
+		{
+			depth++;
+		}
+	}
+
+	if ( depth > 0 )
+		token[0] = '\0';
+
+	return pfile;
+}
+
 //-----------------------------------------------------------------------------
 // Purpose: Read the Command Menu structure from the txt file and create the menu.
 //			Returns Index of menu in m_pCommandMenus
@@ -642,13 +736,15 @@ void TeamFortressViewport::CreateCommandMenu()
 	m_pCommandMenus[0]->setVisible(false);
 	m_iNumMenus = 1;
 	m_iCurrentTeamNumber = m_iUser1 = m_iUser2 = 0;
-	char *pFile = (char*)gEngfuncs.COM_LoadFile("commandmenu.txt", 5, NULL);
+	int fileLength = 0;
+	char *pFile = (char*)gEngfuncs.COM_LoadFile("commandmenu.txt", 5, &fileLength);
 	if (!pFile)
 	{
 		gEngfuncs.Con_DPrintf("Unable to open commandmenu.txt\n");
 		SetCurrentCommandMenu( NULL );
 		return;
 	}
+	const char *pEnd = (fileLength > 0) ? (pFile + fileLength) : pFile;
 
 	gHUD.m_TextMessage.LocaliseTextString( "#DetpackSet_For5Seconds",   m_sDetpackStrings[0], MAX_TEAMNAME_SIZE);
 	gHUD.m_TextMessage.LocaliseTextString( "#DetpackSet_For20Seconds",   m_sDetpackStrings[1], MAX_TEAMNAME_SIZE);
@@ -659,7 +755,7 @@ void TeamFortressViewport::CreateCommandMenu()
 
 	char cCustom[1024];
 	char szLastButtonText[32] = "file start";
-	char *pfile = gEngfuncs.COM_ParseFile(pFile, cCustom);
+	char *pfile = ParseCommandMenuToken(pFile, pEnd, cCustom);
 	while (pfile && m_iNumMenus < MAX_MENUS )
 	{
 		// Keep looping until we hit the end of this menu
@@ -683,7 +779,7 @@ void TeamFortressViewport::CreateCommandMenu()
 				iCustom = true;
 
 				// Get the next token
-				pfile = gEngfuncs.COM_ParseFile(pfile, cCustom);
+				pfile = ParseCommandMenuToken(pfile, pEnd, cCustom);
 				if (!pfile)
 					break;
 			}
@@ -691,14 +787,14 @@ void TeamFortressViewport::CreateCommandMenu()
 			else if (!strcmp(cCustom, "MAP") )
 			{
 				// Get the mapname
-				pfile = gEngfuncs.COM_ParseFile(pfile, cCustom);
+				pfile = ParseCommandMenuToken(pfile, pEnd, cCustom);
 				if (!pfile)
 					break;
 				strncpy(map, cCustom, sizeof(map) - 1);
 				map[sizeof(map) -1] = 0;
 
 				// Get the next token
-				pfile = gEngfuncs.COM_ParseFile(pfile, cCustom);
+				pfile = ParseCommandMenuToken(pfile, pEnd, cCustom);
 				if (!pfile)
 					break;
 			}
@@ -707,7 +803,7 @@ void TeamFortressViewport::CreateCommandMenu()
 			boundKey[sizeof(boundKey) - 1] = 0;
 
 			// Get the next token
-			pfile = gEngfuncs.COM_ParseFile(pfile, cCustom);
+			pfile = ParseCommandMenuToken(pfile, pEnd, cCustom);
 			if (!pfile)
 				break;
 			strncpy( cText, cCustom, sizeof(cText) - 1);
@@ -717,7 +813,7 @@ void TeamFortressViewport::CreateCommandMenu()
 			strcpy( szLastButtonText, cText );
 
 			// Get the button command
-			pfile = gEngfuncs.COM_ParseFile(pfile, cCustom);
+			pfile = ParseCommandMenuToken(pfile, pEnd, cCustom);
 			if (!pfile)
 				break;
 			strncpy(command, cCustom, sizeof(command) - 1);
@@ -731,7 +827,7 @@ void TeamFortressViewport::CreateCommandMenu()
 				pButton = CreateCustomButton( cText, command);
 
 				// Get the next token to see if we're a menu
-				pfile = gEngfuncs.COM_ParseFile(pfile, cCustom);
+				pfile = ParseCommandMenuToken(pfile, pEnd, cCustom);
 
 				if (pfile && cCustom[0] == '{' )
 					strcpy(command, "{");
@@ -763,13 +859,23 @@ void TeamFortressViewport::CreateCommandMenu()
 			// Find out if it's a submenu or a button we're dealing with
 			if (command[0] == '{' )
 			{
-				if ( m_iNumMenus >= MAX_MENUS )
-					gEngfuncs.Con_Printf("Too many menus in commandmenu.txt past '%s'\n", szLastButtonText );
-				else if (pButton)
+				if ( m_iNumMenus < MAX_MENUS && pButton )
 				{
 					// Create the menu
 					m_pCommandMenus[m_iNumMenus] = CreateSubMenu(pButton, m_pCurrentCommandMenu);
 					m_pCurrentCommandMenu = m_pCommandMenus[m_iNumMenus++];
+				}
+				else
+				{
+					if ( m_iNumMenus >= MAX_MENUS )
+						gEngfuncs.Con_Printf("Too many menus in commandmenu.txt past '%s'\n", szLastButtonText );
+
+					pfile = SkipCommandMenuBlock( pfile, pEnd, cCustom );
+					if ( !pfile || !cCustom[0] )
+					{
+						cCustom[0] = '\0';
+						bGetExtraToken = false;
+					}
 				}
 			}
 			else if ( !iCustom && pButton)
@@ -781,14 +887,14 @@ void TeamFortressViewport::CreateCommandMenu()
 
 			// Get the next token
 			if ( bGetExtraToken && pfile )
-				pfile = gEngfuncs.COM_ParseFile(pfile, cCustom);
+				pfile = ParseCommandMenuToken(pfile, pEnd, cCustom);
 		}
 
 		if (m_pCurrentCommandMenu)
 			m_pCurrentCommandMenu = m_pCurrentCommandMenu->GetParentMenu();
 
 		if (pfile)
-			pfile = gEngfuncs.COM_ParseFile(pfile, cCustom);
+			pfile = ParseCommandMenuToken(pfile, pEnd, cCustom);
 	}
 
 	m_pCurrentMenu = NULL;

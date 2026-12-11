@@ -3213,6 +3213,37 @@ int CSave :: WriteEntVars( const char *pname, entvars_t *pev )
 
 
 
+static int FieldMemoryStride( FIELDTYPE type )
+{
+	switch ( type )
+	{
+	case FIELD_EHANDLE: return sizeof( EHANDLE );
+	case FIELD_EDICT: return sizeof( edict_t * );
+	case FIELD_EVARS: return sizeof( entvars_t * );
+	case FIELD_CLASSPTR: return sizeof( CBaseEntity * );
+	default: return gSizes[type];
+	}
+}
+
+static edict_t *SavedHandleEdict( EHANDLE &handle )
+{
+	edict_t *edict = handle.Get();
+	return edict && !edict->free ? edict : NULL;
+}
+
+bool CSave::FieldEmpty( void *data, const TYPEDESCRIPTION &field )
+{
+	if ( field.fieldType == FIELD_EHANDLE )
+	{
+		EHANDLE *handles = (EHANDLE *)data;
+		for ( int i = 0; i < field.fieldSize; ++i )
+			if ( SavedHandleEdict( handles[i] ) )
+				return false;
+		return true;
+	}
+	return DataEmpty( (const char *)data, field.fieldSize * FieldMemoryStride( field.fieldType ) ) != 0;
+}
+
 int CSave :: WriteFields( const char *pname, void *pBaseData, TYPEDESCRIPTION *pFields, int fieldCount )
 {
 	int				i, j, actualCount, emptyCount;
@@ -3225,7 +3256,7 @@ int CSave :: WriteFields( const char *pname, void *pBaseData, TYPEDESCRIPTION *p
 	{
 		void *pOutputData;
 		pOutputData = ((char *)pBaseData + pFields[i].fieldOffset );
-		if ( DataEmpty( (const char *)pOutputData, pFields[i].fieldSize * gSizes[pFields[i].fieldType] ) )
+		if ( FieldEmpty( pOutputData, pFields[i] ) )
 			emptyCount++;
 	}
 
@@ -3240,7 +3271,7 @@ int CSave :: WriteFields( const char *pname, void *pBaseData, TYPEDESCRIPTION *p
 		pOutputData = ((char *)pBaseData + pTest->fieldOffset );
 
 		// UNDONE: Must we do this twice?
-		if ( DataEmpty( (const char *)pOutputData, pTest->fieldSize * gSizes[pTest->fieldType] ) )
+		if ( FieldEmpty( pOutputData, *pTest ) )
 			continue;
 
 		switch( pTest->fieldType )
@@ -3280,7 +3311,7 @@ int CSave :: WriteFields( const char *pname, void *pBaseData, TYPEDESCRIPTION *p
 						entityArray[j] = EntityIndex( ((EOFFSET *)pOutputData)[j] );
 					break;
 					case FIELD_EHANDLE:
-						entityArray[j] = EntityIndex( (CBaseEntity *) ( (CEntityHandle<CBaseEntity> *) pOutputData )[j] );
+						entityArray[j] = EntityIndex( SavedHandleEdict( ((EHANDLE *)pOutputData)[j] ) );
 					break;
 				}
 			}
@@ -3417,7 +3448,7 @@ int CRestore::ReadField( void *pBaseData, TYPEDESCRIPTION *pFields, int fieldCou
 			{
 				for ( j = 0; j < pTest->fieldSize; j++ )
 				{
-					void *pOutputData = ((char *)pBaseData + pTest->fieldOffset + (j*gSizes[pTest->fieldType]) );
+					void *pOutputData = ((char *)pBaseData + pTest->fieldOffset + j * FieldMemoryStride( pTest->fieldType ) );
 					void *pInputData = (char *)pData + j * gSizes[pTest->fieldType];
 
 					switch( pTest->fieldType )
@@ -3486,14 +3517,9 @@ int CRestore::ReadField( void *pBaseData, TYPEDESCRIPTION *pFields, int fieldCou
 						*((edict_t **)pOutputData) = pent;
 					break;
 					case FIELD_EHANDLE:
-						// Input and Output sizes are different!
-						pOutputData = (char *)pOutputData + j*(sizeof(EHANDLE) - gSizes[pTest->fieldType]);
 						entityIndex = *( int *)pInputData;
 						pent = EntityFromIndex( entityIndex );
-						if ( pent )
-							*((EHANDLE *)pOutputData) = CBaseEntity::Instance(pent);
-						else
-							*((EHANDLE *)pOutputData) = NULL;
+						((EHANDLE *)pOutputData)->Set( pent );
 					break;
 					case FIELD_ENTITY:
 						entityIndex = *( int *)pInputData;
@@ -3591,7 +3617,7 @@ int CRestore::ReadFields( const char *pname, void *pBaseData, TYPEDESCRIPTION *p
 	{
 		// Don't clear global fields
 		if ( !m_global || !(pFields[i].flags & FTYPEDESC_GLOBAL) )
-			memset( ((char *)pBaseData + pFields[i].fieldOffset), 0, pFields[i].fieldSize * gSizes[pFields[i].fieldType] );
+			memset( ((char *)pBaseData + pFields[i].fieldOffset), 0, pFields[i].fieldSize * FieldMemoryStride( pFields[i].fieldType ) );
 	}
 
 	for ( i = 0; i < fileCount; i++ )

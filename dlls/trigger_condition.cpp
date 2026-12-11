@@ -71,12 +71,29 @@ TYPEDESCRIPTION CTriggerCondition::m_SaveData[] =
 {
 	DEFINE_FIELD( CTriggerCondition, m_iszValueName, FIELD_STRING ),
 	DEFINE_FIELD( CTriggerCondition, m_iszCheckValue, FIELD_STRING ),
+	// The official 5.26 server.dll saves only the two fields above, so a restored condition lost its
+	// settings and state. The value pointers and types are not saved: CheckValue looks them up each time.
+	DEFINE_FIELD( CTriggerCondition, m_iCheckType, FIELD_INTEGER ),
+	DEFINE_FIELD( CTriggerCondition, m_iszSourceName, FIELD_STRING ),
+	DEFINE_FIELD( CTriggerCondition, m_iszSourceKey, FIELD_STRING ),
+	DEFINE_FIELD( CTriggerCondition, m_fCheckInterval, FIELD_FLOAT ),
+	DEFINE_FIELD( CTriggerCondition, m_bActive, FIELD_CHARACTER ),
+	DEFINE_FIELD( CTriggerCondition, m_bIntervalSet, FIELD_CHARACTER ),
+	DEFINE_FIELD( CTriggerCondition, m_bSpecialTarget, FIELD_CHARACTER ),
+	DEFINE_FIELD( CTriggerCondition, m_iLastResult, FIELD_INTEGER ),
+	DEFINE_FIELD( CTriggerCondition, m_iCheckBehaviour, FIELD_INTEGER ),
+	DEFINE_FIELD( CTriggerCondition, m_hTarget, FIELD_EHANDLE ),
+	DEFINE_FIELD( CTriggerCondition, m_hSource, FIELD_EHANDLE ),
+	DEFINE_FIELD( CTriggerCondition, m_hActivator, FIELD_EHANDLE ),
+	DEFINE_FIELD( CTriggerCondition, m_hCaller, FIELD_EHANDLE ),
 };
 
 IMPLEMENT_SAVERESTORE( CTriggerCondition, CBaseDelay );
 
+// m_ppValue points into this object, so it is set here: a restored entity is constructed but not spawned.
 CTriggerCondition::CTriggerCondition()
-	: m_hTarget(), m_hSource(), m_hActivator(), m_hCaller()
+	: m_pSourceValue( NULL ), m_hTarget(), m_hSource(), m_pValue( NULL ), m_ppValue( &m_pValue ),
+	  m_ValueType( VAR_INVALID ), m_SourceType( VAR_INVALID ), m_hActivator(), m_hCaller()
 {
 }
 
@@ -193,7 +210,6 @@ void CTriggerCondition::Spawn( void )
 {
 	m_hTarget = EHANDLE();
 	m_pValue = NULL;
-	m_ppValue = &m_pValue;
 	m_ValueType = VAR_INVALID;
 	m_SourceType = VAR_INVALID;
 	m_bSpecialTarget = false;

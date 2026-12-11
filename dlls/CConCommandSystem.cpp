@@ -98,8 +98,8 @@ void CConCommandSystem::Initialize(void)
 
 		if (validName.IsEmpty() || validName != name)
 		{
-			// This diagnostic supplies only the name pointer for these two conversions
-			ALERT(at_warning, "Console: Could not add command at address %p: invalid name '%s'\n", name);
+			// '%p' is the command object, '%s' is the name that failed validation.
+			ALERT(at_warning, "Console: Could not add command at address %p: invalid name '%s'\n", static_cast<void *>(command), name);
 			continue;
 		}
 
@@ -205,8 +205,8 @@ void CConCommandSystem::Visit(CClientCommand &command, void *data)
 	}
 	else
 	{
-		// This diagnostic has no argument for its string conversion
-		ALERT(at_warning, "Client command '%s' executed with null player!\n");
+		// There is no player to identify here, so report the command instead.
+		ALERT(at_warning, "Client command '%s' executed with null player!\n", command.GetName());
 		context->m_bHandled = false;
 	}
 }

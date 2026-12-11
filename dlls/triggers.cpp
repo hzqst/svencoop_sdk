@@ -903,7 +903,7 @@ void PlayCDTrack( int iTrack, CBaseEntity *pActivator )
 {
 	if ( iTrack == 0 || iTrack < -1 || iTrack > 30 )
 	{
-		ALERT ( at_error, "[CD Audio] Track %d out of range, must be 1-30 (or -1 to stop).\n" );
+		ALERT ( at_error, "[CD Audio] Track %d out of range, must be 1-30 (or -1 to stop).\n", iTrack );
 		return;
 	}
 

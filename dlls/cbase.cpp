@@ -281,8 +281,8 @@ void CBaseEntity::AddEntityFlag( int mask )
 
 void CBaseEntity::RemoveEntityFlag( int mask )
 {
-	// Deliberately multiplies rather than masks
-	m_uiEntityFlags *= (unsigned int) ~mask;
+	// The official server.dll multiplies by ~mask, which leaves the flag set and sets most of the high bits
+	m_uiEntityFlags &= (unsigned int) ~mask;
 }
 
 bool CBaseEntity::HasEntityFlag( int mask ) const

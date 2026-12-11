@@ -101,6 +101,7 @@ private:
 	friend class CASPlayerFuncs;
 	friend class CASUtility;
 	friend class CASEntityLoader;
+	friend class CASCustomEntityFuncs;
 	friend class CASBaseConCommand;
 	friend class CWriteFileSystemToFile;
 

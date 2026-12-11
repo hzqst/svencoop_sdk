@@ -1232,7 +1232,8 @@ void CFuncTrackTrain :: Next( void )
 {
 	float time = 0.5;
 
-	if ( m_iszGoal && !( ( pev->origin - m_hPath->pev->origin ).Length() >= 32.0f )
+	// func_trackchange clears the path of a train it carries
+	if ( m_iszGoal && m_hPath && !( ( pev->origin - m_hPath->pev->origin ).Length() >= 32.0f )
 		&& FStrEq( STRING( m_hPath->pev->targetname ), STRING( m_iszGoal ) ) )
 	{
 		StopSound();

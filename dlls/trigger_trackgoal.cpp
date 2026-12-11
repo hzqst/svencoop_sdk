@@ -38,6 +38,12 @@ void CTriggerTrackGoal::KeyValue( KeyValueData *pkvd )
 
 void CTriggerTrackGoal::Use( CBaseEntity *activator, CBaseEntity *caller, USE_TYPE useType, float value )
 {
+	if ( FStringNull( m_iszPathName ) )
+	{
+		ALERT( at_error, "trigger_track_goal: path_name is not set!\n" );
+		return;
+	}
+
 	CBaseEntity *entity = UTIL_FindEntityByTargetname( NULL, STRING( pev->target ) );
 
 	if ( !entity )
@@ -54,9 +60,13 @@ void CTriggerTrackGoal::Use( CBaseEntity *activator, CBaseEntity *caller, USE_TY
 	if ( ( pev->spawnflags & SF_TRACKGOAL_ONLY_STOPPED ) && train->pev->speed != 0 )
 		return;
 
+	CPathTrack *path = train->m_hPath;
+	if ( !path )
+		return;
+
 	train->m_iszGoal = m_iszPathName;
 
-	int direction = train->m_hPath->GetGoalDirection( m_iszPathName, train );
+	int direction = path->GetGoalDirection( m_iszPathName, train );
 
 	switch ( direction )
 	{

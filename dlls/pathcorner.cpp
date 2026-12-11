@@ -444,81 +444,87 @@ CPathTrack *CPathTrack :: Nearest( Vector origin )
 	return nearest;
 }
 
+// Walks from ppath towards the goal, one direction only. A dead end or a node seen before (a loop that does or does
+// not hold pstart) ends the search unfound. Like the original, the distance includes the segment past each node.
+static float GoalDistance( CPathTrack *pstart, CPathTrack *ppath, int goalName, bool bForward, bool *pbFound )
+{
+	float distance = 0;
+
+	*pbFound = false;
+	pstart->m_bVisited = true;
+	ppath->m_bVisited = true;
+
+	for ( ;; )
+	{
+		CPathTrack *pnext = bForward ? ppath->GetNext() : ppath->GetPrevious();
+		if ( pnext )
+			distance += ( ppath->pev->origin - pnext->pev->origin ).Length();
+
+		if ( FStrEq( STRING( ppath->pev->targetname ), STRING( goalName ) ) )
+		{
+			*pbFound = true;
+			break;
+		}
+
+		if ( !pnext || pnext->m_bVisited )
+			break;
+
+		pnext->m_bVisited = true;
+		ppath = pnext;
+	}
+
+	// The links did not change, so the same walk reaches every node marked above
+	pstart->m_bVisited = false;
+	ppath = bForward ? pstart->GetNext() : pstart->GetPrevious();
+
+	while ( ppath && ppath->m_bVisited )
+	{
+		ppath->m_bVisited = false;
+		ppath = bForward ? ppath->GetNext() : ppath->GetPrevious();
+	}
+
+	return distance;
+}
+
+// Returns 0 to go forward, 1 to go backward and 2 when the goal cannot be reached either way
 int CPathTrack::GetGoalDirection( int goalName, CBaseEntity *train )
 {
 	if ( !train )
 		return 2;
 
+	if ( FStrEq( STRING( pev->targetname ), STRING( goalName ) ) )
+		return 1;
+
 	float distanceToCurrent = ( train->pev->origin - pev->origin ).Length();
 	float forwardDistance = 0;
 	float backwardDistance = 0;
-	bool forwardFailed = true;
-
-	if ( FStrEq( STRING( pev->targetname ), STRING( goalName ) ) )
-		return 1;
+	bool forwardFound = false;
+	bool backwardFound = false;
 
 	CPathTrack *next = GetNext();
 
 	if ( next )
 	{
 		CPathTrack *path = distanceToCurrent > ( train->pev->origin - next->pev->origin ).Length() ? next : this;
-		int count = 0;
-
-		while ( path && ( path != this || count == 0 ) )
-		{
-			next = path->GetNext();
-
-			if ( next )
-				forwardDistance += ( path->pev->origin - next->pev->origin ).Length();
-
-			if ( FStrEq( STRING( path->pev->targetname ), STRING( goalName ) ) )
-			{
-				forwardFailed = false;
-				break;
-			}
-
-			if ( !next )
-			{
-				forwardDistance = 999999.0f;
-				break;
-			}
-
-			path = next;
-			++count;
-		}
-
-		if ( count != 0 && path == this )
-			return 2;
+		forwardDistance = GoalDistance( this, path, goalName, true, &forwardFound );
 	}
-	else
-		forwardDistance = 999999.0f;
 
 	CPathTrack *previous = GetPrevious();
 
-	if ( !previous )
-		return forwardFailed ? 2 : 0;
-
-	CPathTrack *path = distanceToCurrent > ( train->pev->origin - previous->pev->origin ).Length() ? previous : this;
-	int count = 0;
-
-	while ( path && ( path != this || count == 0 ) )
+	if ( previous )
 	{
-		previous = path->GetPrevious();
-
-		if ( !previous )
-		{
-			backwardDistance = 999999.0f;
-			break;
-		}
-
-		backwardDistance += ( path->pev->origin - previous->pev->origin ).Length();
-
-		if ( FStrEq( STRING( path->pev->targetname ), STRING( goalName ) ) )
-			break;
-
-		path = previous;
-		++count;
+		CPathTrack *path = distanceToCurrent > ( train->pev->origin - previous->pev->origin ).Length() ? previous : this;
+		backwardDistance = GoalDistance( this, path, goalName, false, &backwardFound );
 	}
+
+	if ( !forwardFound && !backwardFound )
+		return 2;
+
+	if ( !forwardFound )
+		return 1;
+
+	if ( !backwardFound )
+		return 0;
 
 	return forwardDistance > backwardDistance;
 }

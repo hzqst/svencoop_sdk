@@ -48,4 +48,10 @@ extern float vecNewViewOrigin[3];
 #define OBS_MAP_FREE            5
 #define OBS_MAP_CHASE           6
 
+// Chase camera of OBS_CHASE_FREE and OBS_CHASE_LOCKED: it traces back this far from the target's eyes, this high
+// above its origin (VEC_VIEW), and stops this far off the wall it hits.
+#define OBS_CHASE_DISTANCE		112
+#define OBS_CHASE_EYE_HEIGHT	28
+#define OBS_CHASE_WALL_OFFSET	4
+
 #endif

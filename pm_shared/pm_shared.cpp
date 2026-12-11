@@ -1651,15 +1651,15 @@ void CPlayerMove::GetChaseOrigin(Vector angles, int target, Vector offset, Vecto
 
 	AngleVectors(angles, forward, NULL, NULL);
 	VectorCopy(pmove->physents[target].origin, start);
-	start[2] += VEC_VIEW;
+	start[2] += OBS_CHASE_EYE_HEIGHT;
 
 	for (int i = 0; i < 3; ++i)
-		end[i] = start[i] - (forward[i] * 112 + offset[i]);
+		end[i] = start[i] - (forward[i] * OBS_CHASE_DISTANCE + offset[i]);
 
 	pmtrace_t *trace = pmove->PM_TraceLine(start, end, PM_TRACELINE_PHYSENTSONLY, 2, target);
 
 	for (int i = 0; i < 3; ++i)
-		(*origin)[i] = (trace->endpos[i] + trace->plane.normal[i] * 4 - pmove->origin[i])
+		(*origin)[i] = (trace->endpos[i] + trace->plane.normal[i] * OBS_CHASE_WALL_OFFSET - pmove->origin[i])
 			* pmove->frametime * 10 + pmove->origin[i];
 }
 

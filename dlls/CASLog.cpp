@@ -176,8 +176,9 @@ void CASLog::VLog(ASLogLevel_t level, ASLogType_t type, const char *format, va_l
 
 		if (m_pLog->m_pFile)
 		{
-			m_pLog->Printf(prefix);
-			m_pLog->VPrintf(format, args);
+			m_pLog->Printf("%s", prefix);
+			// vsnprintf has consumed args, so write the formatted message.
+			m_pLog->Printf("%s", message);
 		}
 	}
 

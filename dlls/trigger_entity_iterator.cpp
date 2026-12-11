@@ -35,6 +35,84 @@ bool IteratorPlayerConnected( CBaseEntity *entity )
 
 LINK_ENTITY_TO_CLASS( trigger_entity_iterator, CTriggerEntityIterator );
 
+TYPEDESCRIPTION CTriggerEntityIterator::m_SaveData[] = {
+	DEFINE_FIELD( CTriggerEntityIterator, m_triggerState, FIELD_INTEGER ),
+	DEFINE_FIELD( CTriggerEntityIterator, m_iStatusFilter, FIELD_INTEGER ),
+	DEFINE_FIELD( CTriggerEntityIterator, m_iRunMode, FIELD_INTEGER ),
+	DEFINE_FIELD( CTriggerEntityIterator, m_bActive, FIELD_CHARACTER ),
+	DEFINE_FIELD( CTriggerEntityIterator, m_flDelayBetweenTriggers, FIELD_FLOAT ),
+	DEFINE_FIELD( CTriggerEntityIterator, m_flDelayBetweenRuns, FIELD_FLOAT ),
+	DEFINE_FIELD( CTriggerEntityIterator, m_iszClassnameFilter, FIELD_STRING ),
+	DEFINE_FIELD( CTriggerEntityIterator, m_iszTriggerAfterRun, FIELD_STRING ),
+	DEFINE_FIELD( CTriggerEntityIterator, m_iszNameFilter, FIELD_STRING ),
+	DEFINE_FIELD( CTriggerEntityIterator, m_iMaximumRuns, FIELD_INTEGER ),
+	DEFINE_FIELD( CTriggerEntityIterator, m_hTarget, FIELD_EHANDLE ),
+	DEFINE_FIELD( CTriggerEntityIterator, m_hActivator, FIELD_EHANDLE ),
+	DEFINE_FIELD( CTriggerEntityIterator, m_iCurrentEntity, FIELD_INTEGER ),
+	DEFINE_FIELD( CTriggerEntityIterator, m_iEntityCount, FIELD_INTEGER ),
+	DEFINE_FIELD( CTriggerEntityIterator, m_iRunCount, FIELD_INTEGER ),
+};
+
+static TYPEDESCRIPTION IteratorEntityChunk( int remaining )
+{
+	short count = (short)V_min( remaining, MAX_ENTITYARRAY );
+	return { FIELD_EHANDLE, "entities", 0, count, 0 };
+}
+
+int CTriggerEntityIterator::Save( CSave &save )
+{
+	if ( !CBaseEntity::Save( save ) || !save.WriteFields( "CTriggerEntityIterator", this, m_SaveData, ARRAYSIZE( m_SaveData ) ) )
+		return 0;
+
+	for ( int i = 0; i < m_iEntityCount; i += MAX_ENTITYARRAY )
+	{
+		TYPEDESCRIPTION chunk = IteratorEntityChunk( m_iEntityCount - i );
+		if ( !save.WriteFields( "IteratorEntities", m_pEntities + i, &chunk, 1 ) )
+			return 0;
+	}
+	return 1;
+}
+
+int CTriggerEntityIterator::Restore( CRestore &restore )
+{
+	if ( !CBaseEntity::Restore( restore ) )
+		return 0;
+	ClearEntityList();
+	m_pSearchCursor = NULL; // Only used within a synchronous search.
+	if ( !restore.HasEntityData() )
+	{
+		Stop();
+		return 1;
+	}
+	if ( !restore.ReadFields( "CTriggerEntityIterator", this, m_SaveData, ARRAYSIZE( m_SaveData ) )
+	     || m_iEntityCount < 0 || m_iEntityCount > gpGlobals->maxEntities
+	     || m_iCurrentEntity < 0 || m_iCurrentEntity > m_iEntityCount )
+	{
+		Stop();
+		return 0;
+	}
+	if ( !m_iEntityCount )
+		return 1;
+	m_pEntities = (EHANDLE *)calloc( m_iEntityCount, sizeof( EHANDLE ) );
+	if ( !m_pEntities )
+	{
+		Stop();
+		return 0;
+	}
+	m_iEntityCapacity = m_iEntityCount;
+	for ( int i = 0; i < m_iEntityCount; i += MAX_ENTITYARRAY )
+	{
+		TYPEDESCRIPTION chunk = IteratorEntityChunk( m_iEntityCount - i );
+		if ( !restore.HasEntityData() || !restore.ReadFields( "IteratorEntities", m_pEntities + i, &chunk, 1 ) )
+		{
+			ClearEntityList();
+			Stop();
+			return 0;
+		}
+	}
+	return 1;
+}
+
 void CTriggerEntityIterator::KeyValue( KeyValueData *pkvd )
 {
 	if ( FStrEq( pkvd->szKeyName, "triggerstate" ) )
@@ -149,6 +227,7 @@ void *CTriggerEntityIterator::GetKeyValue( const char *name, entvartype_s &type 
 
 void CTriggerEntityIterator::Stop( void )
 {
+	m_iCurrentEntity = 0;
 	m_iEntityCount = 0;
 	SetThink( NULL );
 	m_bActive = false;
@@ -292,12 +371,7 @@ void CTriggerEntityIterator::AddEntity( CBaseEntity *entity )
 	if ( !IteratorPlayerConnected( entity ) )
 		return;
 
-	if ( m_iEntityCount == 0 )
-	{
-		m_iEntityCapacity = 8;
-		m_pEntities = (EHANDLE *) malloc( sizeof( EHANDLE ) * 8 );
-	}
-	else if ( m_iEntityCount >= m_iEntityCapacity )
+	if ( m_iEntityCount >= m_iEntityCapacity )
 	{
 		int capacity = m_iEntityCount + 8;
 		EHANDLE *entities = (EHANDLE *) realloc( m_pEntities, sizeof( EHANDLE ) * capacity );

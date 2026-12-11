@@ -10,11 +10,14 @@ public:
 	void Use( CBaseEntity *activator, CBaseEntity *caller, USE_TYPE useType, float value ) override;
 	void OnDestroy( void ) override;
 	int ObjectCaps( void ) override { return 0; }
+	int Save( CSave &save ) override;
+	int Restore( CRestore &restore ) override;
 
 	CTriggerEntityIterator *MakeCloneForThreading( void );
 	void EXPORT ProcessIteration( void );
 
 private:
+	static TYPEDESCRIPTION m_SaveData[];
 	void Stop( void );
 	void ClearEntityList( void );
 	void AddEntity( CBaseEntity *entity );

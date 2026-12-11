@@ -520,8 +520,9 @@ bool CParticleSystem::SystemSpecificDraw(CParticleUnit *particle)
 		height *= 0.5f;
 
 	ParticleQuad(origin, right, up, particle->m_flSize, height);
-	gEngfuncs.pTriAPI->RenderMode(kRenderNormal);
 	gEngfuncs.pTriAPI->End();
+	// The draw uses the render mode active at End.
+	gEngfuncs.pTriAPI->RenderMode(kRenderNormal);
 	return true;
 }
 
@@ -656,7 +657,7 @@ void CParticleSystem::ParticleDraw(CParticleUnit *particle)
 		glDisable(GL_DEPTH_TEST);
 
 	ParticleRenderMode(particle);
-	glBegin(GL_TRIANGLE_FAN);
+	gEngfuncs.pTriAPI->Begin(TRI_TRIANGLE_FAN);
 
 	Vector color = particle->m_vecColor;
 
@@ -669,11 +670,11 @@ void CParticleSystem::ParticleDraw(CParticleUnit *particle)
 		color.z = (color.z / 255.0f) * light.b;
 	}
 
-	glColor4f(color.x / 255.0f, color.y / 255.0f, color.z / 255.0f,
+	gEngfuncs.pTriAPI->Color4f(color.x / 255.0f, color.y / 255.0f, color.z / 255.0f,
 		fminf(particle->m_flAlpha, 255) / 255.0f);
 	ParticleQuad(origin, right, up, particle->m_flSize, particle->m_flSize);
+	gEngfuncs.pTriAPI->End();
 	gEngfuncs.pTriAPI->RenderMode(kRenderNormal);
-	glEnd();
 
 	if (particle->m_iFlags & PARTICLE_NODEPTH)
 		glEnable(GL_DEPTH_TEST);

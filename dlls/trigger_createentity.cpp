@@ -26,6 +26,19 @@ void CTriggerCreateEntity::OnCreate( void )
 	m_pKeyValues = NULL;
 }
 
+// KeyValue allocates the list
+void CTriggerCreateEntity::OnDestroy( void )
+{
+	while ( m_pKeyValues )
+	{
+		KeyValueLink *next = m_pKeyValues->next;
+		delete m_pKeyValues;
+		m_pKeyValues = next;
+	}
+
+	CTriggerChangeValue::OnDestroy();
+}
+
 void CTriggerCreateEntity::KeyValue( KeyValueData *pkvd )
 {
 	if ( FStrEq( pkvd->szKeyName, "m_iszCrtEntChildClass" ) )

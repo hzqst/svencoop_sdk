@@ -7,6 +7,7 @@ class CTriggerCreateEntity : public CTriggerChangeValue
 {
 public:
 	void OnCreate( void ) override;
+	void OnDestroy( void ) override;
 	void Spawn( void ) override;
 	void Precache( void ) override;
 	void KeyValue( KeyValueData *pkvd ) override;

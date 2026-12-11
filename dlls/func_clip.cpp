@@ -60,7 +60,6 @@ void CFuncClip::Spawn( void )
 
 	pev->effects |= EF_NODRAW;
 	SetModel_Intercept( edict(), STRING( pev->model ) );
-	m_vecCenter = pev->absmin + ( pev->absmax - pev->absmin ) * 0.5f;
 
 	if ( m_bMonsterClip )
 	{
@@ -162,7 +161,8 @@ void CFuncClip::Touch( CBaseEntity *other )
 			return;
 	}
 
-	Vector offset = m_vecCenter - other->pev->origin;
+	const Vector center = pev->absmin + ( pev->absmax - pev->absmin ) * 0.5f;
+	Vector offset = center - other->pev->origin;
 	Vector distance( fabs( offset.x ) - pev->size.x * 0.5f,
 	                 fabs( offset.y ) - pev->size.y * 0.5f, fabs( offset.z ) - pev->size.z * 0.5f );
 	Vector normal( 0, 0, 0 );

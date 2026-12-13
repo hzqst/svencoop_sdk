@@ -2075,7 +2075,8 @@ int	InconsistentFile( const edict_t *player, const char *filename, char *disconn
 		if ( player )
 			ALERT( at_console, "Dropped %s: Incorrect game version.\n", STRING( player->v.netname ) );
 
-		return sprintf( disconnect_message, "Server is running a different game version (%s) than you.\n", SVEN_GAME_VERSION_STRING );
+		sprintf( disconnect_message, "Server is running a different game version (%s) than you.\n", SVEN_GAME_VERSION_STRING );
+		return 1;
 	}
 
 	// Server doesn't care?

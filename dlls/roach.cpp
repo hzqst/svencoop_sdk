@@ -164,9 +164,10 @@ void CRoach :: Precache()
 	else
 		PRECACHE_MODEL( "models/roach.mdl" );
 
-	PRECACHE_SOUND("roach/rch_die.wav");
-	PRECACHE_SOUND("roach/rch_walk.wav");
-	PRECACHE_SOUND("roach/rch_smash.wav");
+	PrecacheEntitySoundList( this );
+	PrecacheSound_Intercept( this, "roach/rch_die.wav" );
+	PrecacheSound_Intercept( this, "roach/rch_walk.wav" );
+	PrecacheSound_Intercept( this, "roach/rch_smash.wav" );
 }	
 
 

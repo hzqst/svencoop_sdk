@@ -52,27 +52,27 @@ static const char *zombiePainSounds[] =
 	"zombie/zo_pain2.wav"
 };
 
-void ZombiePrecacheSounds( void )
+void ZombiePrecacheSounds( CBaseMonster *monster )
 {
 	int i;
 
 	for ( i = 0; i < ARRAYSIZE( zombieHitSounds ); i++ )
-		PRECACHE_SOUND( (char *) zombieHitSounds[i] );
+		PrecacheSound_Intercept( monster, zombieHitSounds[i] );
 
 	for ( i = 0; i < ARRAYSIZE( zombieMissSounds ); i++ )
-		PRECACHE_SOUND( (char *) zombieMissSounds[i] );
+		PrecacheSound_Intercept( monster, zombieMissSounds[i] );
 
 	for ( i = 0; i < ARRAYSIZE( zombieAttackSounds ); i++ )
-		PRECACHE_SOUND( (char *) zombieAttackSounds[i] );
+		PrecacheSound_Intercept( monster, zombieAttackSounds[i] );
 
 	for ( i = 0; i < ARRAYSIZE( zombieIdleSounds ); i++ )
-		PRECACHE_SOUND( (char *) zombieIdleSounds[i] );
+		PrecacheSound_Intercept( monster, zombieIdleSounds[i] );
 
 	for ( i = 0; i < ARRAYSIZE( zombieAlertSounds ); i++ )
-		PRECACHE_SOUND( (char *) zombieAlertSounds[i] );
+		PrecacheSound_Intercept( monster, zombieAlertSounds[i] );
 
 	for ( i = 0; i < ARRAYSIZE( zombiePainSounds ); i++ )
-		PRECACHE_SOUND( (char *) zombiePainSounds[i] );
+		PrecacheSound_Intercept( monster, zombiePainSounds[i] );
 }
 
 void ZombieAttackSound( CBaseMonster *monster )
@@ -249,7 +249,7 @@ void CZombieBarney::Precache( void )
 	if ( !pev->model )
 		UTIL_PrecacheModel( this, "models/zombie_barney.mdl" );
 
-	ZombiePrecacheSounds();
+	ZombiePrecacheSounds( this );
 }
 
 int CZombieBarney::ObjectCaps( void )
@@ -413,7 +413,7 @@ void CZombieSoldier::Precache( void )
 	if ( !pev->model )
 		UTIL_PrecacheModel( this, "models/zombie_soldier.mdl" );
 
-	ZombiePrecacheSounds();
+	ZombiePrecacheSounds( this );
 }
 
 int CZombieSoldier::ObjectCaps( void )

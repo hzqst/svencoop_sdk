@@ -28,6 +28,14 @@
 #include "eiface.h"
 #include "util.h"
 #include "game.h"
+#include "SvenVersion.h"
+
+static cvar_t s_GameInfo[] = {
+	{ "gamename", "Sven Co-op", FCVAR_SERVER | FCVAR_UNLOGGED },
+	{ "gameversion", SVEN_GAME_VERSION_STRING, FCVAR_SERVER | FCVAR_UNLOGGED },
+	{ "gameversionnum", SVEN_GAME_VERSION_STRING, FCVAR_SERVER | FCVAR_UNLOGGED },
+	{ "gamebuild", SVEN_BUILD_NUMBER_STRING, FCVAR_SERVER | FCVAR_UNLOGGED }
+};
 
 cvar_t	displaysoundlist = {"displaysoundlist","0"};
 
@@ -376,6 +384,12 @@ void GameDLLInit( void )
 	g_psv_gravity = CVAR_GET_POINTER( "sv_gravity" );
 	g_psv_aim = CVAR_GET_POINTER( "sv_aim" );
 	g_footsteps = CVAR_GET_POINTER( "mp_footsteps" );
+
+	for ( cvar_t &info : s_GameInfo )
+	{
+		if ( !CVAR_GET_POINTER( info.name ) )
+			CVAR_REGISTER( &info );
+	}
 
 	CVAR_REGISTER (&displaysoundlist);
 	CVAR_REGISTER( &mp_weaponfadedelay );

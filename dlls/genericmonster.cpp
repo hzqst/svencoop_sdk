@@ -189,7 +189,7 @@ void CGenericMonster :: Precache()
 		return;
 	}
 
-	PRECACHE_MODEL( (char *)STRING(pev->model) );
+	PrecacheModel_Intercept( this, STRING( pev->model ) );
 }	
 
 //=========================================================

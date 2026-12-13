@@ -145,60 +145,26 @@ CPathWaypoint *CPathWaypoint::GetNextWaypoint( void )
 	return NULL;
 }
 
-CPathWaypoint *FindPathWaypoint( CBaseMonster *monster, string_t target )
+bool FindMonsterPath( CBaseMonster *monster, string_t target )
 {
-	CBaseEntity *entity = NULL;
-
-	while ( ( entity = UTIL_FindEntityByTargetname( entity, STRING( target ) ) ) != NULL )
-	{
-		if ( !FClassnameIs( entity->pev, "path_waypoint" ) )
-			continue;
-
-		CPathWaypoint *waypoint = dynamic_cast<CPathWaypoint *>( entity );
-
-		if ( !waypoint )
-			continue;
-
-		if ( waypoint->m_iOccupantLimit > 0 && waypoint->m_iOccupantCount >= waypoint->m_iOccupantLimit && !FStringNull( waypoint->m_iszOverflowWaypoint ) && waypoint->m_iszOverflowWaypoint != target )
-		{
-			target = waypoint->m_iszOverflowWaypoint;
-			entity = NULL;
-			continue;
-		}
-
-		return waypoint;
-	}
-
-	ALERT( at_aiconsole, "Missing path ent named \"%s\" for NPC \"%s\". Delaying path search for 5 seconds.\n", STRING( monster->m_iszPathName ), STRING( monster->pev->classname ) );
-	monster->m_flNextPathEvaluation = gpGlobals->time + 5.0;
-	return NULL;
-}
-
-bool CBaseMonster::FindBestPath( void )
-{
-	string_t target = m_iszPathName;
 	CBaseEntity *entity = NULL;
 
 	while ( ( entity = UTIL_FindEntityByTargetname( entity, STRING( target ) ) ) != NULL )
 	{
 		if ( FClassnameIs( entity->pev, "path_condition_controller" ) )
 		{
-			CPathConditionController *controller = dynamic_cast<CPathConditionController *>( entity );
-
-			m_hPathConditionController = controller;
-			m_hPathCondition = NULL;
-			m_hPathWaypoint = NULL;
+			monster->m_hPathConditionController = dynamic_cast<CPathConditionController *>( entity );
+			monster->m_hPathCondition = NULL;
+			monster->m_hPathWaypoint = NULL;
 
 			return true;
 		}
 
 		if ( FClassnameIs( entity->pev, "path_condition" ) )
 		{
-			CPathCondition *condition = dynamic_cast<CPathCondition *>( entity );
-
-			m_hPathConditionController = NULL;
-			m_hPathCondition = condition;
-			m_hPathWaypoint = NULL;
+			monster->m_hPathConditionController = NULL;
+			monster->m_hPathCondition = dynamic_cast<CPathCondition *>( entity );
+			monster->m_hPathWaypoint = NULL;
 
 			return true;
 		}
@@ -218,17 +184,22 @@ bool CBaseMonster::FindBestPath( void )
 			continue;
 		}
 
-		m_hPathConditionController = NULL;
-		m_hPathCondition = NULL;
-		m_hPathWaypoint = waypoint;
+		monster->m_hPathConditionController = NULL;
+		monster->m_hPathCondition = NULL;
+		monster->m_hPathWaypoint = waypoint;
 
 		return true;
 	}
 
-	ALERT( at_aiconsole, "Missing path ent named \"%s\" for NPC \"%s\". Delaying path search for 5 seconds.\n", STRING( m_iszPathName ), STRING( pev->classname ) );
-	m_flNextPathEvaluation = gpGlobals->time + 5.0;
+	ALERT( at_aiconsole, "Missing path ent named \"%s\" for NPC \"%s\". Delaying path search for 5 seconds.\n", STRING( monster->m_iszPathName ), STRING( monster->pev->classname ) );
+	monster->m_flNextPathEvaluation = gpGlobals->time + 5.0;
 
 	return false;
+}
+
+bool CBaseMonster::FindBestPath( void )
+{
+	return FindMonsterPath( this, m_iszPathName );
 }
 
 void CBaseMonster::EvaluatePaths( void )
@@ -292,7 +263,7 @@ bool CBaseMonster::StartPathWaypointTask( Task_t *pTask )
 	if ( pTask->iTask < TASK_PATH_WAYPOINT_INITIALIZE || pTask->iTask > TASK_PATH_WAYPOINT_DEPARTURE )
 		return false;
 
-	CPathWaypoint *waypoint = dynamic_cast<CPathWaypoint *>( (CBaseEntity *) m_hPathWaypoint );
+	CPathWaypoint *waypoint = m_hPathWaypoint;
 
 	if ( !waypoint )
 	{
@@ -370,7 +341,9 @@ bool CBaseMonster::StartPathWaypointTask( Task_t *pTask )
 		{
 			FireTargets( STRING( waypoint->m_iszTriggerOnArrival ), waypoint, this, USE_TOGGLE, 0 );
 
-			if ( FStringNull( waypoint->m_iszArrivalAnimation ) )
+			waypoint = m_hPathWaypoint;
+
+			if ( !waypoint || FStringNull( waypoint->m_iszArrivalAnimation ) )
 			{
 				TaskComplete();
 				break;
@@ -434,7 +407,8 @@ bool CBaseMonster::StartPathWaypointTask( Task_t *pTask )
 			if ( FStringNull( waypoint->m_iszDepartureAnimation ) )
 			{
 				FireTargets( STRING( waypoint->m_iszTriggerOnDeparture ), waypoint, this, USE_TOGGLE, 0 );
-				m_hPathWaypoint = waypoint->GetNextWaypoint();
+				waypoint = m_hPathWaypoint;
+				m_hPathWaypoint = waypoint ? waypoint->GetNextWaypoint() : NULL;
 
 				if ( m_hPathWaypoint != NULL )
 					ChangeSchedule( GetScheduleOfType( SCHED_PATH_WAYPOINT ) );
@@ -469,7 +443,7 @@ bool CBaseMonster::RunPathWaypointTask( Task_t *pTask )
 	if ( pTask->iTask < TASK_PATH_WAYPOINT_INITIALIZE || pTask->iTask > TASK_PATH_WAYPOINT_DEPARTURE )
 		return false;
 
-	CPathWaypoint *waypoint = dynamic_cast<CPathWaypoint *>( (CBaseEntity *) m_hPathWaypoint );
+	CPathWaypoint *waypoint = m_hPathWaypoint;
 
 	if ( !waypoint )
 	{
@@ -498,12 +472,15 @@ bool CBaseMonster::RunPathWaypointTask( Task_t *pTask )
 
 			if ( waypoint->m_iOccupantLimit > 0 && waypoint->m_iOccupantCount >= waypoint->m_iOccupantLimit && !FStringNull( waypoint->m_iszOverflowWaypoint ) )
 			{
-				CPathWaypoint *overflow = FindPathWaypoint( this, waypoint->m_iszOverflowWaypoint );
-
-				if ( !overflow )
+				if ( !FindMonsterPath( this, waypoint->m_iszOverflowWaypoint ) )
 					break;
 
-				m_hPathWaypoint = overflow;
+				if ( m_hPathWaypoint == NULL )
+				{
+					TaskFail();
+					break;
+				}
+
 				ChangeSchedule( GetScheduleOfType( SCHED_PATH_WAYPOINT ) );
 				m_failSchedule = SCHED_PATH_WAYPOINT;
 				break;
@@ -611,7 +588,8 @@ bool CBaseMonster::RunPathWaypointTask( Task_t *pTask )
 			if ( FStringNull( waypoint->m_iszDepartureAnimation ) || m_fSequenceFinished )
 			{
 				FireTargets( STRING( waypoint->m_iszTriggerOnDeparture ), waypoint, this, USE_TOGGLE, 0 );
-				m_hPathWaypoint = waypoint->GetNextWaypoint();
+				waypoint = m_hPathWaypoint;
+				m_hPathWaypoint = waypoint ? waypoint->GetNextWaypoint() : NULL;
 
 				if ( m_hPathWaypoint != NULL )
 					ChangeSchedule( GetScheduleOfType( SCHED_PATH_WAYPOINT ) );

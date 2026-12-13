@@ -1465,18 +1465,9 @@ void CommandHudReset( CBasePlayer *player )
 		return;
 	}
 
-	MESSAGE_BEGIN( MSG_ONE, gmsgResetHUD, NULL, player->pev );
-		WRITE_BYTE( 0 );
-	MESSAGE_END();
-
-	player->m_iClientHealth = -1;
-	player->m_iClientBattery = -1;
-	player->m_iClientFOV = -1;
-
-	MESSAGE_BEGIN( MSG_ONE, gmsgInitHUD, NULL, player->pev );
-	MESSAGE_END();
-
-	g_pGameRules->InitHUD( player );
+	player->ResetHUD();
+	player->InitHUD();
+	player->SendActiveFog();
 }
 
 // Returns false when the command isn't one of these. A command refused for

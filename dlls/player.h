@@ -247,6 +247,9 @@ public:
 	CBaseEntity *CreatePlayerItem( const char *pszItemName );
 	void SendCurrentWeapon( int iState, int iId, int iClip, int iClip2 );
 	void SendNoCurrentWeapon( void );
+	void ResetHUD( void );
+	void InitHUD( void );
+	void SendActiveFog( void );
 	void OpenVGUIMenu( int iMenu );
 	void SetViewMode( int iMode );
 	void ShowForcedRespawnMessage( int iSeconds );

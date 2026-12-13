@@ -26,6 +26,7 @@ public:
 	void KillPlayer( CBasePlayer *player, float respawnDelay = -1.0f );
 	bool KickPlayer( CBasePlayer *player, const char *authId = NULL, float minutes = -1.0f );
 	void ClientPutInServer( CBasePlayer *player );
+	bool ConsumePlayerJoin( CBasePlayer *player );
 	void ClientDisconnected( edict_s *client );
 	int UpdatePlayerExtras( CBasePlayer *player, bool force = false );
 	const extrasinfo_s *GetPlayerExtras( const CBasePlayer *player ) const;

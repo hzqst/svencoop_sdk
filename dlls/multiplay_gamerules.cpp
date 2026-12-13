@@ -905,7 +905,7 @@ void CHalfLifeMultiplay :: UpdateGameMode( CBasePlayer *pPlayer )
 	MESSAGE_END();
 }
 
-void CHalfLifeMultiplay :: InitHUD( CBasePlayer *pl )
+static void AnnouncePlayerJoin( CBasePlayer *pl )
 {
 	// notify other clients of player joining the game
 	UTIL_ClientPrintAll( HUD_PRINTNOTIFY, "%s\n", UTIL_VarArgs( "%s has joined the game",
@@ -928,6 +928,13 @@ void CHalfLifeMultiplay :: InitHUD( CBasePlayer *pl )
 			GETPLAYERAUTHID( pl->edict() ),
 			GETPLAYERUSERID( pl->edict() ) );
 	}
+}
+
+void CHalfLifeMultiplay :: InitHUD( CBasePlayer *pl )
+{
+	const bool joining = CServer::GetInstance()->ConsumePlayerJoin( pl );
+	if ( joining )
+		AnnouncePlayerJoin( pl );
 
 	UpdateGameMode( pl );
 
@@ -959,7 +966,12 @@ void CHalfLifeMultiplay :: InitHUD( CBasePlayer *pl )
 	SendMapInfo( pl, votes.GetMapInVoteList( 0 ) ? "votemaplist"
 	                                          : CVAR_GET_STRING( "mapcyclefile" ) );
 
-	SendMOTDToClient( pl->edict() );
+	MESSAGE_BEGIN( MSG_ONE, gmsgServerName, NULL, pl->edict() );
+		WRITE_STRING( CVAR_GET_STRING( "hostname" ) );
+	MESSAGE_END();
+
+	if ( joining )
+		SendMOTDToClient( pl->edict() );
 
 	MESSAGE_BEGIN( MSG_ONE, gmsgTimeEnd, NULL, pl->edict() );
 		WRITE_LONG( (int) ( CVAR_GET_FLOAT( "mp_timelimit" ) * 60.0f - gpGlobals->time ) );
@@ -2249,10 +2261,6 @@ void CHalfLifeMultiplay :: ChangeLevel( void )
 
 void CHalfLifeMultiplay :: SendMOTDToClient( edict_t *client )
 {
-	MESSAGE_BEGIN( MSG_ONE, gmsgServerName, NULL, client );
-		WRITE_STRING( CVAR_GET_STRING( "hostname" ) );
-	MESSAGE_END();
-
 	int length = 0;
 	char *text = (char *)LOAD_FILE_FOR_ME( (char *)CVAR_GET_STRING( "motdfile" ), &length );
 	if ( !text )

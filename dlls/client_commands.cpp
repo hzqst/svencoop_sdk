@@ -1459,6 +1459,10 @@ void CommandGetExtras( CBasePlayer *player )
 
 void CommandHudReset( CBasePlayer *player )
 {
+	// Let the first scheduled HUD update finish the join before accepting resets.
+	if ( !player->m_fGameHUDInitialized )
+		return;
+
 	if ( player->m_flNextMiscCommandTime > gpGlobals->time )
 	{
 		PrintCommandWait( player, player->m_flNextMiscCommandTime, "You must wait %.1f seconds before\nyou can use 'hud_reset' again.\n" );

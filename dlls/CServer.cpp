@@ -40,6 +40,7 @@ struct ServerPlayerData
 	bool           used;
 	bool           keyReady;
 	bool           dirty;
+	bool           joinPending;
 };
 
 struct ServerPlayerQuery
@@ -391,7 +392,25 @@ void CServer::ClientPutInServer( CBasePlayer *player )
 	}
 
 	m_pState->playerCount++;
+	player->m_fGameHUDInitialized = FALSE;
+	m_pState->players[slot].joinPending = true;
 	m_pState->SendIdentity( slot );
+}
+
+bool CServer::ConsumePlayerJoin( CBasePlayer *player )
+{
+	if ( !player )
+		return false;
+
+	const unsigned int slot = player->entindex();
+	if ( m_pState->Player( slot ) != player )
+		return false;
+
+	// Restoring a save can bind a slot without a new ClientPutInServer.
+	ServerPlayerData &state = m_pState->players[slot];
+	const bool pending = state.joinPending;
+	state.joinPending = false;
+	return pending;
 }
 
 void CServer::ClientDisconnected( edict_t *client )

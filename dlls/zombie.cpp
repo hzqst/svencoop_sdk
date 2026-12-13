@@ -343,13 +343,18 @@ void CZombie :: Precache()
 {
 	CBaseEntity::Precache();
 
+	// SetupModel also falls back when the resolved model is the pickup placeholder.
+	const char *model = pev->model ? STRING( pev->model ) : NULL;
+	if ( model && g_szModelReplacement )
+		model = GetModelReplacementWorld()->MODELREPLACEMENT_Find( model );
+
+	if ( !model || !*model || !stricmp( model, "models/w_svencoop_pickup.mdl" ) )
+	{
+		PrecacheModel_Intercept( this, CClassicMode::GetInstance()->IsEnabled()
+		                                  ? "models/hlclassic/zombie.mdl" : "models/zombie.mdl" );
+	}
+
 	int i;
-
-	if ( CClassicMode::GetInstance()->IsEnabled() )
-		PRECACHE_MODEL( "models/hlclassic/zombie.mdl" );
-	else
-		PRECACHE_MODEL( "models/zombie.mdl" );
-
 	for ( i = 0; i < ARRAYSIZE( pAttackHitSounds ); i++ )
 		PrecacheSound_Intercept( this, pAttackHitSounds[i] );
 

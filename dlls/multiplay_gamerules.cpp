@@ -2244,51 +2244,46 @@ void CHalfLifeMultiplay :: ChangeLevel( void )
 	}
 }
 
-#define MAX_MOTD_CHUNK	  60
-#define MAX_MOTD_LENGTH   1536 // (MAX_MOTD_CHUNK * 4)
+#define MAX_MOTD_CHUNK  60
+#define MAX_MOTD_LENGTH 4096 // Client m_szMOTD capacity, including the terminator.
 
 void CHalfLifeMultiplay :: SendMOTDToClient( edict_t *client )
 {
-	// read from the MOTD.txt file
-	int length, char_count = 0;
-	char *pFileList;
-	char *aFileList = pFileList = (char*)LOAD_FILE_FOR_ME( (char *)CVAR_GET_STRING( "motdfile" ), &length );
-
-	// send the server name
 	MESSAGE_BEGIN( MSG_ONE, gmsgServerName, NULL, client );
-		WRITE_STRING( CVAR_GET_STRING("hostname") );
+		WRITE_STRING( CVAR_GET_STRING( "hostname" ) );
 	MESSAGE_END();
 
-	// Send the message of the day
-	// read it chunk-by-chunk,  and send it in parts
+	int length = 0;
+	char *text = (char *)LOAD_FILE_FOR_ME( (char *)CVAR_GET_STRING( "motdfile" ), &length );
+	if ( !text )
+		return;
 
-	while ( pFileList && *pFileList && char_count < MAX_MOTD_LENGTH )
+	int size = 0;
+	while ( size < length && size < MAX_MOTD_LENGTH - 1 && text[size] )
+		++size;
+
+	// The client joins the chunks before display. Only the final cut must preserve UTF-8.
+	if ( size < length )
 	{
-		char chunk[MAX_MOTD_CHUNK+1];
-		
-		if ( strlen( pFileList ) < MAX_MOTD_CHUNK )
-		{
-			strcpy( chunk, pFileList );
-		}
-		else
-		{
-			strncpy( chunk, pFileList, MAX_MOTD_CHUNK );
-			chunk[MAX_MOTD_CHUNK] = 0;		// strncpy doesn't always append the null terminator
-		}
+		while ( size > 0 && ( (unsigned char)text[size] & 0xC0 ) == 0x80 )
+			--size;
+	}
 
-		char_count += strlen( chunk );
-		if ( char_count < MAX_MOTD_LENGTH )
-			pFileList = aFileList + char_count; 
-		else
-			*pFileList = 0;
+	for ( int offset = 0; offset < size; )
+	{
+		char chunk[MAX_MOTD_CHUNK + 1];
+		const int count = V_min( MAX_MOTD_CHUNK, size - offset );
+		memcpy( chunk, text + offset, count );
+		chunk[count] = '\0';
+		offset += count;
 
 		MESSAGE_BEGIN( MSG_ONE, gmsgMOTD, NULL, client );
-			WRITE_BYTE( *pFileList ? FALSE : TRUE );	// FALSE means there is still more message to come
+			WRITE_BYTE( offset == size );
 			WRITE_STRING( chunk );
 		MESSAGE_END();
 	}
 
-	FREE_FILE( aFileList );
+	FREE_FILE( text );
 }
 	
 

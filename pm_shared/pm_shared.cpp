@@ -53,6 +53,7 @@ float vecNewViewOrigin[3];
 extern "C" void PM_PlaySoundFX_SERVER(int playerIndex, float *origin, int channel,
 	char *sample, float volume, float attenuation, int flags, int pitch);
 extern "C" char PM_FindMaterialType_SERVER(char *name);
+extern bool PM_HACK_GetDisableAutoClimb( void );
 #endif
 
 #pragma warning( disable : 4305 )
@@ -2916,6 +2917,10 @@ void CPlayerMove::FullWalkMove( void )
 		}
 		else
 		{
+#ifndef CLIENT_DLL
+			if ( !PM_HACK_GetDisableAutoClimb() )
+				CheckWaterJump();
+#endif
 			AirMove();  // Take into account movement when in air.
 		}
 

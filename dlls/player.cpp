@@ -3987,12 +3987,15 @@ Reset stuff so that the state is transmitted.
 */
 void CBasePlayer :: ForceClientDllUpdate( void )
 {
-	m_iClientHealth  = -1;
+	// Resend cached values without scheduling a spawn or clearing a pending one.
+	m_iClientHealth = -1;
+	m_iClientArmor = -1;
+	m_iClientHideHUD = -1;
+	m_iClientFOV = -1;
 	m_iClientBattery = -1;
 	m_iTrain |= TRAIN_NEW;  // Force new train message.
 	m_fWeapon = FALSE;          // Force weapon send
 	m_fKnownItem = FALSE;    // Force weaponinit messages.
-	m_fInitHUD = TRUE;		// Force HUD gmsgResetHUD message
 
 	// Now force all the necessary messages
 	//  to be sent.
@@ -4078,6 +4081,10 @@ void CBasePlayer::ImpulseCommands( )
 			m_flNextDecalTime = gpGlobals->time + CVAR_GET_FLOAT( "decalfrequency" );
 		}
 
+		break;
+
+	case 204:
+		ForceClientDllUpdate();
 		break;
 
 	default:

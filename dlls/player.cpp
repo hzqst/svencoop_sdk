@@ -5216,6 +5216,37 @@ void CBasePlayer::SendNoCurrentWeapon( void )
 	SendCurrentWeapon( 0, WEAPON_NONE_SELECTED, 0, 0 );
 }
 
+void CBasePlayer::ResetHUD( void )
+{
+	MESSAGE_BEGIN( MSG_ONE, gmsgResetHUD, NULL, pev );
+		WRITE_BYTE( 0 );
+	MESSAGE_END();
+
+	m_iClientHealth = -1;
+	m_iClientHideHUD = -1;
+	m_iClientBattery = -1;
+	m_iClientFOV = -1;
+}
+
+void CBasePlayer::InitHUD( void )
+{
+	MESSAGE_BEGIN( MSG_ONE, gmsgInitHUD, NULL, pev );
+	MESSAGE_END();
+
+	g_pGameRules->InitHUD( this );
+}
+
+void CBasePlayer::SendActiveFog( void )
+{
+	CBaseEntity *fog = NULL;
+	while ( ( fog = UTIL_FindEntityByClassname( fog, "env_fog" ) ) != NULL )
+	{
+		CEnvFog *envFog = dynamic_cast<CEnvFog *>( fog );
+		if ( envFog && envFog->IsActive() )
+			envFog->UpdatePlayer( this );
+	}
+}
+
 void CBasePlayer::OpenVGUIMenu( int iMenu )
 {
 	MESSAGE_BEGIN( MSG_ONE, gmsgVGUIMenu, NULL, pev );
@@ -5603,25 +5634,15 @@ void CBasePlayer :: UpdateClientData( void )
 {
 	bool initializeExtras = m_fInitHUD != FALSE;
 
-	if (m_fInitHUD)
+	if ( m_fInitHUD )
 	{
 		m_fInitHUD = FALSE;
 		gInitHUD = FALSE;
-		
-		MESSAGE_BEGIN( MSG_ONE, gmsgResetHUD, NULL, pev );
-			WRITE_BYTE( 0 );
-		MESSAGE_END();
-
-		m_iClientHideHUD = -1;
-		m_iClientBattery = -1;
-		m_iClientFOV = -1;
+		ResetHUD();
 
 		if ( !m_fGameHUDInitialized )
 		{
-			MESSAGE_BEGIN( MSG_ONE, gmsgInitHUD, NULL, pev );
-			MESSAGE_END();
-
-			g_pGameRules->InitHUD( this );
+			InitHUD();
 			m_fGameHUDInitialized = TRUE;
 			
 			m_iObserverLastMode = OBS_ROAMING;
@@ -5632,15 +5653,7 @@ void CBasePlayer :: UpdateClientData( void )
 			}
 		}
 
-		CBaseEntity *fog = NULL;
-
-		while ( ( fog = UTIL_FindEntityByClassname( fog, "env_fog" ) ) != NULL )
-		{
-			CEnvFog *envFog = (CEnvFog *) fog;
-
-			if ( envFog->IsActive() )
-				envFog->UpdatePlayer( this );
-		}
+		SendActiveFog();
 
 		FireTargets( "game_playerspawn", this, this, USE_TOGGLE, 0 );
 

@@ -331,12 +331,18 @@ void CHeadCrab :: Precache()
 {
 	CBaseEntity::Precache();
 
-	PRECACHE_SOUND_ARRAY(pIdleSounds);
-	PRECACHE_SOUND_ARRAY(pAlertSounds);
-	PRECACHE_SOUND_ARRAY(pPainSounds);
-	PRECACHE_SOUND_ARRAY(pAttackSounds);
-	PRECACHE_SOUND_ARRAY(pDeathSounds);
-	PRECACHE_SOUND_ARRAY(pBiteSounds);
+	for ( const char *sample : pIdleSounds )
+		PrecacheSound_Intercept( this, sample );
+	for ( const char *sample : pAlertSounds )
+		PrecacheSound_Intercept( this, sample );
+	for ( const char *sample : pPainSounds )
+		PrecacheSound_Intercept( this, sample );
+	for ( const char *sample : pAttackSounds )
+		PrecacheSound_Intercept( this, sample );
+	for ( const char *sample : pDeathSounds )
+		PrecacheSound_Intercept( this, sample );
+	for ( const char *sample : pBiteSounds )
+		PrecacheSound_Intercept( this, sample );
 
 	if ( CClassicMode::GetInstance()->IsEnabled() )
 		PRECACHE_MODEL( "models/hlclassic/headcrab.mdl" );

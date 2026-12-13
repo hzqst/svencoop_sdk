@@ -433,13 +433,13 @@ void CBarnacle :: Precache()
 	else
 		PRECACHE_MODEL( "models/barnacle.mdl" );
 
-	PRECACHE_SOUND("barnacle/bcl_alert2.wav");//happy, lifting food up
-	PRECACHE_SOUND("barnacle/bcl_bite3.wav");//just got food to mouth
-	PRECACHE_SOUND("barnacle/bcl_chew1.wav");
-	PRECACHE_SOUND("barnacle/bcl_chew2.wav");
-	PRECACHE_SOUND("barnacle/bcl_chew3.wav");
-	PRECACHE_SOUND("barnacle/bcl_die1.wav" );
-	PRECACHE_SOUND("barnacle/bcl_die3.wav" );
+	PrecacheSound_Intercept( this, "barnacle/bcl_alert2.wav" );//happy, lifting food up
+	PrecacheSound_Intercept( this, "barnacle/bcl_bite3.wav" );//just got food to mouth
+	PrecacheSound_Intercept( this, "barnacle/bcl_chew1.wav" );
+	PrecacheSound_Intercept( this, "barnacle/bcl_chew2.wav" );
+	PrecacheSound_Intercept( this, "barnacle/bcl_chew3.wav" );
+	PrecacheSound_Intercept( this, "barnacle/bcl_die1.wav" );
+	PrecacheSound_Intercept( this, "barnacle/bcl_die3.wav" );
 }	
 
 //=========================================================

@@ -235,8 +235,14 @@ void CBaseEntity::Precache( void )
 	if ( m_fCustomModel )
 		UTIL_PrecacheModel( this, STRING( pev->model ) );
 
-	if ( m_iszSoundList && !m_pSoundReplacementMap )
-		m_pSoundReplacementMap = CMap::GetInstance()->GetSoundReplacementMap( STRING( m_iszSoundList ), false );
+	PrecacheEntitySoundList( this );
+}
+
+// Some entities precache sounds before their model is available.
+void PrecacheEntitySoundList( CBaseEntity *entity )
+{
+	if ( entity->m_iszSoundList && !entity->m_pSoundReplacementMap )
+		entity->m_pSoundReplacementMap = CMap::GetInstance()->GetSoundReplacementMap( STRING( entity->m_iszSoundList ), false );
 }
 
 void CBaseEntity::PreSpawn( void )

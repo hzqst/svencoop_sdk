@@ -313,9 +313,9 @@ void CLeech::Precache( void )
 	PRECACHE_MODEL("models/leech.mdl");
 
 	for ( i = 0; i < ARRAYSIZE( pAttackSounds ); i++ )
-		PRECACHE_SOUND((char *)pAttackSounds[i]);
+		PrecacheSound_Intercept( this, pAttackSounds[i] );
 	for ( i = 0; i < ARRAYSIZE( pAlertSounds ); i++ )
-		PRECACHE_SOUND((char *)pAlertSounds[i]);
+		PrecacheSound_Intercept( this, pAlertSounds[i] );
 }
 
 

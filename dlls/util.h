@@ -320,6 +320,7 @@ extern void			UTIL_BubbleTrail( Vector from, Vector to, int count );
 // allows precacheing of other entities
 extern void			UTIL_PrecacheOther( const char *szClassname );
 #ifndef CLIENT_DLL
+void PrecacheEntitySoundList( CBaseEntity *entity );
 void UTIL_PrecacheMonster( const char *className, bool ally );
 #endif
 

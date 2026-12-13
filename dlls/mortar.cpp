@@ -114,8 +114,8 @@ void CFuncMortarField :: Precache( void )
 {
 	CBaseEntity::Precache();
 
-	PRECACHE_SOUND ("weapons/mortar.wav");
-	PRECACHE_SOUND ("weapons/mortarhit.wav");
+	PrecacheSound_Intercept( this, "weapons/mortar.wav" );
+	PrecacheSound_Intercept( this, "weapons/mortarhit.wav" );
 	PRECACHE_MODEL( "sprites/lgtning.spr" );
 }
 

@@ -296,39 +296,40 @@ IMPLEMENT_SAVERESTORE( CBaseButton, CBaseToggle );
 
 void CBaseButton::Precache( void )
 {
+	PrecacheEntitySoundList( this );
 	const char *pszSound;
 
 	if ( FBitSet ( pev->spawnflags, SF_BUTTON_SPARK_IF_OFF ) )// this button should spark in OFF state
 	{
-		PRECACHE_SOUND ("buttons/spark1.wav");
-		PRECACHE_SOUND ("buttons/spark2.wav");
-		PRECACHE_SOUND ("buttons/spark3.wav");
-		PRECACHE_SOUND ("buttons/spark4.wav");
-		PRECACHE_SOUND ("buttons/spark5.wav");
-		PRECACHE_SOUND ("buttons/spark6.wav");
+		PrecacheSound_Intercept( this, "buttons/spark1.wav" );
+		PrecacheSound_Intercept( this, "buttons/spark2.wav" );
+		PrecacheSound_Intercept( this, "buttons/spark3.wav" );
+		PrecacheSound_Intercept( this, "buttons/spark4.wav" );
+		PrecacheSound_Intercept( this, "buttons/spark5.wav" );
+		PrecacheSound_Intercept( this, "buttons/spark6.wav" );
 	}
 
 	// get door button sounds, for doors which require buttons to open
 
 	if ( m_ls.sLockedSound )
 	{
-		PRECACHE_SOUND( (char *) STRING( m_ls.sLockedSound ) );
+		PrecacheSound_Intercept( this, STRING( m_ls.sLockedSound ) );
 	}
 	else if (m_LockSoundsIndices.m_bLockedSound)
 	{
 		pszSound = ButtonSound( (int)m_LockSoundsIndices.m_bLockedSound );
-		PRECACHE_SOUND((char*)pszSound);
+		PrecacheSound_Intercept( this, pszSound );
 		m_ls.sLockedSound = ALLOC_STRING(pszSound);
 	}
 
 	if ( m_ls.sUnlockedSound )
 	{
-		PRECACHE_SOUND( (char *) STRING( m_ls.sUnlockedSound ) );
+		PrecacheSound_Intercept( this, STRING( m_ls.sUnlockedSound ) );
 	}
 	else if (m_LockSoundsIndices.m_bUnlockedSound)
 	{
 		pszSound = ButtonSound( (int)m_LockSoundsIndices.m_bUnlockedSound );
-		PRECACHE_SOUND((char*)pszSound);
+		PrecacheSound_Intercept( this, pszSound );
 		m_ls.sUnlockedSound = ALLOC_STRING(pszSound);
 	}
 
@@ -514,7 +515,8 @@ void CBaseButton::Spawn( )
 	//a sound of 0 should not make a sound
 	//----------------------------------------------------
 	pszSound = ButtonSound( m_sounds );
-	PRECACHE_SOUND((char*)pszSound);
+	PrecacheEntitySoundList( this );
+	PrecacheSound_Intercept( this, pszSound );
 	pev->noise = ALLOC_STRING(pszSound);
 
 	Precache();
@@ -907,7 +909,8 @@ void CRotButton::Spawn( void )
 	//a sound of 0 should not make a sound
 	//----------------------------------------------------
 	pszSound = ButtonSound( m_sounds );
-	PRECACHE_SOUND((char*)pszSound);
+	PrecacheEntitySoundList( this );
+	PrecacheSound_Intercept( this, pszSound );
 	pev->noise = ALLOC_STRING(pszSound);
 
 	// set the axis of rotation
@@ -1055,7 +1058,8 @@ void CMomentaryRotButton::Spawn( void )
 	SET_MODEL(ENT(pev), STRING(pev->model) );
 
 	const char *pszSound = ButtonSound( m_sounds );
-	PRECACHE_SOUND((char*)pszSound);
+	PrecacheEntitySoundList( this );
+	PrecacheSound_Intercept( this, pszSound );
 	pev->noise = ALLOC_STRING(pszSound);
 	m_lastUsed = 0;
 }
@@ -1319,12 +1323,13 @@ void CEnvSpark::Spawn(void)
 
 void CEnvSpark::Precache(void)
 {
-	PRECACHE_SOUND( "buttons/spark1.wav" );
-	PRECACHE_SOUND( "buttons/spark2.wav" );
-	PRECACHE_SOUND( "buttons/spark3.wav" );
-	PRECACHE_SOUND( "buttons/spark4.wav" );
-	PRECACHE_SOUND( "buttons/spark5.wav" );
-	PRECACHE_SOUND( "buttons/spark6.wav" );
+	PrecacheEntitySoundList( this );
+	PrecacheSound_Intercept( this, "buttons/spark1.wav" );
+	PrecacheSound_Intercept( this, "buttons/spark2.wav" );
+	PrecacheSound_Intercept( this, "buttons/spark3.wav" );
+	PrecacheSound_Intercept( this, "buttons/spark4.wav" );
+	PrecacheSound_Intercept( this, "buttons/spark5.wav" );
+	PrecacheSound_Intercept( this, "buttons/spark6.wav" );
 }
 
 void CEnvSpark::KeyValue( KeyValueData *pkvd )

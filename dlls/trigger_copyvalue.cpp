@@ -760,7 +760,7 @@ void CTriggerCopyValue::CopyValue( void )
 					{
 						CBaseEntity *entity = UTIL_FindEntityByTargetname( NULL, value );
 
-						*(edict_t **) m_pDstValue = entity ? entity->edict() : NULL;
+						*(edict_t **) m_pDstValue = entity && entity->pev ? entity->edict() : NULL;
 					}
 				}
 				break;
@@ -795,7 +795,7 @@ void CTriggerCopyValue::CopyValue( void )
 					{
 						CBaseEntity *source = CopyValueHandleEntity( m_hSource );
 
-						*(edict_t **) m_pDstValue = source ? source->edict() : NULL;
+						*(edict_t **) m_pDstValue = source && source->pev ? source->edict() : NULL;
 					}
 				}
 				break;

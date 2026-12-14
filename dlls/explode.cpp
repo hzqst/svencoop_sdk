@@ -26,6 +26,7 @@
 #include "explode.h"
 #include "server_sound.h"
 #include "weapons.h"
+#include <limits.h>
 
 // Spark Shower
 class CShower : public CBaseEntity
@@ -147,15 +148,13 @@ void CEnvExplosion::Spawn( void )
 	float flSpriteScale;
 	flSpriteScale = ( m_iMagnitude - 50) * 0.6;
 	
-	/*
-	if ( flSpriteScale > 50 )
-	{
-		flSpriteScale = 50;
-	}
-	*/
 	if ( flSpriteScale < 10 )
 	{
 		flSpriteScale = 10;
+	}
+	else if ( flSpriteScale > UCHAR_MAX )
+	{
+		flSpriteScale = UCHAR_MAX;
 	}
 
 	m_spriteScale = (int)flSpriteScale;

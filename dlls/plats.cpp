@@ -1707,20 +1707,22 @@ void CFuncTrainControls :: Find( void )
 {
 	edict_t *pTarget = NULL;
 
-	do 
+	for ( ;; )
 	{
 		pTarget = FIND_ENTITY_BY_TARGETNAME( pTarget, STRING(pev->target) );
-	} while ( !FNullEnt(pTarget) && !FClassnameIs(pTarget, "func_tracktrain") );
+		if ( !pTarget || pTarget->free || FNullEnt( pTarget ) )
+			break;
 
-	if ( FNullEnt( pTarget ) )
-	{
-		ALERT( at_console, "No train %s\n", STRING(pev->target) );
+		CFuncTrackTrain *ptrain = CFuncTrackTrain::Instance( pTarget );
+		if ( !ptrain )
+			continue;
+
+		ptrain->SetControls( pev );
+		UTIL_Remove( this );
 		return;
 	}
 
-	CFuncTrackTrain *ptrain = CFuncTrackTrain::Instance(pTarget);
-	ptrain->SetControls( pev );
-	UTIL_Remove( this );
+	ALERT( at_console, "No train %s\n", STRING(pev->target) );
 }
 
 

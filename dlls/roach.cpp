@@ -295,6 +295,7 @@ void CRoach :: MonsterThink( void  )
 			{
 				SetActivity ( ACT_IDLE );
 				m_flLastLightLevel = GETENTITYILLUM( ENT ( pev ) );// make this our new light level.
+				m_iMode = ROACH_IDLE;
 			}
 			break;
 		}

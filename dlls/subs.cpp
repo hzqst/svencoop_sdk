@@ -417,14 +417,14 @@ void FireTargets( const char *targetName, CBaseEntity *pActivator, CBaseEntity *
 
 	for (;;)
 	{
-		pentTarget = FIND_ENTITY_BY_TARGETNAME(pentTarget, targetName);
-		if (FNullEnt(pentTarget))
+		pentTarget = FIND_ENTITY_BY_TARGETNAME( pentTarget, targetName );
+		if ( !pentTarget || pentTarget->free || FNullEnt( pentTarget ) )
 			break;
 
-		CBaseEntity *pTarget = (CBaseEntity *) GET_PRIVATE( pentTarget );
+		CBaseEntity *pTarget = CBaseEntity::Instance( pentTarget );
 		if ( pTarget && !(pTarget->pev->flags & FL_KILLME) )
 			FireTarget( pTarget, pActivator, pCaller, useType, value );
-		}
+	}
 
 	giTargetRecursionLevel = 0;
 }

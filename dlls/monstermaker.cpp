@@ -205,7 +205,7 @@ void CMonsterMaker::MakeMonster( void )
 
 	pent = CREATE_NAMED_ENTITY( m_iszMonsterClassname );
 
-	if ( FNullEnt( pent ) )
+	if ( !pent || pent->free || FNullEnt( pent ) )
 	{
 		ALERT ( at_console, "NULL Ent in MonsterMaker!\n" );
 		return;

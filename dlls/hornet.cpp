@@ -134,17 +134,18 @@ void CHornet :: Precache()
 {
 	PRECACHE_MODEL("models/hornet.mdl");
 
-	PRECACHE_SOUND( "agrunt/ag_fire1.wav" );
-	PRECACHE_SOUND( "agrunt/ag_fire2.wav" );
-	PRECACHE_SOUND( "agrunt/ag_fire3.wav" );
+	PrecacheEntitySoundList( this );
+	PrecacheSound_Intercept( this, "agrunt/ag_fire1.wav" );
+	PrecacheSound_Intercept( this, "agrunt/ag_fire2.wav" );
+	PrecacheSound_Intercept( this, "agrunt/ag_fire3.wav" );
 
-	PRECACHE_SOUND( "hornet/ag_buzz1.wav" );
-	PRECACHE_SOUND( "hornet/ag_buzz2.wav" );
-	PRECACHE_SOUND( "hornet/ag_buzz3.wav" );
+	PrecacheSound_Intercept( this, "hornet/ag_buzz1.wav" );
+	PrecacheSound_Intercept( this, "hornet/ag_buzz2.wav" );
+	PrecacheSound_Intercept( this, "hornet/ag_buzz3.wav" );
 
-	PRECACHE_SOUND( "hornet/ag_hornethit1.wav" );
-	PRECACHE_SOUND( "hornet/ag_hornethit2.wav" );
-	PRECACHE_SOUND( "hornet/ag_hornethit3.wav" );
+	PrecacheSound_Intercept( this, "hornet/ag_hornethit1.wav" );
+	PrecacheSound_Intercept( this, "hornet/ag_hornethit2.wav" );
+	PrecacheSound_Intercept( this, "hornet/ag_hornethit3.wav" );
 
 	iHornetPuff = PRECACHE_MODEL( "sprites/muz1.spr" );
 	iHornetTrail = PRECACHE_MODEL("sprites/laserbeam.spr");

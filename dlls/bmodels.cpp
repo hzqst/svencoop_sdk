@@ -297,6 +297,7 @@ public:
 	float m_flVolume;
 	float m_pitch;
 	int	  m_sounds;
+	int	  m_iObeyTriggerMode = 0;
 };
 
 TYPEDESCRIPTION	CFuncRotating::m_SaveData[] = 
@@ -305,7 +306,8 @@ TYPEDESCRIPTION	CFuncRotating::m_SaveData[] =
 	DEFINE_FIELD( CFuncRotating, m_flAttenuation, FIELD_FLOAT ),
 	DEFINE_FIELD( CFuncRotating, m_flVolume, FIELD_FLOAT ),
 	DEFINE_FIELD( CFuncRotating, m_pitch, FIELD_FLOAT ),
-	DEFINE_FIELD( CFuncRotating, m_sounds, FIELD_INTEGER )
+	DEFINE_FIELD( CFuncRotating, m_sounds, FIELD_INTEGER ),
+	DEFINE_FIELD( CFuncRotating, m_iObeyTriggerMode, FIELD_INTEGER )
 };
 
 IMPLEMENT_SAVERESTORE( CFuncRotating, CBaseEntity );
@@ -340,6 +342,11 @@ void CFuncRotating :: KeyValue( KeyValueData* pkvd)
 	else if (FStrEq(pkvd->szKeyName, "sounds"))
 	{
 		m_sounds = atoi(pkvd->szValue);
+		pkvd->fHandled = TRUE;
+	}
+	else if ( FStrEq( pkvd->szKeyName, "m_iObeyTriggerMode" ) )
+	{
+		m_iObeyTriggerMode = atoi( pkvd->szValue ) != 0;
 		pkvd->fHandled = TRUE;
 	}
 	else 
@@ -504,6 +511,11 @@ void CFuncRotating :: Precache( void )
 	
 	if (pev->avelocity != g_vecZero )
 	{
+		// Keep the restored ramp direction and deadline when honoring explicit commands.
+		if ( m_iObeyTriggerMode && ( m_pfnThink == static_cast<BASEPTR>( &CFuncRotating::SpinUp ) ||
+			m_pfnThink == static_cast<BASEPTR>( &CFuncRotating::SpinDown ) ) )
+			return;
+
 		// if fan was spinning, and we went through transition or save/restore,
 		// make sure we restart the sound.  1.5 sec delay is magic number. KDB
 
@@ -663,49 +675,52 @@ void CFuncRotating :: Rotate( void )
 //=========================================================
 void CFuncRotating :: RotatingUse( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
 {
-	// is this a brush that should accelerate and decelerate when turned on/off (fan)?
-	if ( FBitSet ( pev->spawnflags, SF_BRUSH_ACCDCC ) )
+	bool running = pev->avelocity != g_vecZero;
+	if ( m_iObeyTriggerMode )
 	{
-		// fan is spinning, so stop it.
-		if ( pev->avelocity != g_vecZero )
-		{
-			SetThink ( &CFuncRotating::SpinDown );
-			//EMIT_SOUND_DYN(ENT(pev), CHAN_WEAPON, (char *)STRING(pev->noiseStop), 
-			//	m_flVolume, m_flAttenuation, 0, m_pitch);
+		if ( useType != USE_ON && useType != USE_OFF && useType != USE_TOGGLE )
+			return;
 
-			pev->nextthink = pev->ltime + 0.1;
-		}
-		else// fan is not moving, so start it
+		// An early OFF must also cancel the delayed Start ON callback.
+		if ( useType == USE_OFF && m_pfnThink == &CBaseEntity::SUB_CallUseToggle )
 		{
-			SetThink ( &CFuncRotating::SpinUp );
-			EMIT_SOUND_DYN(ENT(pev), CHAN_STATIC, (char *)STRING(pev->noiseRunning), 
-				0.01, m_flAttenuation, 0, FANPITCHMIN);
-
-			pev->nextthink = pev->ltime + 0.1;
+			SetThink( NULL );
+			pev->nextthink = 0;
+			return;
 		}
+
+		// During a ramp, toggle the requested state even before the first velocity change.
+		if ( m_pfnThink == static_cast<BASEPTR>( &CFuncRotating::SpinUp ) )
+			running = true;
+		else if ( m_pfnThink == static_cast<BASEPTR>( &CFuncRotating::SpinDown ) )
+			running = false;
+
+		if ( !ShouldToggle( useType, running ) || ( !running && pev->speed <= 0 ) )
+			return;
 	}
-	else if ( !FBitSet ( pev->spawnflags, SF_BRUSH_ACCDCC ) )//this is a normal start/stop brush.
+
+	if ( running )
 	{
-		if ( pev->avelocity != g_vecZero )
-		{
-			// play stopping sound here
-			SetThink ( &CFuncRotating::SpinDown );
+		SetThink( &CFuncRotating::SpinDown );
+		pev->nextthink = pev->ltime + 0.1;
+	}
+	else if ( FBitSet( pev->spawnflags, SF_BRUSH_ACCDCC ) )
+	{
+		SetThink( &CFuncRotating::SpinUp );
+		if ( pev->avelocity == g_vecZero )
+			EMIT_SOUND_DYN( ENT(pev), CHAN_STATIC, (char *)STRING(pev->noiseRunning),
+				0.01, m_flAttenuation, 0, FANPITCHMIN );
 
-			// EMIT_SOUND_DYN(ENT(pev), CHAN_WEAPON, (char *)STRING(pev->noiseStop), 
-			//	m_flVolume, m_flAttenuation, 0, m_pitch);
-			
-			pev->nextthink = pev->ltime + 0.1;
-			// pev->avelocity = g_vecZero;
-		}
-		else
-		{
-			EMIT_SOUND_DYN(ENT(pev), CHAN_STATIC, (char *)STRING(pev->noiseRunning), 
-				m_flVolume, m_flAttenuation, 0, FANPITCHMAX);
-			pev->avelocity = pev->movedir * pev->speed;
+		pev->nextthink = pev->ltime + 0.1;
+	}
+	else
+	{
+		EMIT_SOUND_DYN( ENT(pev), CHAN_STATIC, (char *)STRING(pev->noiseRunning),
+			m_flVolume, m_flAttenuation, 0, FANPITCHMAX );
+		pev->avelocity = pev->movedir * pev->speed;
 
-			SetThink( &CFuncRotating::Rotate );
-			Rotate();
-		}
+		SetThink( &CFuncRotating::Rotate );
+		Rotate();
 	}
 }
 

@@ -1358,6 +1358,9 @@ void EXPORT CEnvSpark::SparkThink(void)
 
 void EXPORT CEnvSpark::SparkStart(CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
 {
+	if ( useType != USE_ON && useType != USE_TOGGLE && !( useType == USE_SET && value != 0 ) )
+		return;
+
 	SetUse(&CEnvSpark::SparkStop);
 	SetThink(&CEnvSpark::SparkThink);
 	pev->nextthink = gpGlobals->time + (0.1 + RANDOM_FLOAT ( 0, m_flDelay));
@@ -1365,6 +1368,9 @@ void EXPORT CEnvSpark::SparkStart(CBaseEntity *pActivator, CBaseEntity *pCaller,
 
 void EXPORT CEnvSpark::SparkStop(CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
 {
+	if ( useType != USE_OFF && useType != USE_TOGGLE && !( useType == USE_SET && value == 0 ) )
+		return;
+
 	SetUse(&CEnvSpark::SparkStart);
 	SetThink(NULL);
 }

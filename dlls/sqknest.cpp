@@ -57,8 +57,12 @@ void CSqkNest::Spawn( void )
 	if ( IRelationshipByClass( CLASS_PLAYER ) > R_NO )
 		m_fPlayerAlly = false;
 
-	if ( !m_fCustomModel )
-		UTIL_SetModel( this, "models/w_sqknest.mdl" );
+	if ( !SetupModel() )
+	{
+		// A pickup placeholder also falls back to the default model and hull.
+		m_fCustomModel = false;
+		SET_MODEL( edict(), "models/w_sqknest.mdl" );
+	}
 
 	UTIL_SetSize( pev, Vector( -12, -12, 0 ), Vector( 12, 12, 16 ) );
 	pev->solid = SOLID_BBOX;

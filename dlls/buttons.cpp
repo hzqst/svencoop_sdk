@@ -999,6 +999,8 @@ public:
 	vec3_t	m_start;
 	vec3_t	m_end;
 	int		m_sounds;
+	// Old saves restore missing fields as zero. Reserve zero for USE_SET so explicit USE_OFF survives.
+	int		m_iUseTypePlusOne = 0;
 };
 TYPEDESCRIPTION CMomentaryRotButton::m_SaveData[] =
 {
@@ -1008,6 +1010,7 @@ TYPEDESCRIPTION CMomentaryRotButton::m_SaveData[] =
 	DEFINE_FIELD( CMomentaryRotButton, m_start, FIELD_VECTOR ),
 	DEFINE_FIELD( CMomentaryRotButton, m_end, FIELD_VECTOR ),
 	DEFINE_FIELD( CMomentaryRotButton, m_sounds, FIELD_INTEGER ),
+	DEFINE_FIELD( CMomentaryRotButton, m_iUseTypePlusOne, FIELD_INTEGER ),
 };
 
 IMPLEMENT_SAVERESTORE( CMomentaryRotButton, CBaseToggle );
@@ -1055,7 +1058,15 @@ void CMomentaryRotButton::Spawn( void )
 
 void CMomentaryRotButton::KeyValue( KeyValueData *pkvd )
 {
-	if (FStrEq(pkvd->szKeyName, "returnspeed"))
+	if ( FStrEq( pkvd->szKeyName, "use_type" ) )
+	{
+		char *end;
+		const long type = strtol( pkvd->szValue, &end, 10 );
+		m_iUseTypePlusOne = end != pkvd->szValue && *end == '\0' && type >= USE_OFF && type <= USE_TOGGLE
+			? (int)type + 1 : 0;
+		pkvd->fHandled = TRUE;
+	}
+	else if (FStrEq(pkvd->szKeyName, "returnspeed"))
 	{
 		m_returnSpeed = atof(pkvd->szValue);
 		pkvd->fHandled = TRUE;
@@ -1190,6 +1201,8 @@ void CMomentaryRotButton::UpdateTarget( float value )
 {
 	if (!FStringNull(pev->target))
 	{
+		const USE_TYPE useType = m_iUseTypePlusOne > 0 && m_iUseTypePlusOne <= USE_TOGGLE + 1
+			? (USE_TYPE)(m_iUseTypePlusOne - 1) : USE_SET;
 		edict_t* pentTarget	= NULL;
 		for (;;)
 		{
@@ -1199,7 +1212,7 @@ void CMomentaryRotButton::UpdateTarget( float value )
 			CBaseEntity *pEntity = CBaseEntity::Instance(pentTarget);
 			if ( pEntity )
 			{
-				pEntity->Use( this, this, USE_SET, value );
+				pEntity->Use( this, this, useType, value );
 			}
 		}
 	}

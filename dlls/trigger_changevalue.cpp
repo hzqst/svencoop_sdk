@@ -327,7 +327,7 @@ bool CTriggerChangeValue::SpecialValue( CBaseEntity *entity, const char *name, c
 			{
 				CBaseEntity *target = FStrEq( source, "!activator" ) ? ChangeValueHandleEntity( m_hActivator ) : UTIL_FindEntityByTargetname( NULL, source );
 
-				*(edict_t **) value = target ? target->edict() : NULL;
+				*(edict_t **) value = target && target->pev ? target->edict() : NULL;
 			}
 			else if ( FClassnameIs( pev, "trigger_changevalue" ) )
 				ALERT( at_console, "Trigger_changevalue \"%s\": Keyvalue \"%s\" of type EDICT cannot be altered with edit type %s. Only REPLACE works.\n",

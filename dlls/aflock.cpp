@@ -46,9 +46,6 @@ public:
 	virtual int		Restore( CRestore &restore );
 	static	TYPEDESCRIPTION m_SaveData[];
 
-	// Sounds are shared by the flock
-	static  void PrecacheFlockSounds( void );
-
 	int		m_cFlockSize;
 	float	m_flFlockRadius;
 };
@@ -152,6 +149,8 @@ void CFlockingFlyerFlock :: KeyValue( KeyValueData *pkvd )
 		m_flFlockRadius = atof(pkvd->szValue);
 		pkvd->fHandled = TRUE;
 	}
+	else
+		CBaseMonster::KeyValue( pkvd );
 }
 
 //=========================================================
@@ -166,22 +165,20 @@ void CFlockingFlyerFlock :: Spawn( )
 
 //=========================================================
 //=========================================================
-void CFlockingFlyerFlock :: Precache( )
+static void PrecacheFlyerResources( CBaseEntity *entity )
 {
-	//PRECACHE_MODEL("models/aflock.mdl");		
-	PRECACHE_MODEL("models/boid.mdl");		
+	entity->CBaseEntity::Precache();
+	PrecacheModel_Intercept( entity, "models/boid.mdl" );
 
-	PrecacheFlockSounds();
+	PrecacheSound_Intercept( entity, "boid/boid_alert1.wav" );
+	PrecacheSound_Intercept( entity, "boid/boid_alert2.wav" );
+	PrecacheSound_Intercept( entity, "boid/boid_idle1.wav" );
+	PrecacheSound_Intercept( entity, "boid/boid_idle2.wav" );
 }
 
-
-void CFlockingFlyerFlock :: PrecacheFlockSounds( void )
+void CFlockingFlyerFlock :: Precache( )
 {
-	PRECACHE_SOUND("boid/boid_alert1.wav" );
-	PRECACHE_SOUND("boid/boid_alert2.wav" );
-
-	PRECACHE_SOUND("boid/boid_idle1.wav" );
-	PRECACHE_SOUND("boid/boid_idle2.wav" );
+	PrecacheFlyerResources( this );
 }
 
 //=========================================================
@@ -198,6 +195,14 @@ void CFlockingFlyerFlock :: SpawnFlock( void )
 	for ( iCount = 0 ; iCount < m_cFlockSize ; iCount++ )
 	{
 		pBoid = GetClassPtr( (CFlockingFlyer *)NULL );
+		if ( !pBoid )
+			break;
+
+		// Flock members bypass Spawn and share the spawner's precached resources.
+		pBoid->pev->model = pev->model;
+		pBoid->m_fCustomModel = m_fCustomModel;
+		pBoid->m_iszSoundList = m_iszSoundList;
+		pBoid->m_pSoundReplacementMap = m_pSoundReplacementMap;
 
 		if ( !pLeader ) 
 		{
@@ -247,9 +252,7 @@ void CFlockingFlyer :: Spawn( )
 //=========================================================
 void CFlockingFlyer :: Precache( )
 {
-	//PRECACHE_MODEL("models/aflock.mdl");
-	PRECACHE_MODEL("models/boid.mdl");
-	CFlockingFlyerFlock::PrecacheFlockSounds();
+	PrecacheFlyerResources( this );
 }
 
 //=========================================================
@@ -338,8 +341,8 @@ void CFlockingFlyer :: SpawnCommonCode( )
 	m_fPathBlocked	= FALSE;// obstacles will be detected
 	m_flFieldOfView	= 0.2;
 
-	//SET_MODEL(ENT(pev), "models/aflock.mdl");
-	SET_MODEL(ENT(pev), "models/boid.mdl");
+	if ( !SetupModel() )
+		SET_MODEL( ENT( pev ), "models/boid.mdl" );
 
 //	UTIL_SetSize(pev, Vector(0,0,0), Vector(0,0,0));
 	UTIL_SetSize(pev, Vector(-5,-5,0), Vector(5,5,2));

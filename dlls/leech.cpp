@@ -35,7 +35,7 @@
 //
 
 
-#include	"float.h"
+#include <cmath>
 #include	"extdll.h"
 #include	"util.h"
 #include	"cbase.h"
@@ -97,6 +97,22 @@ public:
 
 	void SetObjectCollisionBox( void )
 	{
+		if ( m_fCustomModel && !( pev->spawnflags & SF_MONSTER_NO_MODEL_BOX ) )
+		{
+			Vector mins, maxs;
+			// Keep the fixed box if the model lacks a usable second sequence.
+			if ( ExtractBbox( 1, mins, maxs ) &&
+			     std::isfinite( mins.x ) && std::isfinite( mins.y ) && std::isfinite( mins.z ) &&
+			     std::isfinite( maxs.x ) && std::isfinite( maxs.y ) && std::isfinite( maxs.z ) &&
+			     mins.x < maxs.x && mins.y < maxs.y && mins.z < maxs.z && maxs.z > 0 )
+			{
+				mins.z = 0;
+				pev->absmin = pev->origin + mins;
+				pev->absmax = pev->origin + maxs;
+				return;
+			}
+		}
+
 		pev->absmin = pev->origin + Vector(-8,-8,0);
 		pev->absmax = pev->origin + Vector(8,8,2);
 	}

@@ -532,7 +532,7 @@ void CBaseButton::Spawn( )
 	pev->solid		= SOLID_BSP;
 	SET_MODEL(ENT(pev), STRING(pev->model));
 	
-	if (pev->speed == 0)
+	if ( pev->speed <= 0 )
 		pev->speed = 40;
 
 	if (pev->health > 0)

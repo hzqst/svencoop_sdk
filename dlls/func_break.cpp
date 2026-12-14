@@ -243,7 +243,7 @@ void *CBreakable::GetKeyValue( const char *name, entvartype_s &type )
 	if ( FStrEq( name, "displayname" ) )
 	{
 		type = VAR_STRING;
-		return &pev->message;
+		return &pev->netname;
 	}
 
 	return CBaseEntity::GetKeyValue( name, type );
@@ -337,7 +337,7 @@ void CBreakable::KeyValue( KeyValueData* pkvd )
 			m_instantBreakWeapon = 1;
 	}
 	else if ( FStrEq( pkvd->szKeyName, "displayname" ) )
-		pev->message = AllocStringLocal( pkvd->szValue );
+		pev->netname = AllocStringLocal( pkvd->szValue );
 	else if ( FStrEq( pkvd->szKeyName, "classify" ) )
 		SetClassificationSpecial( atoi( pkvd->szValue ), true );
 	else
@@ -386,8 +386,8 @@ void CBreakable::Spawn( void )
 	pev->angles.y	= 0;
 	pev->max_health = pev->health;
 
-	if ( !pev->message )
-		pev->message = MAKE_STRING( "Breakable" );
+	if ( !pev->netname )
+		pev->netname = MAKE_STRING( "Breakable" );
 
 	if ( ( pev->spawnflags & SF_BREAK_REPAIRABLE ) && m_iClassSelection == CLASS_NONE )
 	{

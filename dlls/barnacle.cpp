@@ -152,10 +152,15 @@ void CBarnacle :: Spawn()
 	pev->takedamage		= DAMAGE_AIM;
 	m_bloodColor		= BLOOD_COLOR_RED;
 	pev->effects		= EF_INVLIGHT; // take light from the ceiling 
+	if ( !pev->scale )
+		pev->scale = 1;
 	if ( !pev->health )
 		pev->health			= sk_barnacle_health.value;
+	pev->max_health		= pev->health;
+	pev->view_ofs		= Vector( 0, 0, -32 );
 	m_flFieldOfView		= 0.5;// indicates the width of this monster's forward view cone ( as a dotproduct result )
 	m_MonsterState		= MONSTERSTATE_NONE;
+	m_afMoveShootCap	= 0;
 	m_flNextAttack		= 0;
 	m_flVictimStartHealth = 0;
 	m_cGibs				= 0;
@@ -166,6 +171,9 @@ void CBarnacle :: Spawn()
 	InitBoneControllers();
 
 	SetActivity ( ACT_IDLE );
+
+	if ( !m_FormattedName )
+		m_FormattedName = MAKE_STRING( "Barnacle" );
 
 	SetThink ( &CBarnacle::BarnacleThink );
 	pev->nextthink = gpGlobals->time + 0.1;

@@ -296,7 +296,7 @@ void CHeadCrab :: Spawn()
 		else
 			SET_MODEL(ENT(pev), "models/headcrab.mdl");
 	}
-	UTIL_SetSize(pev, Vector(-12, -12, 0), Vector(12, 12, 24));
+	UTIL_SetSize(pev, Vector(-12, -12, 0), Vector(12, 12, 20));
 
 	pev->solid			= SOLID_SLIDEBOX;
 	pev->movetype		= MOVETYPE_STEP;

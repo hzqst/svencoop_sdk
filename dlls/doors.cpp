@@ -1274,7 +1274,7 @@ int CBaseDoor::DoorActivate( )
 	if (!UTIL_IsMasterTriggered(m_sMaster, m_hActivator))
 		return 0;
 
-	pev->framerate = 1;
+	pev->frame = 1;
 
 	if (FBitSet(pev->spawnflags, SF_DOOR_NO_AUTO_RETURN) && m_toggle_state == TS_AT_TOP)
 	{// door should close
@@ -1307,7 +1307,7 @@ extern Vector VecBModelOrigin( entvars_t* pevBModel );
 //
 void CBaseDoor::DoorGoUp( void )
 {
-	pev->framerate = 1;
+	pev->frame = 1;
 
 	// emit door moving and stop sounds on CHAN_STATIC so that the multicast doesn't
 	// filter them out and leave a client stuck with looping door sounds!
@@ -1370,7 +1370,7 @@ void CBaseDoor::DoorGoUp( void )
 void CBaseDoor::DoorHitTop( void )
 {
 	CheckDoorFriends();
-	pev->framerate = 0;
+	pev->frame = 0;
 
 	if ( !FBitSet( pev->spawnflags, SF_DOOR_SILENT ) )
 	{
@@ -1421,7 +1421,7 @@ void CBaseDoor::DoorGoDown( void )
 		EMIT_SOUND_DYN( edict(), CHAN_STATIC, STRING(pev->noiseMoving), 1, ATTN_NORM,
 		                0, PITCH_NORM, 0, false, g_vecZero );
 
-	pev->framerate = 1;
+	pev->frame = 1;
 	m_toggle_state = TS_GOING_DOWN;
 
 	SetMoveDone( &CBaseDoor::DoorHitBottom );
@@ -1445,7 +1445,7 @@ void CBaseDoor::DoorGoDown( void )
 void CBaseDoor::DoorHitBottom( void )
 {
 	CheckDoorFriends();
-	pev->framerate = 0;
+	pev->frame = 0;
 
 	if ( !FBitSet( pev->spawnflags, SF_DOOR_SILENT ) )
 	{

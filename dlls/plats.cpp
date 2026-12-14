@@ -1203,6 +1203,7 @@ void CFuncTrackTrain :: StopSound()
 	}
 
 	m_soundPlaying = 0;
+	m_flLastSoundSpeed = 0;
 }
 
 void CFuncTrackTrain :: UpdateSound()

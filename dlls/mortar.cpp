@@ -27,6 +27,7 @@
 #include "weapons.h"
 #include "decals.h"
 #include "soundent.h"
+#include "game.h"
 
 class CFuncMortarField : public CBaseToggle
 {
@@ -209,7 +210,7 @@ void CMortar::Spawn( )
 	pev->movetype	= MOVETYPE_NONE;
 	pev->solid		= SOLID_NOT;
 
-	pev->dmg		= 200;
+	pev->dmg		= sk_mortar.value;
 
 	SetThink( &CMortar::MortarExplode );
 	pev->nextthink = 0;

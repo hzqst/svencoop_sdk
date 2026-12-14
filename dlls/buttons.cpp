@@ -254,7 +254,7 @@ void CMultiSource::Register(void)
 
 	pentTarget = FIND_ENTITY_BY_STRING(NULL, "target", STRING(pev->targetname));
 
-	while (!FNullEnt(pentTarget) && (m_iTotal < MS_MAX_TARGETS))
+	while ( pentTarget && !pentTarget->free && !FNullEnt( pentTarget ) && m_iTotal < MS_MAX_TARGETS )
 	{
 		CBaseEntity *pTarget = CBaseEntity::Instance(pentTarget);
 		if ( pTarget )
@@ -264,7 +264,7 @@ void CMultiSource::Register(void)
 	}
 
 	pentTarget = FIND_ENTITY_BY_STRING(NULL, "classname", "multi_manager");
-	while (!FNullEnt(pentTarget) && (m_iTotal < MS_MAX_TARGETS))
+	while ( pentTarget && !pentTarget->free && !FNullEnt( pentTarget ) && m_iTotal < MS_MAX_TARGETS )
 	{
 		CBaseEntity *pTarget = CBaseEntity::Instance(pentTarget);
 		if ( pTarget && pTarget->HasTarget(pev->targetname) )

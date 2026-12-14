@@ -1848,7 +1848,10 @@ void CFuncTrackChange :: Precache( void )
 	CFuncPlatRot::Precache();
 
 	// Can't trigger sound
-	PrecacheSound_Intercept( this, "buttons/button11.wav" );
+	if ( !pev->noise2 )
+		pev->noise2 = MAKE_STRING( "buttons/button11.wav" );
+
+	PrecacheSound_Intercept( this, STRING( pev->noise2 ) );
 }
 
 
@@ -2102,7 +2105,7 @@ void CFuncTrackChange :: Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE
 	if ( m_code == TRAIN_BLOCKING )
 	{
 		// Play alarm and return
-		EMIT_SOUND(ENT(pev), CHAN_VOICE, "buttons/button11.wav", 1, ATTN_NORM);
+		EMIT_SOUND( ENT( pev ), CHAN_VOICE, STRING( pev->noise2 ), 1, ATTN_NORM );
 		return;
 	}
 

@@ -319,11 +319,13 @@ void CPlatTrigger :: SpawnInsideTrigger( CFuncPlat *pPlatform )
 	pev->solid		= SOLID_TRIGGER;
 	pev->movetype	= MOVETYPE_NONE;
 	pev->origin = pPlatform->pev->origin;
+	// Precache can recreate this trigger while the restored platform is between stops.
+	pev->origin.z = pPlatform->m_vecPosition1.z;
 
 	// Establish the trigger field's size
 	Vector vecTMin = m_pPlatform->pev->mins + Vector ( 25 , 25 , 0 );
 	Vector vecTMax = m_pPlatform->pev->maxs + Vector ( 25 , 25 , 8 );
-	// The trigger starts at position 1. Cover the platform surface at both ends of its travel.
+	// Cover the platform surface at both ends of its travel.
 	const float travel = pPlatform->m_vecPosition2.z - pPlatform->m_vecPosition1.z;
 	vecTMin.z = pPlatform->pev->maxs.z + V_min( travel, 0.0f );
 	vecTMax.z += V_max( travel, 0.0f );

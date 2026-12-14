@@ -369,7 +369,7 @@ void CSqkNest::StartTask( Task_t *task )
 			UTIL_MakeVectors( pev->angles );
 
 			Vector forward = gpGlobals->v_forward;
-			Vector right = gpGlobals->v_right;
+			Vector up = gpGlobals->v_up;
 			Vector start = GetGunPosition();
 			Vector goal = start + forward * 10000;
 			Vector end = g_vecZero;
@@ -390,7 +390,7 @@ void CSqkNest::StartTask( Task_t *task )
 					goal = start - forward * 10000;
 				else
 				{
-					Vector normal = CrossProduct( CrossProduct( trace.vecPlaneNormal, right ), right );
+					Vector normal = CrossProduct( CrossProduct( trace.vecPlaneNormal, up ), up );
 
 					goal = trace.vecEndPos + ( forward - normal * ( DotProduct( forward, normal ) * 2 ) ) * 10000;
 				}

@@ -506,19 +506,18 @@ void CBaseButton::RecalculateVectors( void )
 	CBaseToggle::RecalculateVectors();
 }
 
+static void PrecacheButtonSound( CBaseEntity *button, int sound )
+{
+	PrecacheEntitySoundList( button );
+	if ( !button->pev->noise )
+		button->pev->noise = ALLOC_STRING( ButtonSound( sound ) );
+
+	PrecacheSound_Intercept( button, STRING( button->pev->noise ) );
+}
+
 void CBaseButton::Spawn( )
-{ 
-	const char  *pszSound;
-
-	//----------------------------------------------------
-	//determine sounds for buttons
-	//a sound of 0 should not make a sound
-	//----------------------------------------------------
-	pszSound = ButtonSound( m_sounds );
-	PrecacheEntitySoundList( this );
-	PrecacheSound_Intercept( this, pszSound );
-	pev->noise = ALLOC_STRING(pszSound);
-
+{
+	PrecacheButtonSound( this, m_sounds );
 	Precache();
 
 	if ( FBitSet ( pev->spawnflags, SF_BUTTON_SPARK_IF_OFF ) )// this button should spark in OFF state
@@ -903,15 +902,7 @@ void CRotButton::RecalculateVectors( void )
 
 void CRotButton::Spawn( void )
 {
-	const char *pszSound;
-	//----------------------------------------------------
-	//determine sounds for buttons
-	//a sound of 0 should not make a sound
-	//----------------------------------------------------
-	pszSound = ButtonSound( m_sounds );
-	PrecacheEntitySoundList( this );
-	PrecacheSound_Intercept( this, pszSound );
-	pev->noise = ALLOC_STRING(pszSound);
+	PrecacheButtonSound( this, m_sounds );
 
 	// set the axis of rotation
 	CBaseToggle::AxisDir( pev );
@@ -1057,10 +1048,7 @@ void CMomentaryRotButton::Spawn( void )
 	UTIL_SetOrigin(pev, pev->origin);
 	SET_MODEL(ENT(pev), STRING(pev->model) );
 
-	const char *pszSound = ButtonSound( m_sounds );
-	PrecacheEntitySoundList( this );
-	PrecacheSound_Intercept( this, pszSound );
-	pev->noise = ALLOC_STRING(pszSound);
+	PrecacheButtonSound( this, m_sounds );
 	m_lastUsed = 0;
 }
 

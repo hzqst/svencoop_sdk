@@ -6550,6 +6550,10 @@ void CDeadHEV :: Spawn( void )
 #define STRIP_AFFECT_ALL_BUT_ACTIVATOR	2
 
 #define SF_STRIP_REMOVE_SUIT		1
+#define SF_STRIP_REMOVE_LONGJUMP	2
+
+#define STRIP_LIST_INCLUSIVE		0
+#define STRIP_LIST_EXCLUSIVE		1
 
 class CStripWeapons : public CPointEntity
 {
@@ -6560,9 +6564,64 @@ public:
 	int		m_iAffected;
 
 private:
+	void StripPlayer( CBasePlayer *player ) const;
+	bool IsListed( const char *classname ) const;
+
+	string_t m_iszWeaponsList = iStringNull;
+	int m_iWeaponsListMode = STRIP_LIST_INCLUSIVE;
 };
 
 LINK_ENTITY_TO_CLASS( player_weaponstrip, CStripWeapons );
+
+bool CStripWeapons::IsListed( const char *classname ) const
+{
+	const size_t length = strlen( classname );
+	const char *entry = STRING( m_iszWeaponsList );
+
+	while ( *entry )
+	{
+		entry += strspn( entry, " \t" );
+		const char *separator = entry + strcspn( entry, ";" );
+		const char *end = separator;
+		while ( end > entry && ( end[-1] == ' ' || end[-1] == '\t' ) )
+			--end;
+
+		if ( (size_t) ( end - entry ) == length && !strncmp( entry, classname, length ) )
+			return true;
+
+		entry = *separator ? separator + 1 : separator;
+	}
+
+	return false;
+}
+
+void CStripWeapons::StripPlayer( CBasePlayer *player ) const
+{
+	if ( !m_iszWeaponsList || !*STRING( m_iszWeaponsList ) )
+	{
+		player->RemoveAllItems( ( pev->spawnflags & SF_STRIP_REMOVE_SUIT ) != 0,
+		                        ( pev->spawnflags & SF_STRIP_REMOVE_LONGJUMP ) != 0 );
+		return;
+	}
+
+	if ( m_iWeaponsListMode != STRIP_LIST_INCLUSIVE && m_iWeaponsListMode != STRIP_LIST_EXCLUSIVE )
+		return;
+
+	for ( int slot = 0; slot < MAX_ITEM_TYPES; ++slot )
+	{
+		CBasePlayerItem *item = ValidPlayerInventoryItem( player->m_rgpPlayerItems[slot] );
+		while ( item )
+		{
+			CEntityHandle<CBasePlayerItem> next = item->m_pNext;
+			if ( IsPlayerOwnedInventoryItem( player, item ) &&
+			     IsListed( STRING( item->pev->classname ) ) == ( m_iWeaponsListMode == STRIP_LIST_INCLUSIVE ) &&
+			     player->RemovePlayerItem( item ) )
+				item->Kill();
+
+			item = ValidPlayerInventoryItem( next );
+		}
+	}
+}
 
 void CStripWeapons :: Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
 {
@@ -6577,8 +6636,6 @@ void CStripWeapons :: Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TY
 		pPlayer = (CBasePlayer *)CBaseEntity::Instance( g_engfuncs.pfnPEntityOfEntIndex( 1 ) );
 	}
 
-	BOOL fRemoveSuit = ( pev->spawnflags & SF_STRIP_REMOVE_SUIT ) != 0;
-
 	if ( m_iAffected == STRIP_AFFECT_ALL || m_iAffected == STRIP_AFFECT_ALL_BUT_ACTIVATOR )
 	{
 		for ( int i = 1; i <= gpGlobals->maxClients; i++ )
@@ -6586,13 +6643,13 @@ void CStripWeapons :: Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TY
 			CBasePlayer *pOther = (CBasePlayer *) UTIL_PlayerByIndex( i );
 
 			if ( pOther && ( m_iAffected == STRIP_AFFECT_ALL || pOther != pPlayer ) )
-				pOther->RemoveAllItems( fRemoveSuit );
+				StripPlayer( pOther );
 		}
 	}
 	else if ( m_iAffected == STRIP_AFFECT_ACTIVATOR && pPlayer )
 	{
-		pPlayer->RemoveAllItems( fRemoveSuit );
-}
+		StripPlayer( pPlayer );
+	}
 }
 
 void CStripWeapons::KeyValue( KeyValueData *pkvd )
@@ -6600,6 +6657,16 @@ void CStripWeapons::KeyValue( KeyValueData *pkvd )
 	if ( FStrEq( pkvd->szKeyName, "m_iAffected" ) )
 	{
 		m_iAffected = atoi( pkvd->szValue );
+		pkvd->fHandled = TRUE;
+	}
+	else if ( FStrEq( pkvd->szKeyName, "weapons_list" ) )
+	{
+		m_iszWeaponsList = AllocStringLocal( pkvd->szValue );
+		pkvd->fHandled = TRUE;
+	}
+	else if ( FStrEq( pkvd->szKeyName, "weapons_list_mode" ) )
+	{
+		m_iWeaponsListMode = atoi( pkvd->szValue );
 		pkvd->fHandled = TRUE;
 	}
 	else

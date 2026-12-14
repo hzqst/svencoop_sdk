@@ -30,6 +30,7 @@ CTriggerLookat::CTriggerLookat()
 
 CTriggerLookat::~CTriggerLookat()
 {
+	ClearTargets();
 }
 
 void CTriggerLookat::Spawn( void )
@@ -37,7 +38,7 @@ void CTriggerLookat::Spawn( void )
 	if ( pev->spawnflags & SF_LOOKAT_START_ON )
 		m_bActive = true;
 
-	m_pTargets = NULL;
+	ClearTargets();
 	m_hLookTarget = EHANDLE();
 	m_flLastSearch = 0;
 
@@ -64,39 +65,40 @@ void CTriggerLookat::Use( CBaseEntity *activator, CBaseEntity *caller, USE_TYPE 
 	}
 }
 
+void CTriggerLookat::ClearTargets( void )
+{
+	while ( m_pTargets )
+	{
+		TargetNode *node = m_pTargets;
+		m_pTargets = node->next;
+		delete node;
+	}
+}
+
 void CTriggerLookat::FindTargets( void )
 {
-	TargetNode *node = m_pTargets;
+	ClearTargets();
+	if ( !pev->target )
+		return;
 
-	while ( node )
-	{
-		TargetNode *next = node->next;
-
-		delete node;
-		node = next;
-	}
-
-	TargetNode *targets = NULL;
 	CBaseEntity *target = NULL;
 
 	while ( ( target = UTIL_FindEntityByTargetname( target, STRING( pev->target ) ) ) != NULL )
 	{
-		node = new TargetNode;
+		TargetNode *node = new TargetNode;
 		LookatSetHandle( node->entity, target );
-		node->next = targets;
-		targets = node;
+		node->next = m_pTargets;
+		m_pTargets = node;
 	}
-
-	// Both original versions build this local chain without assigning m_pTargets
 }
 
 void CTriggerLookat::Think( void )
 {
 	CBaseEntity *lookTarget = LookatHandleEntity( m_hLookTarget );
 
-	if ( !lookTarget )
+	if ( !lookTarget && pev->message )
 	{
-		LookatSetHandle( m_hLookTarget, UTIL_FindEntityByTargetname( NULL, STRING( pev->netname ) ) );
+		LookatSetHandle( m_hLookTarget, UTIL_FindEntityByTargetname( NULL, STRING( pev->message ) ) );
 		lookTarget = LookatHandleEntity( m_hLookTarget );
 	}
 
@@ -113,7 +115,13 @@ void CTriggerLookat::Think( void )
 			CBaseEntity *target = LookatHandleEntity( node->entity );
 
 			if ( target )
+			{
+				lookTarget = LookatHandleEntity( m_hLookTarget );
+				if ( !lookTarget )
+					break;
+
 				target->pev->angles = UTIL_VecToAngles( lookTarget->pev->origin - target->pev->origin ) + pev->angles;
+			}
 			else
 				m_flLastSearch = 0;
 		}

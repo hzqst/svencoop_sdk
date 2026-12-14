@@ -2205,7 +2205,7 @@ void CFuncTrackAuto :: Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_T
 {
 	CPathTrack *pTarget;
 
-	if ( !UseEnabled() )
+	if ( !pActivator || !UseEnabled() || !m_hTrain )
 		return;
 
 	if ( m_toggle_state == TS_AT_TOP )

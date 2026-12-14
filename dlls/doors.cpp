@@ -57,6 +57,7 @@ TYPEDESCRIPTION CBaseDoor::m_SaveData[] =
 	DEFINE_FIELD( CBaseDoor, m_iszGibModel, FIELD_STRING ),
 	DEFINE_FIELD( CBaseDoor, m_iszSpawnObject, FIELD_STRING ),
 	DEFINE_FIELD( CBaseDoor, m_instantBreakWeapon, FIELD_INTEGER ),
+	DEFINE_FIELD( CBaseDoor, m_flActivateFinished, FIELD_TIME ),
 };
 
 IMPLEMENT_SAVERESTORE( CBaseDoor, CBaseToggle );
@@ -1040,7 +1041,7 @@ void CBaseDoor::Spawn( )
 	if (pev->speed == 0)
 		pev->speed = 100;
 
-	m_flTWidth = 0;
+	m_flActivateFinished = 0;
 	RecalculateVectors();
 	ASSERTSZ(m_vecPosition1 != m_vecPosition2, "door start/end positions are equal");
 	if ( FBitSet (pev->spawnflags, SF_DOOR_START_OPEN) )
@@ -1477,7 +1478,7 @@ void CBaseDoor::DoorHitBottom( void )
 
 void CBaseDoor::Blocked( CBaseEntity *pOther )
 {
-	if ( !BlockedByEntity( pOther, pev->dmg ) || m_flTWidth > gpGlobals->time )
+	if ( !BlockedByEntity( pOther, pev->dmg ) || m_flActivateFinished > gpGlobals->time )
 		return;
 
 	// if a door has a negative wait, it would never come back if blocked,
@@ -1485,7 +1486,7 @@ void CBaseDoor::Blocked( CBaseEntity *pOther )
 
 	if (m_flWait >= 0)
 	{
-		m_flTWidth = gpGlobals->time + 0.2f;
+		m_flActivateFinished = gpGlobals->time + 0.2f;
 
 		if ( !FBitSet( pev->spawnflags, SF_DOOR_SILENT ) && ( pev->noiseMoving || m_bMoveSnd ) )
 			EMIT_SOUND_DYN( edict(), CHAN_STATIC, STRING( pev->noiseMoving ), 0, 0, SND_STOP, PITCH_NORM, 0, false, g_vecZero );
@@ -1539,7 +1540,7 @@ void CBaseDoor::Blocked( CBaseEntity *pOther )
 						else if ( pDoor->m_toggle_state == TS_GOING_UP )
 			pDoor->DoorGoDown();
 
-		pDoor->m_flTWidth = gpGlobals->time + 0.2f;
+		pDoor->m_flActivateFinished = gpGlobals->time + 0.2f;
 	}
 }
 
@@ -1839,6 +1840,7 @@ void CRotDoor::Spawn( void )
 	if (pev->speed == 0)
 		pev->speed = 100;
 
+	m_flActivateFinished = 0;
 	RecalculateVectors();
 
 	ASSERTSZ( m_vecAngle1 != m_vecAngle2, "rotating door start/end positions are equal" );

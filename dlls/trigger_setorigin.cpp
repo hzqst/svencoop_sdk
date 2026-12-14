@@ -163,6 +163,19 @@ void CTriggerSetOrigin::CopyAngles( CBaseEntity *target, CBaseEntity *source, bo
 	}
 }
 
+static bool TeleportSetOriginTarget( CBaseEntity *target, const Vector &origin, const Vector &angles )
+{
+	EHANDLE handle;
+	SetOriginStoreHandle( handle, target );
+
+	target->Teleport( origin, angles );
+	if ( SetOriginHandleEntity( handle ) != target || !target->pev )
+		return false;
+
+	target->OnSetOriginByMap();
+	return SetOriginHandleEntity( handle ) == target && target->pev;
+}
+
 void CTriggerSetOrigin::SetupEntities( void )
 {
 	EHANDLE previousSource = m_hSource;
@@ -207,8 +220,9 @@ void CTriggerSetOrigin::SetupEntities( void )
 
 		if ( !SetOriginValidEntity( source ) )
 		{
-			target->Teleport( target->pev->origin + m_vecOffset, target->pev->angles + m_vecAngleOffset );
-			target->OnSetOriginByMap();
+			// The next search needs the current target as its cursor.
+			if ( !TeleportSetOriginTarget( target, target->pev->origin + m_vecOffset, target->pev->angles + m_vecAngleOffset ) )
+				break;
 			continue;
 		}
 
@@ -230,8 +244,12 @@ void CTriggerSetOrigin::SetupEntities( void )
 			CopyAngles( target, source, false );
 			target->pev->origin = origin + m_vecOffset;
 			target->pev->angles = target->pev->angles + m_vecAngleOffset;
-			target->Teleport( target->pev->origin, target->pev->angles );
-			target->OnSetOriginByMap();
+			if ( !TeleportSetOriginTarget( target, target->pev->origin, target->pev->angles ) )
+				break;
+
+			source = SetOriginHandleEntity( m_hSource );
+			if ( !SetOriginValidEntity( source ) )
+				continue;
 		}
 
 		SetOriginStoreHandle( m_hEntities[m_iKnownCount], target );
@@ -326,9 +344,8 @@ void CTriggerSetOrigin::UpdateKnownEntities( void )
 		target->pev->angles = target->pev->angles + m_vecAngleOffset;
 		target->pev->groundentity = NULL;
 		target->pev->flags &= ~FL_ONGROUND;
-		target->Teleport( target->pev->origin, target->pev->angles );
-		target->OnSetOriginByMap();
-		updated = true;
+		if ( TeleportSetOriginTarget( target, target->pev->origin, target->pev->angles ) )
+			updated = true;
 	}
 
 	if ( !updated )

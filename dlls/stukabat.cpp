@@ -129,8 +129,8 @@ void CStukabat::Spawn( void )
 {
 	Precache();
 
-	if ( !m_fCustomModel )
-		UTIL_SetModel( this, "models/stukabat.mdl" );
+	if ( !SetupModel() )
+		SET_MODEL( edict(), "models/stukabat.mdl" );
 
 	UTIL_SetSize( pev, Vector( -12, -12, 0 ), Vector( 12, 12, 24 ) );
 

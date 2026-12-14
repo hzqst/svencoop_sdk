@@ -844,7 +844,7 @@ void CBaseButton::ButtonBackHome( void )
 		{
 			pentTarget = FIND_ENTITY_BY_TARGETNAME(pentTarget, STRING(pev->target));
 
-			if (FNullEnt(pentTarget))
+			if ( !pentTarget || pentTarget->free || FNullEnt( pentTarget ) )
 				break;
 
 			if (!FClassnameIs(pentTarget, "multisource"))
@@ -1109,7 +1109,7 @@ void CMomentaryRotButton::UpdateAllButtons( float value, int start )
 	{
 
 		pentTarget = FIND_ENTITY_BY_STRING(pentTarget, "target", STRING(pev->target));
-		if (FNullEnt(pentTarget))
+		if ( !pentTarget || pentTarget->free || FNullEnt( pentTarget ) )
 			break;
 
 		if ( FClassnameIs( VARS(pentTarget), "momentary_rot_button" ) )
@@ -1138,7 +1138,7 @@ void StopTargetDoorSounds( CBaseEntity *pButton, bool fArrived )
 	{
 		pentTarget = FIND_ENTITY_BY_TARGETNAME( pentTarget, STRING( pButton->pev->target ) );
 
-		if ( FNullEnt( pentTarget ) )
+		if ( !pentTarget || pentTarget->free || FNullEnt( pentTarget ) )
 			break;
 
 		CBaseEntity *pEntity = CBaseEntity::Instance( pentTarget );
@@ -1207,7 +1207,7 @@ void CMomentaryRotButton::UpdateTarget( float value )
 		for (;;)
 		{
 			pentTarget = FIND_ENTITY_BY_TARGETNAME(pentTarget, STRING(pev->target));
-			if (FNullEnt(pentTarget))
+			if ( !pentTarget || pentTarget->free || FNullEnt( pentTarget ) )
 				break;
 			CBaseEntity *pEntity = CBaseEntity::Instance(pentTarget);
 			if ( pEntity )

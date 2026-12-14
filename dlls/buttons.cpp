@@ -524,7 +524,7 @@ void CBaseButton::Spawn( )
 	if ( FBitSet ( pev->spawnflags, SF_BUTTON_SPARK_IF_OFF ) )// this button should spark in OFF state
 	{
 		SetThink ( &CBaseButton::ButtonSpark );
-		pev->nextthink = gpGlobals->time + 0.5;// no hurry, make sure everything else spawns
+		pev->nextthink = pev->ltime + 0.5;// no hurry, make sure everything else spawns
 	}
 
 	SetMovedir(pev);
@@ -636,7 +636,7 @@ void DoSpark(entvars_t *pev, const Vector &location )
 void CBaseButton::ButtonSpark ( void )
 {
 	SetThink ( &CBaseButton::ButtonSpark );
-	pev->nextthink = gpGlobals->time + ( 0.1 + RANDOM_FLOAT ( 0, 1.5 ) );// spark again at random interval
+	pev->nextthink = pev->ltime + ( 0.1 + RANDOM_FLOAT ( 0, 1.5 ) );// spark again at random interval
 
 	DoSpark( pev, pev->mins );
 }
@@ -870,7 +870,7 @@ void CBaseButton::ButtonBackHome( void )
 	if ( FBitSet ( pev->spawnflags, SF_BUTTON_SPARK_IF_OFF ) )
 	{
 		SetThink ( &CBaseButton::ButtonSpark );
-		pev->nextthink = gpGlobals->time + 0.5;// no hurry.
+		pev->nextthink = pev->ltime + 0.5;// no hurry.
 	}
 }
 

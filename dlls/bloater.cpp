@@ -218,7 +218,7 @@ void CBloater :: Spawn()
 //=========================================================
 void CBloater :: Precache()
 {
-	PRECACHE_MODEL("models/floater.mdl");
+	PrecacheModel_Intercept( this, "models/floater.mdl" );
 
 	if ( !m_FormattedName )
 		m_FormattedName = MAKE_STRING( "Bloater" );

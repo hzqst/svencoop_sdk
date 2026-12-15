@@ -114,7 +114,7 @@ void CShockRoach::Spawn( void )
 	Precache();
 
 	if ( !SetupModel() )
-		UTIL_SetModel( this, "models/w_shock_rifle.mdl" );
+		SET_MODEL( edict(), "models/w_shock_rifle.mdl" );
 
 	UTIL_SetSize( pev, Vector( -12, -12, 0 ), Vector( 12, 12, 24 ) );
 
@@ -348,17 +348,14 @@ void CShockRoach::RunTask( Task_t *task )
 	case TASK_RANGE_ATTACK2:
 		if ( m_fSequenceFinished )
 		{
-			if ( !HasConditions( bits_COND_TASK_FAILED ) )
-				TaskComplete();
-
+			TaskComplete();
 			SetTouch( NULL );
 			m_IdealActivity = ACT_IDLE;
 		}
 		break;
 
 	case TASK_SHOCKROACH_WAIT_FOR_LAND:
-		if ( ( pev->groundentity || ( pev->flags & FL_ONGROUND ) )
-		     && !HasConditions( bits_COND_TASK_FAILED ) )
+		if ( pev->groundentity || ( pev->flags & FL_ONGROUND ) )
 			TaskComplete();
 		break;
 

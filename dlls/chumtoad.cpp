@@ -5,6 +5,7 @@
 #include "schedule.h"
 #include "soundent.h"
 #include "user_messages.h"
+#include "server_support.h"
 
 enum
 {
@@ -73,7 +74,7 @@ void CChumtoad::Spawn( void )
 	Precache();
 
 	if ( !SetupModel() )
-		UTIL_SetModel( this, "models/chumtoad.mdl" );
+		SetModel_Intercept( ENT( pev ), "models/chumtoad.mdl" );
 
 	UTIL_SetSize( pev, Vector( -8, -8, 0 ), Vector( 8, 8, 12 ) );
 	pev->solid = SOLID_SLIDEBOX;
@@ -103,7 +104,7 @@ void CChumtoad::Spawn( void )
 		{
 			char name[128];
 
-			snprintf( name, sizeof( name ), "%s's Chumtoad", STRING( m_hChumtoadOwner->pev->netname ) );
+			UTIL_FormatString( name, sizeof( name ), "%s's Chumtoad", STRING( m_hChumtoadOwner->pev->netname ) );
 			m_FormattedName = AllocStringLocal( name );
 		}
 		else

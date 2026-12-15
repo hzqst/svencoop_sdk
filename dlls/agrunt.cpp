@@ -180,7 +180,7 @@ int CAGrunt::IRelationship ( CBaseEntity *pTarget, bool ignoreNoTarget )
 		return R_NM;
 	}
 
-	return CSquadMonster :: IRelationship( pTarget, ignoreNoTarget );
+	return CSquadMonster :: IRelationship( pTarget, false );
 }
 
 //=========================================================
@@ -635,7 +635,7 @@ void CAGrunt :: Spawn( void )
 	m_flNextGrenadeCheck = gpGlobals->time + 1;
 
 	if ( !m_FormattedName )
-		m_FormattedName = AllocStringLocal( "Alien Grunt" );
+		m_FormattedName = MAKE_STRING( "Alien Grunt" );
 
 	MonsterInit();
 
@@ -1025,8 +1025,7 @@ BOOL CAGrunt::CheckRangeAttack1_Move( float flDot, float flDist )
 	UTIL_MakeVectors( pev->angles );
 	GetAttachment( 0, position, angles );
 
-	// The moving check shifts the attachment components by one float
-	Vector start = Vector( 0, position.x, position.y ) - gpGlobals->v_forward * 24;
+	Vector start = position - gpGlobals->v_forward * 24;
 
 	UTIL_TraceLine( start, m_hEnemy->BodyTarget( position ), dont_ignore_monsters, edict(), &trace );
 	return trace.flFraction == 1.0f || trace.pHit == m_hEnemy->edict();
@@ -1060,8 +1059,8 @@ BOOL CAGrunt::CheckRangeAttack2( float flDot, float flDist )
 	{
 		if ( m_hEnemy->IsBSPModel() )
 		{
-			target.x = m_hEnemy->Center().x;
 			target.y = m_hEnemy->Center().y;
+			target.x = m_hEnemy->Center().x;
 		}
 		else
 		{
@@ -1349,9 +1348,7 @@ Schedule_t* CAGrunt :: GetScheduleOfType ( int Type )
 			UTIL_MakeVectors( pev->angles );
 			GetAttachment( 0, position, angles );
 
-			Vector start( 0, position.x, position.y );
-
-			UTIL_TraceLine( start, m_hEnemy->BodyTarget( position ), dont_ignore_monsters, edict(), &trace );
+			UTIL_TraceLine( position, m_hEnemy->BodyTarget( position ), dont_ignore_monsters, edict(), &trace );
 
 			if ( trace.flFraction == 1.0f || trace.pHit == m_hEnemy->edict() )
 			{
@@ -1402,7 +1399,25 @@ void CAGrunt::SetupFriendly( void )
 	else
 		model = IsPlayerAlly() ? "models/agruntf.mdl" : "models/agrunt.mdl";
 
-	UTIL_SetModel( this, model );
+	SetModel_Intercept( edict(), model );
+}
+
+void CAGrunt::SetObjectCollisionBox( void )
+{
+	if ( m_fCustomModel && !( pev->spawnflags & SF_MONSTER_NO_MODEL_BOX ) )
+	{
+		Vector mins, maxs;
+
+		ExtractBbox( 1, mins, maxs );
+		mins.z = 0;
+		pev->absmin = pev->origin + mins;
+		pev->absmax = pev->origin + maxs;
+	}
+	else
+	{
+		pev->absmin = pev->origin + Vector( -24, -24, 0 );
+		pev->absmax = pev->origin + Vector( 24, 24, 96 );
+	}
 }
 
 int CAGrunt::TakeDamage( entvars_t *inflictor, entvars_t *attacker, float damage, int damageType )

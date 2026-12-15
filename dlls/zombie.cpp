@@ -219,80 +219,45 @@ void CZombie :: AttackSound( void )
 //=========================================================
 void CZombie :: HandleAnimEvent( MonsterEvent_t *pEvent )
 {
-	switch( pEvent->event )
+	int event = pEvent->event;
+
+	if ( event < ZOMBIE_AE_ATTACK_RIGHT || event > ZOMBIE_AE_ATTACK_BOTH )
 	{
-		case ZOMBIE_AE_ATTACK_RIGHT:
-		{
-			// do stuff for this event.
-	//		ALERT( at_console, "Slash right!\n" );
-			CBaseEntity *pHurt = CheckTraceHullAttack( 70, sk_zombie_dmg_one_slash.value, DMG_SLASH );
-			if ( pHurt )
-			{
-				if ( pHurt->pev->flags & (FL_MONSTER|FL_CLIENT) )
-				{
-					pHurt->pev->punchangle.z = -18;
-					pHurt->pev->punchangle.x = 5;
-					pHurt->pev->velocity = pHurt->pev->velocity - gpGlobals->v_right * 100;
-				}
-				// Play a random attack hit sound
-				EMIT_SOUND_DYN ( ENT(pev), CHAN_WEAPON, pAttackHitSounds[ RANDOM_LONG(0,ARRAYSIZE(pAttackHitSounds)-1) ], 1.0, ATTN_NORM, 0, 100 + RANDOM_LONG(-5,5) );
-			}
-			else // Play a random attack miss sound
-				EMIT_SOUND_DYN ( ENT(pev), CHAN_WEAPON, pAttackMissSounds[ RANDOM_LONG(0,ARRAYSIZE(pAttackMissSounds)-1) ], 1.0, ATTN_NORM, 0, 100 + RANDOM_LONG(-5,5) );
-
-			if (RANDOM_LONG(0,1))
-				AttackSound();
-		}
-		break;
-
-		case ZOMBIE_AE_ATTACK_LEFT:
-		{
-			// do stuff for this event.
-	//		ALERT( at_console, "Slash left!\n" );
-			CBaseEntity *pHurt = CheckTraceHullAttack( 70, sk_zombie_dmg_one_slash.value, DMG_SLASH );
-			if ( pHurt )
-			{
-				if ( pHurt->pev->flags & (FL_MONSTER|FL_CLIENT) )
-				{
-					pHurt->pev->punchangle.z = 18;
-					pHurt->pev->punchangle.x = 5;
-					pHurt->pev->velocity = pHurt->pev->velocity + gpGlobals->v_right * 100;
-				}
-				EMIT_SOUND_DYN ( ENT(pev), CHAN_WEAPON, pAttackHitSounds[ RANDOM_LONG(0,ARRAYSIZE(pAttackHitSounds)-1) ], 1.0, ATTN_NORM, 0, 100 + RANDOM_LONG(-5,5) );
-			}
-			else
-				EMIT_SOUND_DYN ( ENT(pev), CHAN_WEAPON, pAttackMissSounds[ RANDOM_LONG(0,ARRAYSIZE(pAttackMissSounds)-1) ], 1.0, ATTN_NORM, 0, 100 + RANDOM_LONG(-5,5) );
-
-			if (RANDOM_LONG(0,1))
-				AttackSound();
-		}
-		break;
-
-		case ZOMBIE_AE_ATTACK_BOTH:
-		{
-			// do stuff for this event.
-			CBaseEntity *pHurt = CheckTraceHullAttack( 70, sk_zombie_dmg_both_slash.value, DMG_SLASH );
-			if ( pHurt )
-			{
-				if ( pHurt->pev->flags & (FL_MONSTER|FL_CLIENT) )
-				{
-					pHurt->pev->punchangle.x = 5;
-					pHurt->pev->velocity = pHurt->pev->velocity + gpGlobals->v_forward * -100;
-				}
-				EMIT_SOUND_DYN ( ENT(pev), CHAN_WEAPON, pAttackHitSounds[ RANDOM_LONG(0,ARRAYSIZE(pAttackHitSounds)-1) ], 1.0, ATTN_NORM, 0, 100 + RANDOM_LONG(-5,5) );
-			}
-			else
-				EMIT_SOUND_DYN ( ENT(pev), CHAN_WEAPON, pAttackMissSounds[ RANDOM_LONG(0,ARRAYSIZE(pAttackMissSounds)-1) ], 1.0, ATTN_NORM, 0, 100 + RANDOM_LONG(-5,5) );
-
-			if (RANDOM_LONG(0,1))
-				AttackSound();
-		}
-		break;
-
-		default:
-			CBaseMonster::HandleAnimEvent( pEvent );
-			break;
+		CBaseMonster::HandleAnimEvent( pEvent );
+		return;
 	}
+
+	int damage = (int) ( event == ZOMBIE_AE_ATTACK_BOTH ? sk_zombie_dmg_both_slash.value : sk_zombie_dmg_one_slash.value );
+	CBaseEntity *pHurt = CheckTraceHullAttack( 70.0f * pev->scale, damage, DMG_SLASH );
+
+	if ( pHurt && ( ( pHurt->pev->flags & FL_CLIENT )
+		|| ( ( pHurt->pev->flags & FL_MONSTER ) && pHurt->pev->movetype != MOVETYPE_FLY ) ) )
+	{
+		pHurt->pev->punchangle.x = 5;
+
+		if ( event == ZOMBIE_AE_ATTACK_RIGHT )
+		{
+			pHurt->pev->punchangle.z = -18;
+			pHurt->pev->velocity = pHurt->pev->velocity - gpGlobals->v_right * 100;
+		}
+		else if ( event == ZOMBIE_AE_ATTACK_LEFT )
+		{
+			pHurt->pev->punchangle.z = 18;
+			pHurt->pev->velocity = pHurt->pev->velocity + gpGlobals->v_right * 100;
+		}
+		else
+			pHurt->pev->velocity = pHurt->pev->velocity + gpGlobals->v_forward * -100;
+	}
+
+	int pitch = 100 + RANDOM_LONG( -5, 5 );
+	const char *sound = pHurt
+		? pAttackHitSounds[RANDOM_LONG( 0, ARRAYSIZE( pAttackHitSounds ) - 1 )]
+		: pAttackMissSounds[RANDOM_LONG( 0, ARRAYSIZE( pAttackMissSounds ) - 1 )];
+
+	EMIT_SOUND_DYN( ENT( pev ), CHAN_WEAPON, sound, 1.0, ATTN_NORM, 0, pitch );
+
+	if ( RANDOM_LONG( 0, 1 ) )
+		AttackSound();
 }
 
 //=========================================================

@@ -469,50 +469,81 @@ public:
 
 	virtual BOOL CheckRangeAttack1( float flDot, float flDist )
 	{
-		return CheckAttack( "bool CheckRangeAttack1(float, float)", flDot, flDist, &BASE::CheckRangeAttack1 );
+		const char *pszDeclaration = "bool CheckRangeAttack1(float, float)";
+		if ( !this->m_pHandler->MethodExists( pszDeclaration ) )
+			return BASE::CheckRangeAttack1( flDot, flDist );
+
+		return CallScriptAttackCheck( pszDeclaration, flDot, flDist );
 	}
 
 	virtual BOOL CheckRangeAttack1_Move( float flDot, float flDist )
 	{
-		return CheckAttack( "bool CheckRangeAttack1_Move(float, float)", flDot, flDist, &BASE::CheckRangeAttack1_Move );
+		const char *pszDeclaration = "bool CheckRangeAttack1_Move(float, float)";
+		if ( !this->m_pHandler->MethodExists( pszDeclaration ) )
+			return BASE::CheckRangeAttack1_Move( flDot, flDist );
+
+		return CallScriptAttackCheck( pszDeclaration, flDot, flDist );
 	}
 
 	virtual BOOL CheckRangeAttack2( float flDot, float flDist )
 	{
-		return CheckAttack( "bool CheckRangeAttack2(float, float)", flDot, flDist, &BASE::CheckRangeAttack2 );
+		const char *pszDeclaration = "bool CheckRangeAttack2(float, float)";
+		if ( !this->m_pHandler->MethodExists( pszDeclaration ) )
+			return BASE::CheckRangeAttack2( flDot, flDist );
+
+		return CallScriptAttackCheck( pszDeclaration, flDot, flDist );
 	}
 
 	virtual BOOL CheckRangeAttack2_Move( float flDot, float flDist )
 	{
-		return CheckAttack( "bool CheckRangeAttack2_Move(float, float)", flDot, flDist, &BASE::CheckRangeAttack2_Move );
+		const char *pszDeclaration = "bool CheckRangeAttack2_Move(float, float)";
+		if ( !this->m_pHandler->MethodExists( pszDeclaration ) )
+			return BASE::CheckRangeAttack2_Move( flDot, flDist );
+
+		return CallScriptAttackCheck( pszDeclaration, flDot, flDist );
 	}
 
 	virtual BOOL CheckMeleeAttack1( float flDot, float flDist )
 	{
-		return CheckAttack( "bool CheckMeleeAttack1(float, float)", flDot, flDist, &BASE::CheckMeleeAttack1 );
+		const char *pszDeclaration = "bool CheckMeleeAttack1(float, float)";
+		if ( !this->m_pHandler->MethodExists( pszDeclaration ) )
+			return BASE::CheckMeleeAttack1( flDot, flDist );
+
+		return CallScriptAttackCheck( pszDeclaration, flDot, flDist );
 	}
 
 	virtual BOOL CheckMeleeAttack1_Move( float flDot, float flDist )
 	{
-		return CheckAttack( "bool CheckMeleeAttack1_Move(float, float)", flDot, flDist, &BASE::CheckMeleeAttack1_Move );
+		const char *pszDeclaration = "bool CheckMeleeAttack1_Move(float, float)";
+		if ( !this->m_pHandler->MethodExists( pszDeclaration ) )
+			return BASE::CheckMeleeAttack1_Move( flDot, flDist );
+
+		return CallScriptAttackCheck( pszDeclaration, flDot, flDist );
 	}
 
 	virtual BOOL CheckMeleeAttack2( float flDot, float flDist )
 	{
-		return CheckAttack( "bool CheckMeleeAttack2(float, float)", flDot, flDist, &BASE::CheckMeleeAttack2 );
+		const char *pszDeclaration = "bool CheckMeleeAttack2(float, float)";
+		if ( !this->m_pHandler->MethodExists( pszDeclaration ) )
+			return BASE::CheckMeleeAttack2( flDot, flDist );
+
+		return CallScriptAttackCheck( pszDeclaration, flDot, flDist );
 	}
 
 	virtual BOOL CheckMeleeAttack2_Move( float flDot, float flDist )
 	{
-		return CheckAttack( "bool CheckMeleeAttack2_Move(float, float)", flDot, flDist, &BASE::CheckMeleeAttack2_Move );
+		const char *pszDeclaration = "bool CheckMeleeAttack2_Move(float, float)";
+		if ( !this->m_pHandler->MethodExists( pszDeclaration ) )
+			return BASE::CheckMeleeAttack2_Move( flDot, flDist );
+
+		return CallScriptAttackCheck( pszDeclaration, flDot, flDist );
 	}
 
 private:
-	BOOL CheckAttack( const char *pszDeclaration, float flDot, float flDist, BOOL ( BASE::*pfnBase )( float, float ) )
+	// Keep the qualified BASE calls in the overrides. A virtual member pointer
+	// would dispatch back to the same override when the script method is absent.
+	BOOL CallScriptAttackCheck( const char *pszDeclaration, float flDot, float flDist )
 	{
-		if ( !this->m_pHandler->MethodExists( pszDeclaration ) )
-			return ( this->*pfnBase )( flDot, flDist );
-
 		bool fResult = false;
 
 		this->m_pHandler->CallMethod( &fResult, false, pszDeclaration, flDot, flDist );

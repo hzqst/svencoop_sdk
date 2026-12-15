@@ -111,7 +111,7 @@ void ZombieIdleSound( CBaseMonster *monster )
 	EMIT_SOUND_DYN( monster->edict(), CHAN_VOICE, sound, 1.0, ATTN_NORM, 0, pitch );
 }
 
-void ZombieHandleAnimEvent( CBaseMonster *monster, MonsterEvent_t *event, float oneSlash, float bothSlash )
+void ZombieHandleAnimEvent( CBaseMonster *monster, MonsterEvent_t *event, float oneSlash, float bothSlash, bool isSoldier )
 {
 	if ( event->event < 1 || event->event > 3 )
 	{
@@ -139,7 +139,7 @@ void ZombieHandleAnimEvent( CBaseMonster *monster, MonsterEvent_t *event, float 
 				hurt->pev->punchangle.z = 18.0f;
 				hurt->pev->velocity = hurt->pev->velocity + gpGlobals->v_right * 100.0f;
 			}
-			else
+			else if ( !isSoldier || ( hurt->pev->flags & FL_MONSTER ) )
 				hurt->pev->velocity = hurt->pev->velocity - gpGlobals->v_forward * 100.0f;
 		}
 	}
@@ -220,7 +220,7 @@ void CZombieBarney::Spawn( void )
 	Precache();
 
 	if ( !SetupModel() )
-		UTIL_SetModel( this, "models/zombie_barney.mdl" );
+		SET_MODEL( ENT( pev ), "models/zombie_barney.mdl" );
 
 	UTIL_SetSize( pev, VEC_HUMAN_HULL_MIN, VEC_HUMAN_HULL_MAX );
 	pev->solid = SOLID_SLIDEBOX;
@@ -237,7 +237,7 @@ void CZombieBarney::Spawn( void )
 	m_afMoveShootCap = 0;
 
 	if ( !m_FormattedName )
-		m_FormattedName = AllocStringLocal( "Zombie Barney" );
+		m_FormattedName = MAKE_STRING( "Zombie Barney" );
 
 	MonsterInit();
 }
@@ -269,7 +269,7 @@ void CZombieBarney::SetYawSpeed( void )
 
 void CZombieBarney::HandleAnimEvent( MonsterEvent_t *event )
 {
-	ZombieHandleAnimEvent( this, event, sk_zombie_barney_dmg_one_slash.value, sk_zombie_barney_dmg_both_slash.value );
+	ZombieHandleAnimEvent( this, event, sk_zombie_barney_dmg_one_slash.value, sk_zombie_barney_dmg_both_slash.value, false );
 }
 
 int CZombieBarney::IgnoreConditions( void )
@@ -384,7 +384,7 @@ void CZombieSoldier::Spawn( void )
 	Precache();
 
 	if ( !SetupModel() )
-		UTIL_SetModel( this, "models/zombie_soldier.mdl" );
+		SET_MODEL( ENT( pev ), "models/zombie_soldier.mdl" );
 
 	UTIL_SetSize( pev, VEC_HUMAN_HULL_MIN, VEC_HUMAN_HULL_MAX );
 	pev->solid = SOLID_SLIDEBOX;
@@ -401,7 +401,7 @@ void CZombieSoldier::Spawn( void )
 	m_afMoveShootCap = 0;
 
 	if ( !m_FormattedName )
-		m_FormattedName = AllocStringLocal( "Zombie Soldier" );
+		m_FormattedName = MAKE_STRING( "Zombie Soldier" );
 
 	MonsterInit();
 }
@@ -433,7 +433,7 @@ void CZombieSoldier::SetYawSpeed( void )
 
 void CZombieSoldier::HandleAnimEvent( MonsterEvent_t *event )
 {
-	ZombieHandleAnimEvent( this, event, sk_zombie_soldier_dmg_one_slash.value, sk_zombie_soldier_dmg_both_slash.value );
+	ZombieHandleAnimEvent( this, event, sk_zombie_soldier_dmg_one_slash.value, sk_zombie_soldier_dmg_both_slash.value, true );
 }
 
 void CZombieSoldier::RunAI( void )

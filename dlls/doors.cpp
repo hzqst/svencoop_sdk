@@ -1750,7 +1750,7 @@ void CBaseDoor::Die( void )
 		Create( STRING( m_iszSpawnObject ), VecBModelOrigin( pev ), pev->angles, false, edict() );
 
 	if ( pev->impulse > 0 )
-		CreateBreakableExplosion( Center(), pev->angles, edict(), pev->impulse );
+		ExplosionCreate( Center(), pev->angles, edict(), pev->impulse, true );
 }
 
 /*QUAKED FuncRotDoorSpawn (0 .5 .8) ? START_OPEN REVERSE

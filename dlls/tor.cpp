@@ -9,7 +9,7 @@
 #include "weapons.h"
 #include "game.h"
 
-CBaseEntity *TorHandleEntity( EHANDLE &handle )
+static CBaseEntity *TorHandleEntity( EHANDLE &handle )
 {
 	edict_t *entry = handle.Get();
 
@@ -96,7 +96,7 @@ private:
 	Vector	m_vecTeleportPosition;
 	EHANDLE	m_hFriends[3];
 	float	m_flNextTeleportTime;
-	EHANDLE	m_hEffects[4];
+	CEntityHandle<CBeam>	m_hEffects[4];
 	int		m_iShockwave;
 	int		m_iEnergyBeam;
 
@@ -184,13 +184,13 @@ void CTor::Precache( void )
 	UTIL_PrecacheOther( "nihilanth_energy_ball" );
 
 	if ( !pev->model )
-		UTIL_PrecacheModel( this, m_fPlayerAlly ? "models/torf.mdl" : "models/tor.mdl" );
+		PrecacheModel_Intercept( this, m_fPlayerAlly ? "models/torf.mdl" : "models/tor.mdl" );
 
-	m_iMuzzleFlash = UTIL_PrecacheModel( this, "sprites/muz4.spr" );
-	m_iShockwave = UTIL_PrecacheModel( this, "sprites/shockwave.spr" );
-	m_iEnergyBeam = UTIL_PrecacheModel( this, "sprites/xenobeam.spr" );
-	UTIL_PrecacheModel( this, "sprites/exit1.spr" );
-	UTIL_PrecacheModel( this, "sprites/lgtning.spr" );
+	m_iMuzzleFlash = PrecacheModel_Intercept( this, "sprites/muz4.spr" );
+	m_iShockwave = PrecacheModel_Intercept( this, "sprites/shockwave.spr" );
+	m_iEnergyBeam = PrecacheModel_Intercept( this, "sprites/xenobeam.spr" );
+	PrecacheModel_Intercept( this, "sprites/exit1.spr" );
+	PrecacheModel_Intercept( this, "sprites/lgtning.spr" );
 	PrecacheSound_Intercept( this, "debris/beamstart8.wav" );
 	PrecacheSound_Intercept( this, "debris/beamstart7.wav" );
 	PrecacheSound_Intercept( this, "tor/tor-summon.wav" );
@@ -222,7 +222,7 @@ void CTor::Precache( void )
 
 void CTor::SetupFriendly( void )
 {
-	UTIL_SetModel( this, m_fPlayerAlly ? "models/torf.mdl" : "models/tor.mdl" );
+	SetModel_Intercept( edict(), m_fPlayerAlly ? "models/torf.mdl" : "models/tor.mdl" );
 }
 
 void CTor::SetObjectCollisionBox( void )
@@ -327,9 +327,6 @@ BOOL CTor::CheckMeleeAttack1( float dot, float distance )
 
 	while ( ( entity = UTIL_FindEntityInSphere( entity, pev->origin, 192 ) ) != NULL )
 	{
-		if ( entity->edict()->free )
-			break;
-
 		if ( IRelationship( entity ) > R_NO && ( entity->pev->flags & ( FL_CLIENT | FL_MONSTER ) ) && entity->IsAlive() )
 		{
 			enemies++;
@@ -585,9 +582,10 @@ void CTor::RemoveEffects( void )
 {
 	for ( unsigned int i = 0; i < ARRAYSIZE( m_hEffects ); i++ )
 	{
-		if ( TorHandleEntity( m_hEffects[i] ) != NULL )
+		CBeam *beam = m_hEffects[i];
+		if ( beam != NULL )
 		{
-			UTIL_Remove( TorHandleEntity( m_hEffects[i] ) );
+			UTIL_Remove( beam );
 			m_hEffects[i] = NULL;
 		}
 	}
@@ -640,9 +638,6 @@ void CTor::SonicBlast( void )
 
 	while ( ( entity = UTIL_FindEntityInSphere( entity, pev->origin, 384 ) ) != NULL )
 	{
-		if ( entity->edict()->free )
-			break;
-
 		if ( !entity->pev->takedamage || !( entity->pev->flags & ( FL_CLIENT | FL_MONSTER ) ) )
 			continue;
 
@@ -675,9 +670,6 @@ void CTor::ExplosionBlast( Vector origin )
 
 	while ( ( entity = UTIL_FindEntityInSphere( entity, origin, 128 ) ) != NULL )
 	{
-		if ( entity->edict()->free )
-			break;
-
 		if ( !entity->pev->takedamage || ( entity->pev->movetype != MOVETYPE_STEP && entity->pev->movetype != MOVETYPE_WALK ) )
 			continue;
 
@@ -754,11 +746,10 @@ void CTor::MakeTeleportEffect( Vector origin )
 
 	for ( unsigned int i = 0; i < ARRAYSIZE( m_hEffects ); i++ )
 	{
-		CBeam *beam = CBeam::BeamCreate( "sprites/lgtning.spr", 50 );
+		m_hEffects[i] = CBeam::BeamCreate( "sprites/lgtning.spr", 50 );
 
-		m_hEffects[i] = beam && beam->edict() && !beam->edict()->free ? beam : NULL;
-
-		if ( TorHandleEntity( m_hEffects[i] ) == NULL )
+		CBeam *beam = m_hEffects[i];
+		if ( !beam )
 			return;
 
 		beam->PointsInit( origin, EyePosition() );

@@ -313,18 +313,3 @@ void ExplosionCreate( const Vector &center, const Vector &angles, edict_t *pOwne
 	pExplosion->Spawn();
 	pExplosion->Use( NULL, NULL, USE_TOGGLE, 0 );
 }
-
-void CreateBreakableExplosion( const Vector &center, const Vector &angles, edict_t *owner, int magnitude )
-{
-	CEnvExplosion *explosion = GetClassPtr( (CEnvExplosion *) NULL );
-
-	if ( !explosion )
-		return;
-
-	explosion->pev->origin = center;
-	explosion->pev->angles = angles;
-	explosion->pev->owner = owner;
-	explosion->m_iMagnitude = magnitude;
-	explosion->Spawn();
-	explosion->Use( NULL, NULL, USE_TOGGLE, 0 );
-}

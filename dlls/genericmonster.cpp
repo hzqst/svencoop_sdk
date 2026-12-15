@@ -185,7 +185,7 @@ void CGenericMonster :: Precache()
 {
 	if ( FClassnameIs( pev, "monster_op4loader" ) && !SetupModel() )
 	{
-		PRECACHE_MODEL( "models/loader.mdl" );
+		PrecacheModel_Intercept( this, "models/loader.mdl" );
 		return;
 	}
 

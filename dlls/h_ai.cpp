@@ -92,6 +92,10 @@ Vector VecCheckToss ( entvars_t *pev, const Vector &vecSpot1, Vector vecSpot2, f
 		return g_vecZero;
 	}
 
+	const float maxTossDistance = 1024.0f;
+	if ((vecSpot1 - vecSpot2).Length2D() > maxTossDistance)
+		return g_vecZero;
+
 	UTIL_MakeVectors (pev->angles);
 
 	// toss a little bit to the left or right, not right down on the enemy's bean (head). 
@@ -139,7 +143,7 @@ Vector VecCheckToss ( entvars_t *pev, const Vector &vecSpot1, Vector vecSpot2, f
 	vecApex  = vecSpot1 + vecGrenadeVel * time1;
 	vecApex.z = vecMidPoint.z;
 
-	UTIL_TraceLine(vecSpot1, vecApex, dont_ignore_monsters, ENT(pev), &tr);
+	UTIL_TraceLine(vecSpot1, vecApex, ignore_monsters, ENT(pev), &tr);
 	if (tr.flFraction != 1.0)
 	{
 		// fail!

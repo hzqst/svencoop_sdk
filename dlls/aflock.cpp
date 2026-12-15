@@ -157,8 +157,11 @@ void CFlockingFlyerFlock :: KeyValue( KeyValueData *pkvd )
 //=========================================================
 void CFlockingFlyerFlock :: Spawn( )
 {
-	Precache( );
-	SpawnFlock();
+	if ( CVAR_GET_POINTER( "sv_lan" )->value != 0 )
+	{
+		Precache( );
+		SpawnFlock();
+	}
 
 	REMOVE_ENTITY(ENT(pev));		// dump the spawn ent
 }

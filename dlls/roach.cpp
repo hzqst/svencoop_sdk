@@ -56,7 +56,7 @@ public:
 	int		ISoundMask ( void );
 	
 	// UNDONE: These don't necessarily need to be save/restored, but if we add more data, it may
-	BOOL	m_fLightHacked;
+	bool	m_fLightHacked;
 	int		m_iMode;
 	// -----------------------------
 };
@@ -148,7 +148,7 @@ void CRoach :: Spawn()
 
 	pev->view_ofs		= Vector ( 0, 0, 1 );// position of the eyes relative to monster's origin.
 	pev->takedamage		= DAMAGE_YES;
-	m_fLightHacked		= FALSE;
+	m_fLightHacked		= false;
 	m_flLastLightLevel	= -1;
 	m_iMode				= ROACH_IDLE;
 	m_flNextSmellTime	= gpGlobals->time;
@@ -160,9 +160,9 @@ void CRoach :: Spawn()
 void CRoach :: Precache()
 {
 	if ( CClassicMode::GetInstance()->IsEnabled() )
-		PRECACHE_MODEL( "models/hlclassic/roach.mdl" );
+		PrecacheModel_Intercept( this, "models/hlclassic/roach.mdl" );
 	else
-		PRECACHE_MODEL( "models/roach.mdl" );
+		PrecacheModel_Intercept( this, "models/roach.mdl" );
 
 	PrecacheEntitySoundList( this );
 	PrecacheSound_Intercept( this, "roach/rch_die.wav" );
@@ -188,7 +188,7 @@ void CRoach :: Killed( entvars_t *pevAttacker, int iGib )
 		EMIT_SOUND_DYN(ENT(pev), CHAN_BODY, "roach/rch_smash.wav", 0.7, ATTN_NORM, 0, 80 + RANDOM_LONG(0,39) );
 	}
 	
-	CSoundEnt::InsertSound ( bits_SOUND_WORLD, pev->origin, 128, 1 );
+	CSoundEnt::InsertSound( bits_SOUND_WORLD, pev->origin, 128, 1, this );
 
 	CBaseEntity *pOwner = CBaseEntity::Instance(pev->owner);
 	if ( pOwner )
@@ -203,7 +203,10 @@ void CRoach :: Killed( entvars_t *pevAttacker, int iGib )
 //=========================================================
 void CRoach :: MonsterThink( void  )
 {
-	if ( FNullEnt( FIND_CLIENT_IN_PVS( edict() ) ) )
+	m_flFrameTime = gpGlobals->time - m_flLastThinkTime;
+
+	edict_t *pClient = FIND_CLIENT_IN_PVS( edict() );
+	if ( !pClient || pClient->free || FNullEnt( pClient ) )
 		pev->nextthink = gpGlobals->time + RANDOM_FLOAT(1,1.5);
 	else
 		pev->nextthink = gpGlobals->time + 0.1;// keep monster thinking
@@ -215,7 +218,7 @@ void CRoach :: MonsterThink( void  )
 		// if light value hasn't been collection for the first time yet, 
 		// suspend the creature for a second so the world finishes spawning, then we'll collect the light level.
 		pev->nextthink = gpGlobals->time + 1;
-		m_fLightHacked = TRUE;
+		m_fLightHacked = true;
 		return;
 	}
 	else if ( m_flLastLightLevel < 0 )
@@ -428,10 +431,9 @@ void CRoach :: Look ( int iDistance )
 
 	// don't let monsters outside of the player's PVS act up, or most of the interesting
 	// things will happen before the player gets there!
-	if ( FNullEnt( FIND_CLIENT_IN_PVS( edict() ) ) )
-	{
+	edict_t *pClient = FIND_CLIENT_IN_PVS( edict() );
+	if ( !pClient || pClient->free || FNullEnt( pClient ) )
 		return;
-	}
 
 	m_pLink = NULL;
 	pPreviousEnt = this;

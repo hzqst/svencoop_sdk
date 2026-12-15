@@ -19,7 +19,7 @@ void CShockEffect::Spawn( void )
 	pev->movetype = MOVETYPE_BOUNCEMISSILE;
 	pev->classname = MAKE_STRING( "shock_beam" );
 	pev->solid = SOLID_BBOX;
-	UTIL_SetModel( this, "models/shock_effect.mdl" );
+	SET_MODEL( edict(), "models/shock_effect.mdl" );
 	UTIL_SetSize( pev, g_vecZero, g_vecZero );
 	UTIL_SetOrigin( pev, pev->origin );
 	SetThink( &CShockEffect::IgniteThink );
@@ -119,7 +119,7 @@ void CShockEffect::Touch( CBaseEntity *other )
 
 		entvars_t *owner = pev->owner ? VARS( pev->owner ) : NULL;
 
-		if ( other->pev->health <= 10.0f && ( other->pev->flags & FL_CLIENT ) && RANDOM_LONG( 0, 5 ) == 5 )
+		if ( other->pev->health <= 10.0f && ( other->pev->flags & FL_MONSTER ) && RANDOM_LONG( 0, 5 ) == 5 )
 			other->Killed( pev, GIB_ALWAYS );
 		else
 		{

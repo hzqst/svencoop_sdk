@@ -219,6 +219,9 @@ int	CISlave :: Classify ( void )
 
 int CISlave::IRelationship( CBaseEntity *pTarget, bool ignoreNoTarget )
 {
+	if ( !pTarget )
+		return R_NO;
+
 	if ( (pTarget->IsPlayer()) )
 		if ( (pev->spawnflags & SF_MONSTER_WAIT_UNTIL_PROVOKED ) && ! (m_afMemory & bits_MEMORY_PROVOKED ))
 			return R_NO;
@@ -525,7 +528,7 @@ BOOL CISlave :: CheckRangeAttack2 ( float flDot, float flDist )
 		if ( pEntity == this || pEntity->pev->max_health < 1 || IRelationship( pEntity ) > R_NO )
 			continue;
 
-		CBaseMonster *pMonster = pEntity->MyMonsterPointer();
+		CBaseMonster *pMonster = dynamic_cast<CBaseMonster *>( pEntity );
 
 		if ( !pMonster || pMonster->m_fIsNotRevivable )
 			continue;
@@ -730,15 +733,15 @@ Schedule_t *CISlave :: GetSchedule( void )
 
 	if ( HasConditions( bits_COND_HEAR_SOUND ) )
 	{
-		CSound *pSound;
-		pSound = PBestSound();
+		CSound *pSound = PBestSound();
+		if ( pSound )
+		{
+			if ( pSound->m_iType & bits_SOUND_DANGER )
+				return GetScheduleOfType( SCHED_TAKE_COVER_FROM_BEST_SOUND );
 
-		ASSERT( pSound != NULL );
-
-		if ( pSound && (pSound->m_iType & bits_SOUND_DANGER) )
-			return GetScheduleOfType( SCHED_TAKE_COVER_FROM_BEST_SOUND );
-		if ( pSound->m_iType & bits_SOUND_COMBAT )
-			m_afMemory |= bits_MEMORY_PROVOKED;
+			if ( pSound->m_iType & bits_SOUND_COMBAT )
+				m_afMemory |= bits_MEMORY_PROVOKED;
+		}
 	}
 
 	switch (m_MonsterState)

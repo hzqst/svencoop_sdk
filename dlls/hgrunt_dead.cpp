@@ -26,12 +26,11 @@ bool PrepareGruntCorpse( CBaseMonster *corpse, const char *defaultModel,
 	const char *model = FStringNull( corpse->pev->model ) ? defaultModel : STRING( corpse->pev->model );
 
 	UTIL_PrecacheModel( corpse, model );
-	UTIL_SetModel( corpse, model );
+	SetModel_Intercept( ENT( corpse->pev ), model );
 	corpse->m_bloodColor = bloodColor;
 	corpse->pev->health = 8;
 	corpse->pev->effects = 0;
 	corpse->pev->skin = 0;
-	corpse->pev->sequence = 0;
 	corpse->pev->yaw_speed = 8;
 	pose = ClampGruntCorpsePose( pose, maximumPose );
 	corpse->pev->sequence = corpse->LookupSequence( poses[pose] );
@@ -73,7 +72,7 @@ public:
 	void KeyValue( KeyValueData *pkvd );
 	int Classify( void ) { return GetClassification( CLASS_PLAYER_ALLY ); }
 
-	int m_iPose;
+	int m_iPose = 0;
 	int m_iHead;
 };
 
@@ -84,7 +83,7 @@ public:
 	void KeyValue( KeyValueData *pkvd );
 	int Classify( void ) { return GetClassification( CLASS_HUMAN_MILITARY ); }
 
-	int m_iPose;
+	int m_iPose = 0;
 };
 
 class CDeadOp4HGruntTorch : public CBaseMonster
@@ -94,7 +93,7 @@ public:
 	void KeyValue( KeyValueData *pkvd );
 	int Classify( void ) { return GetClassification( CLASS_HUMAN_MILITARY ); }
 
-	int m_iPose;
+	int m_iPose = 0;
 };
 
 class CDeadRobotGrunt : public CBaseMonster
@@ -104,7 +103,7 @@ public:
 	void KeyValue( KeyValueData *pkvd );
 	int Classify( void ) { return GetClassification( CLASS_MACHINE ); }
 
-	int m_iPose;
+	int m_iPose = 0;
 };
 
 LINK_ENTITY_TO_CLASS( monster_grunt_ally_dead, CDeadOp4HGrunt );

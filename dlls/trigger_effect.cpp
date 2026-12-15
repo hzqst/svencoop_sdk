@@ -199,21 +199,8 @@ void CTriggerEffect::Use( CBaseEntity *activator, CBaseEntity *caller, USE_TYPE 
 
 	CBaseEntity *entity = NULL;
 
-	for ( ;; )
-	{
-		edict_t *candidate = FIND_ENTITY_BY_STRING( entity && entity->pev ? entity->edict() : NULL,
-		                                            "targetname", STRING( pev->target ) );
-
-		if ( !candidate || candidate->free || FNullEnt( candidate ) )
-			break;
-
-		entity = (CBaseEntity *) candidate->pvPrivateData;
-
-		if ( !entity )
-			break;
-
+	while ( ( entity = UTIL_FindEntityByTargetname( entity, STRING( pev->target ) ) ) != NULL )
 		SetEffects( entity );
-	}
 }
 
 void CTriggerEffect::SetEffects( CBaseEntity *entity )

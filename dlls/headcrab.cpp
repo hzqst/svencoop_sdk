@@ -227,7 +227,7 @@ void CHeadCrab :: HandleAnimEvent( MonsterEvent_t *pEvent )
 			Vector vecJumpDir;
 			if (m_hEnemy != NULL)
 			{
-				float gravity = g_psv_gravity->value;
+				float gravity = CVAR_GET_FLOAT( "sv_gravity" );
 				if (gravity <= 1)
 					gravity = 1;
 
@@ -308,6 +308,7 @@ void CHeadCrab :: Spawn()
 	pev->yaw_speed		= 5;//!!! should we put this in the monster's changeanim function since turn rates may vary with state/anim?
 	m_flFieldOfView		= 0.5;// indicates the width of this monster's forward view cone ( as a dotproduct result )
 	m_MonsterState		= MONSTERSTATE_NONE;
+	m_afMoveShootCap	= 0;
 
 	if ( pev->body < 0 )
 		pev->body = RANDOM_LONG( 0, 11 );
@@ -322,6 +323,16 @@ void CHeadCrab :: Spawn()
 		SetUse( &CBaseMonster::CallFollowerPlayerUse );
 		m_fCanPlayerFollow = true;
 	}
+}
+
+static bool HeadCrabNeedsDefaultModel( const entvars_t *pev )
+{
+	// SetupModel also falls back when the resolved model is the pickup placeholder.
+	const char *model = pev->model ? STRING( pev->model ) : NULL;
+	if ( model && g_szModelReplacement )
+		model = GetModelReplacementWorld()->MODELREPLACEMENT_Find( model );
+
+	return !model || !*model || !stricmp( model, "models/w_svencoop_pickup.mdl" );
 }
 
 //=========================================================
@@ -344,10 +355,13 @@ void CHeadCrab :: Precache()
 	for ( const char *sample : pBiteSounds )
 		PrecacheSound_Intercept( this, sample );
 
-	if ( CClassicMode::GetInstance()->IsEnabled() )
-		PRECACHE_MODEL( "models/hlclassic/headcrab.mdl" );
-	else
-		PRECACHE_MODEL( "models/headcrab.mdl" );
+	if ( HeadCrabNeedsDefaultModel( pev ) )
+	{
+		if ( CClassicMode::GetInstance()->IsEnabled() )
+			UTIL_PrecacheModel( this, "models/hlclassic/headcrab.mdl" );
+		else
+			UTIL_PrecacheModel( this, "models/headcrab.mdl" );
+	}
 }	
 
 
@@ -395,6 +409,9 @@ void CHeadCrab :: LeapTouch ( CBaseEntity *pOther )
 	// Don't hit if back on ground
 	if ( !FBitSet( pev->flags, FL_ONGROUND ) )
 	{
+		if ( DotProduct( pOther->pev->origin - pev->origin, pev->velocity ) <= 0 )
+			return;
+
 		EMIT_SOUND_DYN( edict(), CHAN_WEAPON, RANDOM_SOUND_ARRAY(pBiteSounds), GetSoundVolue(), ATTN_IDLE, 0, GetVoicePitch() );
 		
 		pOther->TakeDamage( pev, pev, GetDamageAmount(), DMG_SLASH );
@@ -417,8 +434,6 @@ void CHeadCrab :: PrescheduleThink ( void )
 
 void CHeadCrab :: StartTask ( Task_t *pTask )
 {
-	m_iTaskStatus = TASKSTATUS_RUNNING;
-
 	switch ( pTask->iTask )
 	{
 	case TASK_RANGE_ATTACK1:
@@ -578,8 +593,8 @@ void CBabyCrab :: Precache( void )
 {
 	CHeadCrab::Precache();
 
-	if ( !pev->model )
-		PRECACHE_MODEL( "models/baby_headcrab.mdl" );
+	if ( HeadCrabNeedsDefaultModel( pev ) )
+		UTIL_PrecacheModel( this, "models/baby_headcrab.mdl" );
 }
 
 

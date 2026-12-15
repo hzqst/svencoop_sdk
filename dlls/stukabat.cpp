@@ -517,10 +517,13 @@ void CStukabat::RunTask( Task_t *task )
 		case TASK_PLAY_SEQUENCE:
 			CBaseMonster::RunTask( task );
 
-			if ( (int) task->flData == 8 )
+			if ( (int) task->flData == ACT_LEAP )
 			{
 				if ( m_iTaskStatus == TASKSTATUS_COMPLETE )
-					UTIL_SetOrigin( pev, pev->origin );
+				{
+					const float takeoffHeight = 48.0f;
+					UTIL_SetOrigin( pev, pev->origin + Vector( 0, 0, takeoffHeight ) );
+				}
 
 				pev->velocity = g_vecZero;
 				m_flightSpeed = 0;

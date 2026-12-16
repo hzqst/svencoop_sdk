@@ -408,50 +408,8 @@ void CFuncPlat :: PlatUse( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TY
 //
 void CFuncPlat::KeyValue( KeyValueData *pkvd )
 {
-	if ( FStrEq( pkvd->szKeyName, "fireonopening" ) )
-	{
-		m_OpenClosableVars.m_iszFireOnOpening = ALLOC_STRING( pkvd->szValue );
-		pkvd->fHandled = TRUE;
-	}
-	else if ( FStrEq( pkvd->szKeyName, "fireonopening_triggerstate" ) )
-	{
-		m_OpenClosableVars.m_iFireOnOpeningTriggerState = atoi( pkvd->szValue );
-		pkvd->fHandled = TRUE;
-	}
-	else if ( FStrEq( pkvd->szKeyName, "fireonclosing" ) )
-	{
-		m_OpenClosableVars.m_iszFireOnClosing = ALLOC_STRING( pkvd->szValue );
-		pkvd->fHandled = TRUE;
-	}
-	else if ( FStrEq( pkvd->szKeyName, "fireonclosing_triggerstate" ) )
-	{
-		m_OpenClosableVars.m_iFireOnClosingTriggerState = atoi( pkvd->szValue );
-		pkvd->fHandled = TRUE;
-	}
-	else if ( FStrEq( pkvd->szKeyName, "fireonopened" ) || FStrEq( pkvd->szKeyName, "fireonopen" ) )
-	{
-		m_OpenClosableVars.m_iszFireOnOpened = ALLOC_STRING( pkvd->szValue );
-		pkvd->fHandled = TRUE;
-	}
-	else if ( FStrEq( pkvd->szKeyName, "fireonopened_triggerstate" ) )
-	{
-		m_OpenClosableVars.m_iFireOnOpenedTriggerState = atoi( pkvd->szValue );
-		pkvd->fHandled = TRUE;
-	}
-	else if ( FStrEq( pkvd->szKeyName, "fireonclosed" ) )
-	{
-		m_OpenClosableVars.m_iszFireOnClosed = ALLOC_STRING( pkvd->szValue );
-		pkvd->fHandled = TRUE;
-	}
-	else if ( FStrEq( pkvd->szKeyName, "fireonclosed_triggerstate" ) )
-	{
-		m_OpenClosableVars.m_iFireOnClosedTriggerState = atoi( pkvd->szValue );
-		pkvd->fHandled = TRUE;
-	}
-	else
-	{
+	if ( !m_OpenClosableVars.KeyValue( pkvd ) )
 		CBasePlatTrain::KeyValue( pkvd );
-	}
 }
 
 void CFuncPlat :: GoDown( void )
@@ -708,9 +666,7 @@ void CFuncTrain::MoveSound( bool start, bool stopped )
 void CFuncTrain::UpdateOnRemove( void )
 {
 	CBaseEntity::UpdateOnRemove();
-
-	if ( pev->noiseMovement )
-		STOP_SOUND( edict(), CHAN_STATIC, STRING( pev->noiseMovement ) );
+	MoveSound( false, false );
 }
 
 
@@ -728,11 +684,13 @@ void CFuncTrain :: KeyValue( KeyValueData *pkvd )
 
 void CFuncTrain :: Blocked( CBaseEntity *pOther )
 {
-	if ( gpGlobals->time < m_flActivateFinished )
-		return;
+	constexpr double blockInterval = 0.5;
 
-	m_flActivateFinished = gpGlobals->time + 0.5;
-	BlockedByEntity( pOther, pev->dmg );
+	if ( gpGlobals->time >= m_flLastBlockTime + blockInterval )
+	{
+		BlockedByEntity( pOther, pev->dmg );
+		m_flLastBlockTime = gpGlobals->time;
+	}
 }
 
 
@@ -860,13 +818,9 @@ void CFuncTrain :: Next( void )
 		pTarg = GetNextTarget();
 	}
 
-    if ( !pTarg )
+	if ( !pTarg )
 	{
-		if ( pev->noiseMovement )
-			STOP_SOUND( edict(), CHAN_STATIC, (char*)STRING(pev->noiseMovement) );
-		// Play stop sound
-		if ( pev->noiseStopMoving )
-			EMIT_SOUND (ENT(pev), CHAN_VOICE, (char*)STRING(pev->noiseStopMoving), m_volume, ATTN_NORM);
+		MoveSound( false, true );
 		return;
 	}
 
@@ -1070,11 +1024,6 @@ void CFuncTrackTrain :: KeyValue( KeyValueData *pkvd )
 		m_flBank = atof(pkvd->szValue);
 		pkvd->fHandled = TRUE;
 	}
-	else if ( !stricmp( pkvd->szKeyName, "soundlist" ) )
-	{
-		m_iszSoundList = ALLOC_STRING( pkvd->szValue );
-		pkvd->fHandled = TRUE;
-	}
 	else
 		CBaseEntity::KeyValue( pkvd );
 }
@@ -1096,7 +1045,7 @@ void CFuncTrackTrain :: Blocked( CBaseEntity *pOther )
 	entvars_t	*pevOther = pOther->pev;
 
 	// Blocker is on-ground on the train
-	if ( FBitSet( pevOther->flags, FL_ONGROUND ) && VARS(pevOther->groundentity) == pev )
+	if ( FBitSet( pevOther->flags, FL_ONGROUND ) && pevOther->groundentity == ENT( pev ) )
 	{
 		float deltaSpeed = fabs(pev->speed);
 		if ( deltaSpeed > 50 )
@@ -1105,14 +1054,12 @@ void CFuncTrackTrain :: Blocked( CBaseEntity *pOther )
 			pevOther->velocity.z += deltaSpeed;
 		return;
 	}
-	else
-		pevOther->velocity = (pevOther->origin - pev->origin ).Normalize() * pev->dmg;
+
+	pevOther->velocity = ( pev->origin - pevOther->origin ).Normalize() * pev->dmg;
 
 	ALERT( at_aiconsole, "TRAIN(%s): Blocked by %s (dmg:%.2f)\n", STRING(pev->targetname), STRING(pOther->pev->classname), pev->dmg );
-	if ( pev->dmg <= 0 )
-		return;
-	// we can't hurt this thing, so we're not concerned with it
-	pOther->TakeDamage(pev, pev, pev->dmg, DMG_CRUSH);
+	if ( pev->dmg > 0 )
+		pOther->TakeDamage( pev, pev, pev->dmg, DMG_CRUSH );
 }
 
 
@@ -1203,10 +1150,10 @@ void CFuncTrackTrain :: StopSound()
 		*/
 		EMIT_SOUND_DYN( edict(), CHAN_ITEM, STRING( pev->noise1 ), m_flVolume, ATTN_NORM, 0, PITCH_NORM,
 		                0, false, g_vecZero );
+		m_flLastSoundSpeed = 0;
 	}
 
 	m_soundPlaying = 0;
-	m_flLastSoundSpeed = 0;
 }
 
 void CFuncTrackTrain :: UpdateSound()
@@ -1876,17 +1823,17 @@ void CFuncTrackChange :: KeyValue( KeyValueData *pkvd )
 {
 	if ( FStrEq(pkvd->szKeyName, "train") )
 	{
-		m_trainName = ALLOC_STRING( pkvd->szValue );
+		m_trainName = AllocStringLocal( pkvd->szValue );
 		pkvd->fHandled = TRUE;
 	}
 	else if ( FStrEq(pkvd->szKeyName, "toptrack") )
 	{
-		m_trackTopName = ALLOC_STRING( pkvd->szValue );
+		m_trackTopName = AllocStringLocal( pkvd->szValue );
 		pkvd->fHandled = TRUE;
 	}
 	else if ( FStrEq(pkvd->szKeyName, "bottomtrack") )
 	{
-		m_trackBottomName = ALLOC_STRING( pkvd->szValue );
+		m_trackBottomName = AllocStringLocal( pkvd->szValue );
 		pkvd->fHandled = TRUE;
 	}
 	else
@@ -2274,7 +2221,6 @@ public:
 	void			Stop( void );
 
 	int				BloodColor( void ) { return DONT_BLEED; }
-	int				Classify( void ) { return CLASS_MACHINE; }
 	int				TakeDamage( entvars_t *pevInflictor, entvars_t *pevAttacker, float flDamage, int bitsDamageType );
 	void			Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value );
 	Vector			BodyTarget( const Vector &posSrc ) { return pev->origin; }
@@ -2313,7 +2259,6 @@ void CGunTarget::Spawn( void )
 
 	// Don't take damage until "on"
 	pev->takedamage = DAMAGE_NO;
-	pev->flags |= FL_MONSTER;
 
 	m_on = FALSE;
 	pev->max_health = pev->health;

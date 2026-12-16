@@ -89,7 +89,8 @@ public:
 class CFuncTrackTrain : public CBaseEntity
 {
 public:
-	CFuncTrackTrain() : m_hPath(), m_Unresolved150( 0 ), m_Unresolved154( 0 ), m_hDeadEndPath() {}
+	CFuncTrackTrain() : m_hPath(), m_Unresolved150( 0 ), m_Unresolved154( 0 ), m_hDeadEndPath(),
+		m_controlMins( 0, 0, 0 ), m_controlMaxs( 0, 0, 0 ) {}
 
 	void Spawn( void );
 	void Precache( void );

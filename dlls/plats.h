@@ -40,7 +40,7 @@ public:
 class CFuncTrain : public CBasePlatTrain
 {
 public:
-	CFuncTrain()
+	CFuncTrain() : m_flLastBlockTime( 0 )
 	{
 		m_StartStopVars.m_iszFireOnStart = 0;
 		m_StartStopVars.m_iFireOnStartTriggerState = USE_TOGGLE;
@@ -71,6 +71,7 @@ public:
 	bool	m_activated;
 	bool	m_bRandomNextTarget;
 	int		m_iObeyTriggerMode;
+	float	m_flLastBlockTime;
 };
 
 #endif

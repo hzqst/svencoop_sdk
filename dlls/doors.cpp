@@ -1455,8 +1455,8 @@ void CBaseDoor::Blocked( CBaseEntity *pOther )
 			if ( pentTarget && VARS( pentTarget ) == pev )
 			continue;
 
-		if ( !pentTarget || pentTarget->free || !ENTINDEX(pentTarget))
-					break;
+		if ( !pentTarget || pentTarget->free || FNullEnt( pentTarget ) )
+			break;
 
 				if ( !FClassnameIs ( pentTarget, "func_door" ) && !FClassnameIs ( pentTarget, "func_door_rotating" ) )
 			continue;
@@ -1520,7 +1520,7 @@ void CBaseDoor::CheckDoorFriends( void )
 		if ( target && VARS( target ) == pev )
 			continue;
 
-		if ( !target || target->free || !ENTINDEX( target ) )
+		if ( !target || target->free || FNullEnt( target ) )
 			break;
 
 		if ( !FClassnameIs( target, "func_door" ) && !FClassnameIs( target, "func_door_rotating" ) )

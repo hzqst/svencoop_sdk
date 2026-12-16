@@ -5737,7 +5737,7 @@ CBaseEntity *CBaseMonster::DropItem( CBaseEntity *item, const Vector &position, 
 	CBasePickupObject *pickup = dynamic_cast<CBasePickupObject *>( item );
 
 	if ( pickup )
-		pickup->m_iUnknown180 = 3;
+		pickup->m_dropType = 3;
 
 	return item;
 }

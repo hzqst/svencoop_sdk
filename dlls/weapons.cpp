@@ -921,7 +921,7 @@ bool CBasePlayerItem::CanCollect( CBaseEntity *other, COLLECT_TYPE collectType )
 
 	CBasePlayer *owner = GetPickupOwner( pev->owner );
 
-	if ( owner && m_iUnknown180 == 2 && m_flCreationTime + 30 > gpGlobals->time && owner != player )
+	if ( owner && m_dropType == 2 && m_flCreationTime + 30 > gpGlobals->time && owner != player )
 	{
 		if ( !owner->IsGibbed() )
 			return false;
@@ -1196,7 +1196,7 @@ bool CBasePlayerWeapon::AddDuplicate( CBasePlayerItem *pOriginal ) {
 	if ( !pOriginal )
 		return FALSE;
 
-	if ( ( pev->spawnflags & SF_CREATEDWEAPON ) && m_iUnknown180 != 0 && m_iUnknown180 != 3 )
+	if ( ( pev->spawnflags & SF_CREATEDWEAPON ) && m_dropType != 0 && m_dropType != 3 )
 	{
 		if ( !( iFlags() & ITEM_FLAG_EXHAUSTIBLE ) || !pOriginal->CanHaveDuplicates() )
 			return FALSE;
@@ -1349,7 +1349,7 @@ int CBasePlayerWeapon :: AddPrimaryAmmo( int iCount, char *szName, int iMaxClip,
 
 	if ( iMaxClip < 1 )
 		m_iClip = WEAPON_NOCLIP;
-	else if ( m_iClip == 0 && m_iUnknown180 != 1 && m_iUnknown180 != 2 )
+	else if ( m_iClip == 0 && m_dropType != 1 && m_dropType != 2 )
 	{
 		clipGiven = V_min( iCount, iMaxClip );
 		m_iClip = clipGiven;
@@ -1894,7 +1894,7 @@ bool CWeaponBox::CanCollect( CBaseEntity *other, COLLECT_TYPE collectType )
 
 	CBasePlayer *owner = GetPickupOwner( pev->owner );
 
-	if ( owner && m_iUnknown180 == 2 && m_flCreationTime + 30 > gpGlobals->time
+	if ( owner && m_dropType == 2 && m_flCreationTime + 30 > gpGlobals->time
 	     && owner != player && !owner->IsGibbed() )
 		return false;
 

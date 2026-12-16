@@ -1413,6 +1413,12 @@ CBaseEntity * CBaseEntity::Create( const char *szName, const Vector &vecOrigin, 
 	}
 
 	CBaseEntity *pEntity = Instance( pent );
+	if ( !pEntity )
+	{
+		REMOVE_ENTITY( pent );
+		return NULL;
+	}
+
 	pEntity->pev->owner = pentOwner;
 	pEntity->pev->origin = vecOrigin;
 	pEntity->pev->angles = vecAngles;

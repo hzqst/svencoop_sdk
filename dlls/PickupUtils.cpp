@@ -86,6 +86,6 @@ void Item_SetDefaultSize( entvars_t *pev, Vector mins, Vector maxs )
 
 	UTIL_SetSize( pev, customMins ? pev->vuser1 : mins, customMaxs ? pev->vuser2 : maxs );
 
-	if ( customMins || customMaxs )
+	if ( entity && ( customMins || customMaxs ) )
 		entity->m_fCustomModel = true;
 }

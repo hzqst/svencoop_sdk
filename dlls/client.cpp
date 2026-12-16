@@ -1895,13 +1895,13 @@ void UpdateClientData( const edict_t *ent, int sendweapons, struct clientdata_s 
 		cd->iuser1			= pevOrg->iuser1;
 		cd->iuser2			= pevOrg->iuser2;
 
-		// the client draws the chased player's view model with this body
-		if ( pl && pl->m_pActiveItem )
+		// Scripted items can have a view model without being weapons.
+		if ( pl )
 		{
-			CBasePlayerWeapon *chasedGun = (CBasePlayerWeapon *) pl->m_pActiveItem->GetWeaponPtr();
+			const CBasePlayerItem *item = pl->m_pActiveItem;
 
-			if ( chasedGun )
-				cd->iuser3 = chasedGun->m_iBody;
+			if ( item )
+				cd->iuser3 = item->m_iBody;
 		}
 	}
 	else

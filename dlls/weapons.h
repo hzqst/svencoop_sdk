@@ -410,6 +410,7 @@ public:
 
 #ifndef CLIENT_DLL
 	float           m_flLastBounce;
+	int             m_iBody = 0;
 #endif
 
 	virtual int iItemSlot( void ) { return 0; }			// return 0 to MAX_ITEMS_SLOTS, used in hud
@@ -461,7 +462,6 @@ public:
 
 	virtual void UpdateItemInfo( void ) {};	// updates HUD state
 
-	int  m_iBody;
 	bool m_bPlayEmptySound;
 	int  m_fFireOnEmpty;		// True when the gun is empty and the player is still holding down the
 							// attack key(s)
@@ -532,7 +532,7 @@ public:
 	int		m_iClientClip;										// the last version of m_iClip sent to hud dll
 	int		m_iClientClip2;
 	int		m_iClientWeaponState;								// the last version of the weapon state sent to hud dll (is current weapon, is on target)
-	int		m_fInReload;										// Are we in the middle of a reload;
+	bool	m_fInReload = false;								// Are we in the middle of a reload?
 
 	int m_iDefaultAmmo;// how much ammo you get when you pick up this weapon as placed by a level designer.
 	int m_iDefaultSecAmmo;

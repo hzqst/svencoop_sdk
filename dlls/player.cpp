@@ -36,6 +36,7 @@
 #include "CAdvFuncVehicle.h"
 #include "nodes.h"
 #include "weapons.h"
+#include "uzi.h"
 #include "playerammo.h"
 #include "soundent.h"
 #include "monsters.h"
@@ -921,397 +922,273 @@ void CBasePlayer::Killed( entvars_t *pevAttacker, int iGib )
 void CBasePlayer::SetAnimation( PLAYER_ANIM playerAnim, int iParam )
 {
 	int animDesired = -1;
-	float speed;
+	float speed = pev->velocity.Length2D();
 	char szAnim[64];
-	BOOL fReloadAnimation = playerAnim == PLAYER_RELOAD
-		|| ( ( playerAnim == PLAYER_IDLE || playerAnim == PLAYER_WALK ) && m_Activity == ACT_RELOAD );
 
-	speed = pev->velocity.Length2D();
-
-	if (pev->flags & FL_FROZEN)
+	if ( pev->flags & FL_FROZEN )
 	{
 		speed = 0;
 		playerAnim = PLAYER_IDLE;
 	}
 
-	if ( playerAnim >= PLAYER_BARNACLE_HIT && playerAnim <= PLAYER_BARNACLE_CHEW )
-	{
-		if ( IsAlive() )
-		{
-			switch ( playerAnim )
-			{
-			case PLAYER_BARNACLE_HIT:
-				m_IdealActivity = ACT_BARNACLE_HIT;
-				break;
-			case PLAYER_BARNACLE_PULL:
-				m_IdealActivity = ACT_BARNACLE_PULL;
-				break;
-			case PLAYER_BARNACLE_CHOMP:
-				m_IdealActivity = ACT_BARNACLE_CHOMP;
-				break;
-			case PLAYER_BARNACLE_CHEW:
-				m_IdealActivity = ACT_BARNACLE_CHEW;
-				break;
-			}
-
-			if ( m_IdealActivity == ACT_BARNACLE_PULL && m_Activity == ACT_BARNACLE_HIT
-				&& !( pev->frame >= 9.0f ) )
-				return;
-
-			if ( m_IdealActivity == ACT_BARNACLE_CHEW && m_Activity == ACT_BARNACLE_CHOMP
-				&& pev->frame < 36.0f )
-				return;
-
-			if ( m_Activity == m_IdealActivity )
-				return;
-
-			animDesired = LookupActivity( m_IdealActivity );
-
-			if ( pev->sequence != animDesired )
-			{
-				m_Activity = m_IdealActivity;
-				m_GaitActivity = ACT_RESET;
-				pev->gaitsequence = 0;
-				pev->sequence = animDesired;
-				pev->frame = 0;
-				ResetSequenceInfo();
-			}
-
-			return;
-		}
-
+	if ( !IsAlive() )
 		playerAnim = PLAYER_DIE;
-	}
 
-	if ( fReloadAnimation )
+	switch ( playerAnim )
 	{
-		if ( !IsAlive() )
-		{
-			m_IdealActivity = ACT_DIESIMPLE;
-			m_IdealActivity = GetDeathActivity();
-		}
-		else if ( playerAnim == PLAYER_IDLE )
-		{
-			m_IdealActivity = ACT_IDLE;
-		}
-		else if ( playerAnim == PLAYER_WALK )
-		{
-			if ( pev->waterlevel >= 1 && ( pev->waterlevel > 1 || !( pev->flags & FL_ONGROUND ) ) )
-				m_IdealActivity = speed <= 32 && !( pev->flags & FL_DUCKING ) ? ACT_HOVER : ACT_SWIM;
-			else if ( pev->waterlevel < 1 && !( pev->flags & FL_ONGROUND )
-				&& ( m_Activity == ACT_HOP || m_Activity == ACT_LEAP ) )
-				m_IdealActivity = m_Activity;
-			else
-				m_IdealActivity = ACT_WALK;
-		}
+	case PLAYER_IDLE:
+		m_IdealActivity = ACT_IDLE;
+		break;
+	case PLAYER_WALK:
+		if ( pev->waterlevel > 1 || ( pev->waterlevel == 1 && !( pev->flags & FL_ONGROUND ) ) )
+			m_IdealActivity = speed > 32 || ( pev->flags & FL_DUCKING ) ? ACT_SWIM : ACT_HOVER;
+		else if ( pev->waterlevel < 1 && !( pev->flags & FL_ONGROUND )
+			&& ( m_Activity == ACT_HOP || m_Activity == ACT_LEAP ) )
+			m_IdealActivity = m_Activity;
 		else
-		{
-			switch ( m_Activity )
-			{
-			case ACT_SWIM:
-			case ACT_HOP:
-			case ACT_LEAP:
-			case ACT_DIESIMPLE:
-			case ACT_HOVER:
-				m_IdealActivity = m_Activity;
-				break;
-			default:
-				m_IdealActivity = ACT_RELOAD;
-				break;
-			}
-		}
-
-		switch ( m_IdealActivity )
-		{
-		case ACT_RELOAD:
-			if ( m_pActiveItem )
-			{
-				snprintf( szAnim, sizeof( szAnim ), "%sreload_%s",
-					( pev->flags & FL_DUCKING ) ? "crouch_" : "ref_", m_szAnimExtention );
-				animDesired = LookupSequence( szAnim );
-
-				if ( animDesired == -1 )
-					animDesired = 0;
-
-				pev->frame = 0;
-				pev->effects |= EF_NOINTERP;
-				m_Activity = m_IdealActivity;
-				pev->sequence = animDesired;
-				ResetSequenceInfo();
-			}
-			break;
-		case ACT_IDLE:
-		case ACT_WALK:
-			if ( ( m_Activity == ACT_RANGE_ATTACK1 || m_Activity == ACT_ARM || m_Activity == ACT_RELOAD )
-				&& !m_fSequenceFinished )
-			{
-				animDesired = pev->sequence;
-			}
-			else
-			{
-				if ( HasWeapons() )
-				{
-					snprintf( szAnim, sizeof( szAnim ), "%saim_%s",
-						( pev->flags & FL_DUCKING ) ? "crouch_" : "ref_", m_szAnimExtention );
-				}
-				else if ( m_IdealActivity == ACT_IDLE )
-					strcpy( szAnim, "Idle" );
-				else if ( pev->flags & FL_DUCKING )
-					strcpy( szAnim, "crawl" );
-				else
-					strcpy( szAnim, speed > 220 ? "Run2" : "walk2handed" );
-
-				animDesired = LookupSequence( szAnim );
-
-				if ( animDesired == -1 )
-					animDesired = 0;
-
-				m_Activity = m_IdealActivity;
-				m_GaitActivity = ACT_RESET;
-			}
-			break;
-		default:
-		{
-			BOOL fChangeActivityOnSequence = m_IdealActivity == ACT_SWIM || m_IdealActivity == ACT_HOP
-				|| m_IdealActivity == ACT_HOVER;
-
-			if ( m_Activity == m_IdealActivity )
-				return;
-
-			if ( !fChangeActivityOnSequence )
-				m_Activity = m_IdealActivity;
-
-			animDesired = LookupActivity( m_IdealActivity );
-
-			if ( pev->sequence == animDesired )
-				return;
-
-			if ( fChangeActivityOnSequence )
-			{
-				m_Activity = m_IdealActivity;
-				m_GaitActivity = ACT_RESET;
-			}
-
-			pev->gaitsequence = 0;
-			pev->sequence = animDesired;
-			pev->frame = 0;
-			ResetSequenceInfo();
-			return;
-		}
-		}
-
-		if ( pev->flags & FL_DUCKING )
-		{
-			pev->gaitsequence = LookupActivity( speed == 0 ? ACT_CROUCHIDLE : ACT_CROUCH );
-		}
-		else if ( speed > 220 )
-		{
-			const int suppressFlyGait = 1 << 6;
-			BOOL fRunGait = ( !( m_afPhysicsFlags & suppressFlyGait ) && pev->movetype == MOVETYPE_FLY )
-				|| ( pev->flags & FL_ONGROUND );
-
-			if ( fRunGait && pev->groundentity )
-				pev->gaitsequence = LookupActivity( ACT_RUN );
-			else
-				pev->gaitsequence = LookupActivity( ACT_HOP );
-		}
-		else if ( speed > 0 )
-		{
-			pev->gaitsequence = LookupActivity( ( pev->flags & FL_ONGROUND ) && pev->groundentity ? ACT_WALK : ACT_HOP );
-		}
-		else if ( !( pev->flags & FL_ONGROUND ) || !pev->groundentity )
-		{
-			pev->gaitsequence = LookupActivity( ACT_HOP );
-		}
-		else
-		{
-			pev->gaitsequence = 0;
-		}
-
-		if ( pev->sequence != animDesired )
-		{
-			pev->sequence = animDesired;
-			pev->frame = 0;
-			m_Activity = m_IdealActivity;
-			ResetSequenceInfo();
-
-			if ( m_Activity == ACT_RELOAD && m_pActiveItem )
-			{
-				const int uziWeaponID = 17;
-
-				switch ( m_pActiveItem->m_iId )
-				{
-				case WEAPON_PYTHON:
-				case WEAPON_CROSSBOW:
-					break;
-				case WEAPON_RPG:
-				case uziWeaponID:
-					pev->framerate = 0.6f;
-					break;
-				default:
-					pev->framerate = 1;
-					break;
-				}
-			}
-		}
-
-		return;
-	}
-
-	switch (playerAnim) 
-	{
+			m_IdealActivity = ACT_WALK;
+		break;
 	case PLAYER_JUMP:
 		m_IdealActivity = ACT_HOP;
 		break;
-	
 	case PLAYER_SUPERJUMP:
 		m_IdealActivity = ACT_LEAP;
 		break;
-	
 	case PLAYER_DIE:
 		m_IdealActivity = ACT_DIESIMPLE;
-		m_IdealActivity = GetDeathActivity( );
+		m_IdealActivity = GetDeathActivity();
 		break;
-
-	case PLAYER_ATTACK1:	
-		switch( m_Activity )
-		{
-		case ACT_HOVER:
-		case ACT_SWIM:
-		case ACT_HOP:
-		case ACT_LEAP:
-		case ACT_DIESIMPLE:
+	case PLAYER_ATTACK1:
+	case PLAYER_RELOAD:
+	case PLAYER_DEPLOY:
+		if ( m_Activity == ACT_HOVER || m_Activity == ACT_SWIM || m_Activity == ACT_LEAP
+			|| m_Activity == ACT_DIESIMPLE || ( m_Activity == ACT_HOP && playerAnim != PLAYER_ATTACK1 ) )
 			m_IdealActivity = m_Activity;
-			break;
-		default:
+		else if ( playerAnim == PLAYER_ATTACK1 )
 			m_IdealActivity = ACT_RANGE_ATTACK1;
-			break;
-		}
-		break;
-	case PLAYER_IDLE:
-	case PLAYER_WALK:
-		if ( !FBitSet( pev->flags, FL_ONGROUND ) && (m_Activity == ACT_HOP || m_Activity == ACT_LEAP) )	// Still jumping
-		{
-			m_IdealActivity = m_Activity;
-		}
-		else if ( pev->waterlevel > 1 )
-		{
-			if ( speed == 0 )
-				m_IdealActivity = ACT_HOVER;
-			else
-				m_IdealActivity = ACT_SWIM;
-		}
+		else if ( playerAnim == PLAYER_RELOAD )
+			m_IdealActivity = ACT_RELOAD;
 		else
-		{
-			m_IdealActivity = ACT_WALK;
-		}
+			m_IdealActivity = ACT_ARM;
+		break;
+	case PLAYER_BARNACLE_HIT:
+		m_IdealActivity = ACT_BARNACLE_HIT;
+		break;
+	case PLAYER_BARNACLE_PULL:
+		m_IdealActivity = ACT_BARNACLE_PULL;
+		break;
+	case PLAYER_BARNACLE_CHOMP:
+		m_IdealActivity = ACT_BARNACLE_CHOMP;
+		break;
+	case PLAYER_BARNACLE_CHEW:
+		m_IdealActivity = ACT_BARNACLE_CHEW;
 		break;
 	}
 
-	switch (m_IdealActivity)
+	switch ( m_IdealActivity )
 	{
-	case ACT_HOVER:
-	case ACT_LEAP:
-	case ACT_SWIM:
-	case ACT_HOP:
-	case ACT_DIESIMPLE:
-	default:
-		if ( m_Activity == m_IdealActivity)
-			return;
-		m_Activity = m_IdealActivity;
-
-		animDesired = LookupActivity( m_Activity );
-		// Already using the desired animation?
-		if (pev->sequence == animDesired)
-			return;
-
-		pev->gaitsequence = 0;
-		pev->sequence		= animDesired;
-		pev->frame			= 0;
-		ResetSequenceInfo( );
-		return;
-
 	case ACT_RANGE_ATTACK1:
-		if ( FBitSet( pev->flags, FL_DUCKING ) )	// crouching
-			strcpy( szAnim, "crouch_shoot_" );
-		else
-			strcpy( szAnim, "ref_shoot_" );
-		strcat( szAnim, m_szAnimExtention );
-		animDesired = LookupSequence( szAnim );
-		if (animDesired == -1)
-			animDesired = 0;
-
-		if ( pev->sequence != animDesired || !m_fSequenceLoops )
+	case ACT_RELOAD:
+	case ACT_ARM:
+		if ( m_pActiveItem )
 		{
-			pev->frame = 0;
-		}
+			const char *action = "shoot_";
+			const char *extension = m_szAnimExtention;
+			CUzi *uzi = NULL;
 
-		if (!m_fSequenceLoops)
-		{
-			pev->effects |= EF_NOINTERP;
-		}
+			if ( m_IdealActivity != ACT_ARM && m_pActiveItem->m_iId == WEAPON_UZI )
+				uzi = dynamic_cast<CUzi *>( m_pActiveItem->GetWeaponPtr() );
 
-		m_Activity = m_IdealActivity;
+			if ( m_IdealActivity == ACT_ARM )
+			{
+				action = "draw_";
+			}
+			else if ( m_IdealActivity == ACT_RELOAD )
+			{
+				action = "reload_";
 
-		pev->sequence		= animDesired;
-		ResetSequenceInfo( );
-		break;
-
-	case ACT_WALK:
-		if (m_Activity != ACT_RANGE_ATTACK1 || m_fSequenceFinished)
-		{
-			if ( FBitSet( pev->flags, FL_DUCKING ) )	// crouching
-				strcpy( szAnim, "crouch_aim_" );
+				if ( uzi && uzi->m_fIsAkimbo )
+				{
+					if ( uzi->m_iNextReloadAnim == UZI_AKIMBO_RELOAD_LEFT
+						|| ( uzi->m_iNextReloadAnim == -1 && uzi->m_iReloadSide == UZI_AKIMBO_RELOAD_RIGHT ) )
+						extension = "uzis_left";
+					else
+						extension = "uzis_right";
+				}
+			}
 			else
-				strcpy( szAnim, "ref_aim_" );
-			strcat( szAnim, m_szAnimExtention );
+			{
+				switch ( m_pActiveItem->m_iId )
+				{
+				case WEAPON_UZI:
+					if ( uzi && uzi->m_fIsAkimbo )
+					{
+						if ( uzi->m_iClip <= 0 )
+							extension = "uzis_left";
+						else if ( uzi->m_iClip2 <= 0 )
+							extension = "uzis_right";
+						else
+							extension = "uzis_both";
+						break;
+					}
+					// Single Uzi uses the same parameter handling as the wrench.
+				case WEAPON_PIPEWRENCH:
+					if ( iParam >= 1 && iParam <= 3 )
+					{
+						if ( iParam == 1 )
+							action = "cock_";
+						else if ( iParam == 2 )
+							action = "hold_";
+
+						extension = "wrench";
+					}
+					break;
+				case WEAPON_HANDGRENADE:
+					if ( iParam == 1 || iParam == 2 )
+					{
+						action = iParam == 1 ? "cock_" : "hold_";
+						extension = "gren";
+					}
+					break;
+				case WEAPON_M16:
+					if ( iParam == 1 || iParam == 2 )
+					{
+						action = iParam == 1 ? "reload_" : "shoot_";
+						extension = "m203";
+					}
+					break;
+				}
+			}
+
+			UTIL_CopyString( szAnim, ( pev->flags & FL_DUCKING ) ? "crouch_" : "ref_", sizeof( szAnim ) );
+			UTIL_AppendString( szAnim, action, sizeof( szAnim ) );
+			UTIL_AppendString( szAnim, extension, sizeof( szAnim ) );
 			animDesired = LookupSequence( szAnim );
-			if (animDesired == -1)
+
+			if ( animDesired == -1 )
 				animDesired = 0;
-			m_Activity = ACT_WALK;
+
+			if ( m_IdealActivity != ACT_RANGE_ATTACK1 || pev->sequence != animDesired || !m_fSequenceLoops )
+				pev->frame = 0;
+
+			pev->effects |= EF_NOINTERP;
+			m_Activity = m_IdealActivity;
+			pev->sequence = animDesired;
+			ResetSequenceInfo();
 		}
-		else
+		break;
+	case ACT_IDLE:
+	case ACT_WALK:
+		if ( ( m_Activity == ACT_RANGE_ATTACK1 || m_Activity == ACT_ARM || m_Activity == ACT_RELOAD )
+			&& !m_fSequenceFinished )
 		{
 			animDesired = pev->sequence;
 		}
-	}
-
-	if ( FBitSet( pev->flags, FL_DUCKING ) )
-	{
-		if ( speed == 0)
-		{
-			pev->gaitsequence	= LookupActivity( ACT_CROUCHIDLE );
-			// pev->gaitsequence	= LookupActivity( ACT_CROUCH );
-		}
 		else
 		{
-			pev->gaitsequence	= LookupActivity( ACT_CROUCH );
+			if ( HasWeapons() )
+			{
+				UTIL_CopyString( szAnim, ( pev->flags & FL_DUCKING ) ? "crouch_aim_" : "ref_aim_", sizeof( szAnim ) );
+				UTIL_AppendString( szAnim, m_szAnimExtention, sizeof( szAnim ) );
+			}
+			else if ( m_IdealActivity == ACT_IDLE )
+				UTIL_CopyString( szAnim, "Idle", sizeof( szAnim ) );
+			else if ( pev->flags & FL_DUCKING )
+				UTIL_CopyString( szAnim, "crawl", sizeof( szAnim ) );
+			else
+				UTIL_CopyString( szAnim, speed > 220 ? "Run2" : "walk2handed", sizeof( szAnim ) );
+
+			animDesired = LookupSequence( szAnim );
+
+			if ( animDesired == -1 )
+				animDesired = 0;
+
+			m_Activity = m_IdealActivity;
+			m_GaitActivity = ACT_RESET;
+		}
+		break;
+	case ACT_BARNACLE_HIT:
+	case ACT_BARNACLE_PULL:
+	case ACT_BARNACLE_CHOMP:
+	case ACT_BARNACLE_CHEW:
+	case ACT_SWIM:
+	case ACT_HOP:
+	case ACT_HOVER:
+		if ( m_IdealActivity == ACT_BARNACLE_PULL && m_Activity == ACT_BARNACLE_HIT
+			&& pev->frame < 9.0f )
+			return;
+
+		if ( m_IdealActivity == ACT_BARNACLE_CHEW && m_Activity == ACT_BARNACLE_CHOMP
+			&& pev->frame < 36.0f )
+			return;
+
+		if ( m_Activity == m_IdealActivity )
+			return;
+
+		animDesired = LookupActivity( m_IdealActivity );
+
+		if ( pev->sequence != animDesired )
+		{
+			m_Activity = m_IdealActivity;
+			m_GaitActivity = ACT_RESET;
+			pev->gaitsequence = 0;
+			pev->sequence = animDesired;
+			pev->frame = 0;
+			ResetSequenceInfo();
+		}
+		return;
+	default:
+		if ( m_Activity == m_IdealActivity )
+			return;
+
+		m_Activity = m_IdealActivity;
+		animDesired = LookupActivity( m_IdealActivity );
+
+		if ( pev->sequence != animDesired )
+		{
+			pev->gaitsequence = 0;
+			pev->sequence = animDesired;
+			pev->frame = 0;
+			ResetSequenceInfo();
+		}
+		return;
+	}
+
+	if ( pev->flags & FL_DUCKING )
+		pev->gaitsequence = LookupActivity( speed == 0 ? ACT_CROUCHIDLE : ACT_CROUCH );
+	else if ( speed > 220 && ( IsOnLadder() || ( pev->flags & FL_ONGROUND ) ) && pev->groundentity )
+		pev->gaitsequence = LookupActivity( ACT_RUN );
+	else if ( !( pev->flags & FL_ONGROUND ) || !pev->groundentity )
+		pev->gaitsequence = LookupActivity( ACT_HOP );
+	else if ( speed > 0 )
+		pev->gaitsequence = LookupActivity( ACT_WALK );
+	else
+		pev->gaitsequence = 0;
+
+	if ( pev->sequence != animDesired )
+	{
+		pev->sequence = animDesired;
+		pev->frame = 0;
+		m_Activity = m_IdealActivity;
+		ResetSequenceInfo();
+
+		if ( m_Activity == ACT_RELOAD && m_pActiveItem )
+		{
+			switch ( m_pActiveItem->m_iId )
+			{
+			case WEAPON_PYTHON:
+			case WEAPON_CROSSBOW:
+				break;
+			case WEAPON_RPG:
+			case WEAPON_UZI:
+				pev->framerate = 0.6f;
+				break;
+			default:
+				pev->framerate = 1;
+				break;
+			}
 		}
 	}
-	else if ( speed > 220 )
-	{
-		pev->gaitsequence	= LookupActivity( ACT_RUN );
-	}
-	else if (speed > 0)
-	{
-		pev->gaitsequence	= LookupActivity( ACT_WALK );
-	}
-	else
-	{
-		// pev->gaitsequence	= LookupActivity( ACT_WALK );
-		pev->gaitsequence	= LookupSequence( "deep_idle" );
-	}
-
-
-	// Already using the desired animation?
-	if (pev->sequence == animDesired)
-		return;
-
-	//ALERT( at_console, "Set animation to %d\n", animDesired );
-	// Reset to first frame of desired animation
-	pev->sequence		= animDesired;
-	pev->frame			= 0;
-	ResetSequenceInfo( );
 }
 
 /*
@@ -2027,8 +1904,6 @@ void CBasePlayer::AddPoints( int score, bool bAllowNegativeScore )
 	}
 
 	pev->frags += score;
-
-	SendScoreInfo( NULL );
 }
 
 
@@ -2116,19 +1991,8 @@ void CBasePlayer::PreThink(void)
 	
 	ItemPreFrame( );
 	WaterMove();
-
-	if ( g_pGameRules && g_pGameRules->FAllowFlashlight() )
-		m_iHideHUD &= ~HIDEHUD_FLASHLIGHT;
-	else
-		m_iHideHUD |= HIDEHUD_FLASHLIGHT;
-
-
-	// JOHN: checks if new client data (for HUD and view control) needs to be sent to the client
 	UpdateClientData();
-	
 	CheckTimeBasedDamage();
-
-	CheckSuitUpdate();
 
 	// Observer Button Handling
 	if ( IsObserver() )
@@ -2139,6 +2003,8 @@ void CBasePlayer::PreThink(void)
 		pev->impulse = 0;
 		return;
 	}
+
+	CheckSuitUpdate();
 
 	if (pev->deadflag >= DEAD_DYING)
 	{
@@ -3296,6 +3162,8 @@ void CBasePlayer::Spawn( void )
 
 	if ( !ShouldForcePlayerModel() )
 		ResetOverriddenPlayerModel( true, false );
+
+	m_flNextLogTime = gpGlobals->time + GetLogFrequency();
 
 	pev->classname		= MAKE_STRING("player");
 	pev->team			= MAKE_STRING( GetClassificationTag() );
@@ -5682,20 +5550,22 @@ void CBasePlayer :: UpdateClientData( void )
 	if ( CVAR_GET_FLOAT( "mp_suitpower" ) == 0.0f && pev->armorvalue > 0.0f )
 		pev->armorvalue = 0.0f;
 
-	CServer::GetInstance()->UpdateClientData( this, initializeExtras );
-
-	if ( gpGlobals->time >= m_flNextTimeEndUpdate )
+	if ( m_iClientFrags != (int) pev->frags || m_iClientHealth != (int) pev->health || m_iClientArmor != (int) pev->armorvalue )
 	{
-		MESSAGE_BEGIN( MSG_ONE, gmsgTimeEnd, NULL, pev );
-			WRITE_LONG( (int) ( CVAR_GET_FLOAT( "mp_timelimit" ) * 60.0f - gpGlobals->time ) );
+		SendScoreInfo( NULL );
+
+		pev->health = (float) (int) fmaxf( pev->health, 0.0f );
+		m_iClientHealth = (int) pev->health;
+
+		MESSAGE_BEGIN( MSG_ONE, gmsgHealth, NULL, pev );
+			WRITE_LONG( m_iClientHealth );
 		MESSAGE_END();
 
-		MESSAGE_BEGIN( MSG_ONE, gmsgNextMap, NULL, pev );
-			WRITE_STRING( CVAR_GET_STRING( "mp_nextmap_cycle" ) );
-		MESSAGE_END();
-
-		m_flNextTimeEndUpdate = gpGlobals->time + TIME_END_UPDATE_DELAY;
+		m_iClientFrags = (int) pev->frags;
+		m_iClientArmor = (int) pev->armorvalue;
 	}
+
+	CServer::GetInstance()->UpdateClientData( this, initializeExtras );
 
 	int hideHUD = GetHideHUD();
 
@@ -5717,6 +5587,13 @@ void CBasePlayer :: UpdateClientData( void )
 		// cache FOV change at end of function, so weapon updates can see that FOV has changed
 	}
 
+	if ( m_vecViewModelPos != m_vecClientViewModelPos || m_bViewModelPos != m_bClientViewModelPos )
+	{
+		SendVModelPos( m_bViewModelPos ? 1 : 0, m_vecViewModelPos );
+		m_vecClientViewModelPos = m_vecViewModelPos;
+		m_bClientViewModelPos = m_bViewModelPos;
+	}
+
 	// HACKHACK -- send the message to display the game title
 	if (gDisplayTitle)
 	{
@@ -5724,22 +5601,6 @@ void CBasePlayer :: UpdateClientData( void )
 		WRITE_BYTE( 0 );
 		MESSAGE_END();
 		gDisplayTitle = 0;
-	}
-
-	if ( m_iClientFrags != (int) pev->frags || m_iClientHealth != (int) pev->health || m_iClientArmor != (int) pev->armorvalue )
-	{
-		SendScoreInfo( NULL );
-
-		pev->health = (float) (int) fmaxf( pev->health, 0.0f );
-		m_iClientHealth = (int) pev->health;
-
-		// send "health" update message
-		MESSAGE_BEGIN( MSG_ONE, gmsgHealth, NULL, pev );
-			WRITE_LONG( m_iClientHealth );
-		MESSAGE_END();
-
-		m_iClientFrags = (int) pev->frags;
-		m_iClientArmor = (int) pev->armorvalue;
 	}
 
 	if ( m_iClientBattery != (int) pev->armorvalue )
@@ -5833,16 +5694,6 @@ void CBasePlayer :: UpdateClientData( void )
 	//
 	// New Weapon?
 	//
-	if ( m_vecViewModelPos != m_vecClientViewModelPos || m_bViewModelPos != m_bClientViewModelPos )
-	{
-		SendVModelPos( m_bViewModelPos ? 1 : 0, m_vecViewModelPos );
-		m_vecClientViewModelPos = m_vecViewModelPos;
-		m_bClientViewModelPos = m_bViewModelPos;
-	}
-
-	//
-	// New Weapon?
-	//
 	if (!m_fKnownItem)
 	{
 		m_fKnownItem = TRUE;
@@ -5900,7 +5751,7 @@ void CBasePlayer :: UpdateClientData( void )
 
 	// tell the client its weapon is gone when nothing replaced it
 	if ( !m_pActiveItem && m_pClientActiveItem )
-		SendCurrentWeapon( 0, -1, 0, 0 );
+		SendNoCurrentWeapon();
 
 	// Update all the items
 	for ( int i = 0; i < MAX_ITEM_TYPES; i++ )
@@ -5912,6 +5763,19 @@ void CBasePlayer :: UpdateClientData( void )
 	// Cache and client weapon change
 	m_pClientActiveItem = m_pActiveItem;
 	m_iClientFOV = m_iFOV;
+
+	if ( gpGlobals->time >= m_flNextTimeEndUpdate )
+	{
+		MESSAGE_BEGIN( MSG_ONE, gmsgTimeEnd, NULL, pev );
+			WRITE_LONG( (int) ( CVAR_GET_FLOAT( "mp_timelimit" ) * 60.0f - gpGlobals->time ) );
+		MESSAGE_END();
+
+		MESSAGE_BEGIN( MSG_ONE, gmsgNextMap, NULL, pev );
+			WRITE_STRING( CVAR_GET_STRING( "mp_nextmap_cycle" ) );
+		MESSAGE_END();
+
+		m_flNextTimeEndUpdate = gpGlobals->time + TIME_END_UPDATE_DELAY;
+	}
 }
 
 
@@ -6827,14 +6691,27 @@ void CInfoIntermission::Think ( void )
 
 LINK_ENTITY_TO_CLASS( info_intermission, CInfoIntermission );
 
+float CBasePlayer::GetLogFrequency( void )
+{
+	const float frequency = CVAR_GET_FLOAT( "sv_log_player_frequency" );
+
+	// Keep polling while logging is disabled so a live cvar change takes effect.
+	if ( frequency == 0.0f )
+		return 30.0f;
+
+	return frequency > 1.0f ? frequency : 1.0f;
+}
+
 void CBasePlayer::LogPlayerStats( void )
 {
-	if ( !IsConnected() || CVAR_GET_FLOAT( "sv_log_player_frequency" ) <= 0.0f )
+	if ( !IsConnected() || !( CVAR_GET_FLOAT( "sv_log_player_frequency" ) > 0.0f ) )
 		return;
 
-	UTIL_LogPrintf( "\"%s<%i><%s><%i>\" stats: frags=\"%.2f\" deaths=\"%d\" health=\"%d\" armor=\"%d\" \n",
-		STRING( pev->netname ), GETPLAYERUSERID( edict() ), GETPLAYERAUTHID( edict() ), GETPLAYERUSERID( edict() ),
-		pev->frags, m_iDeaths, (int) pev->health, (int) pev->armorvalue );
+	const int health = IsAlive() ? (int) pev->health : -1;
+	const int armor = HasSuit() ? (int) pev->armorvalue : -1;
+
+	UTIL_LogPrintf( "\"%s\" stats: frags=\"%.2f\" deaths=\"%d\" health=\"%d\" armor=\"%d\" \n",
+		PlayerLog( edict() ), pev->frags, m_iDeaths, health, armor );
 }
 
 float CBasePlayer::PlCountBalanceCalc( void )

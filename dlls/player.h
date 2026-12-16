@@ -307,6 +307,7 @@ public:
 	bool	m_fGrappleActive;
 
 	static float PlCountBalanceCalc( void );
+	float GetLogFrequency( void );
 	void LogPlayerStats( void );
 	void InitScoreInfo( void );
 	void SendScoreInfo( edict_t *recipient );
@@ -679,6 +680,7 @@ public:
 	void SetItemPickupTimes( float time );
 
 	int m_iWeaponAutoSwitch;
+	float m_flNextLogTime;
 #endif
 };
 

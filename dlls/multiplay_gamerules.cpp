@@ -1124,6 +1124,11 @@ void CHalfLifeMultiplay :: PlayerThink( CBasePlayer *pPlayer )
 		pPlayer->pev->button = 0;
 		pPlayer->m_afButtonReleased = 0;
 	}
+	else if ( gpGlobals->time > pPlayer->m_flNextLogTime )
+	{
+		pPlayer->m_flNextLogTime = gpGlobals->time + pPlayer->GetLogFrequency();
+		pPlayer->LogPlayerStats();
+	}
 }
 
 //=========================================================

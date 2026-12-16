@@ -139,6 +139,7 @@ cvar_t sv_log_monster_damage = { "sv_log_monster_damage", "1.0", FCVAR_PROTECTED
 cvar_t sv_log_monster_monster_kills = { "sv_log_monster_monster_kills", "0.0", FCVAR_PROTECTED };
 cvar_t sv_log_monster_deaths = { "sv_log_monster_deaths", "0.0", FCVAR_PROTECTED };
 cvar_t sv_log_player_deaths = { "sv_log_player_deaths", "1.0", FCVAR_PROTECTED };
+cvar_t sv_log_player_frequency = { "sv_log_player_frequency", "30.0", FCVAR_PROTECTED };
 cvar_t	falldamage	= {"mp_falldamage","0", FCVAR_SERVER };
 cvar_t	weaponstay	= {"mp_weaponstay","0", FCVAR_SERVER };
 cvar_t	forcerespawn= {"mp_forcerespawn","1", FCVAR_SERVER };
@@ -498,6 +499,7 @@ void GameDLLInit( void )
 	CVAR_REGISTER( &sv_log_monster_monster_kills );
 	CVAR_REGISTER( &sv_log_monster_deaths );
 	CVAR_REGISTER( &sv_log_player_deaths );
+	CVAR_REGISTER( &sv_log_player_frequency );
 	CVAR_REGISTER (&falldamage);
 	CVAR_REGISTER (&weaponstay);
 	CVAR_REGISTER (&forcerespawn);

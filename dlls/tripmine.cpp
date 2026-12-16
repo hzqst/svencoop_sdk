@@ -202,12 +202,13 @@ void CTripmineGrenade :: PowerupThink( void  )
 			pev->nextthink = gpGlobals->time + 0.1;
 			return;
 		}
-		if (tr.flFraction < 1.0)
+		CBaseEntity *owner = tr.flFraction < 1.0 ? CBaseEntity::Instance( tr.pHit ) : NULL;
+		if ( owner )
 		{
 			pev->owner = tr.pHit;
-			m_hOwner = CBaseEntity::Instance( pev->owner );
-			m_posOwner = m_hOwner->pev->origin;
-			m_angleOwner = m_hOwner->pev->angles;
+			m_hOwner = owner;
+			m_posOwner = owner->pev->origin;
+			m_angleOwner = owner->pev->angles;
 		}
 		else
 		{

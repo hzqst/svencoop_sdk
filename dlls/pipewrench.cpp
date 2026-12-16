@@ -301,6 +301,9 @@ bool CWrench::Swing( bool first )
 	}
 
 	CBaseEntity *target = CBaseEntity::Instance( trace.pHit );
+	if ( !target )
+		return false;
+
 	int swing = m_iSwing;
 
 	m_iSwing = (int) ( (unsigned int) m_iSwing + 1 );
@@ -451,6 +454,11 @@ void CWrench::BigSwing( void )
 	}
 
 	CBaseEntity *target = CBaseEntity::Instance( trace.pHit );
+	if ( !target )
+	{
+		m_iChargeBonus = 0;
+		return;
+	}
 
 	SendWeaponAnim( WRENCH_BIGHIT, 0, 0 );
 	EMIT_SOUND_DYN( m_hPlayer->edict(), CHAN_ITEM,

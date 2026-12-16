@@ -358,7 +358,7 @@ void CShockRifle::BeamFire( const Vector &source, const Vector &angles )
 
 			CBaseEntity *target = CBaseEntity::Instance( traces[i].pHit );
 
-			if ( target->pev->takedamage == DAMAGE_NO )
+			if ( !target || target->pev->takedamage == DAMAGE_NO )
 				continue;
 
 			float damage = damageCounts[i] * sk_plr_shockrifle_beam.value;

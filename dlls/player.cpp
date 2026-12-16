@@ -4768,7 +4768,8 @@ void CBasePlayer::SpawnDead( CBaseEntity *point )
 
 	Spawn();
 	RemoveAllItems( false, false );
-	Teleport( point->pev->origin, point->pev->angles );
+	if ( point )
+		Teleport( point->pev->origin, point->pev->angles );
 	Killed( pev, GIB_ALWAYS );
 }
 

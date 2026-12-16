@@ -370,11 +370,14 @@ public:
 	virtual BOOL IsLockedByMaster( void ) { return FALSE; }
 
 	static CBaseEntity *Instance( edict_t *pent )
-	{ 
+	{
 		if ( !pent )
 			pent = ENT(0);
-		CBaseEntity *pEnt = (CBaseEntity *)GET_PRIVATE(pent); 
-		return pEnt; 
+#ifndef CLIENT_DLL
+		if ( pent && pent->free )
+			return NULL;
+#endif
+		return (CBaseEntity *)GET_PRIVATE( pent );
 	}
 
 	static CBaseEntity *Instance( entvars_t *pev ) { return Instance( ENT( pev ) ); }

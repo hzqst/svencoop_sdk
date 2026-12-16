@@ -208,7 +208,7 @@ CBaseMonster *COspreyBlackOps::MakeGrunt( Vector vecSrc )
 
 	UTIL_TraceLine( vecSrc, vecSrc + Vector( 0, 0, -4096 ), dont_ignore_monsters, edict(), &tr );
 
-	if ( tr.pHit && Instance( tr.pHit )->pev->solid != SOLID_BSP )
+	if ( tr.pHit && ( tr.pHit->free || tr.pHit->v.solid != SOLID_BSP ) )
 		return NULL;
 
 	EHANDLE *grunts = IsPlayerAlly() ? m_hPreGrunt_friendly : m_hPreGrunt;

@@ -254,7 +254,8 @@ bool CCrowbar::Swing( bool fFirst )
 	}
 	}
 
-	if ( tr.flFraction >= 1.0 )
+	CBaseEntity *target = tr.flFraction < 1.0 ? CBaseEntity::Instance( tr.pHit ) : NULL;
+	if ( !target )
 	{
 		if (fFirst)
 		{
@@ -297,7 +298,6 @@ bool CCrowbar::Swing( bool fFirst )
 		return false;
 	}
 
-	CBaseEntity *target = CBaseEntity::Instance( tr.pHit );
 	int swing = m_iSwing;
 
 	m_iSwing = (int) ( (unsigned int) m_iSwing + 1 );

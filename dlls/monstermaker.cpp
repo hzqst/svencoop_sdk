@@ -225,8 +225,14 @@ void CMonsterMaker::MakeMonster( void )
 	if ( pev->spawnflags & SF_MONSTER_NO_WPN_DROP )
 		SetBits( pevCreate->spawnflags, SF_MONSTER_NO_WPN_DROP );
 
-	CBaseMonster *pMonster = CBaseEntity::Instance( pent )->MyMonsterPointer();
+	CBaseEntity *child = CBaseEntity::Instance( pent );
+	if ( !child )
+	{
+		REMOVE_ENTITY( pent );
+		return;
+	}
 
+	CBaseMonster *pMonster = child->MyMonsterPointer();
 	if ( pMonster )
 		pMonster->SetPlayerAlly( m_fPlayerAlly );
 

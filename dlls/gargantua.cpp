@@ -1402,7 +1402,7 @@ CBaseEntity* CGargantua::GargantuaCheckTraceHullAttack(float flDist, int iDamage
 	{
 		CBaseEntity *entity = CBaseEntity::Instance( tr.pHit );
 
-		if ( iDamage > 0 )
+		if ( entity && iDamage > 0 )
 			entity->TakeDamage( pev, pev, iDamage, iDmgType );
 
 		return entity;

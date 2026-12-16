@@ -191,7 +191,7 @@ void CShocktrooper::SpawnRandomGibs( entvars_t *pevVictim, int cGibs, int )
 			gib->pev->velocity = gib->pev->velocity * RANDOM_FLOAT( 300, 400 );
 			gib->pev->avelocity.x = RANDOM_FLOAT( 100, 200 );
 			gib->pev->avelocity.y = RANDOM_FLOAT( 100, 300 );
-			gib->m_bloodColor = CBaseEntity::Instance( pevVictim )->BloodColor();
+			gib->CopyBloodColor( pevVictim );
 
 			if ( pevVictim->health > -50 )
 				gib->pev->velocity = gib->pev->velocity * 0.7f;

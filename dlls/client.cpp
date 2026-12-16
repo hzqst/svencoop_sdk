@@ -219,16 +219,15 @@ GLOBALS ASSUMED SET:  g_ulModelIndexPlayer
 */
 void ClientKill( edict_t *pEntity )
 {
-	entvars_t *pev = &pEntity->v;
+	CBasePlayer *pl = dynamic_cast<CBasePlayer *>( CBaseEntity::Instance( pEntity ) );
 
-	CBasePlayer *pl = (CBasePlayer*) CBasePlayer::Instance( pev );
-
-	if ( pl->m_fNextSuicideTime > gpGlobals->time )
+	if ( !pl || pl->m_fNextSuicideTime > gpGlobals->time )
 		return;  // prevent suiciding too ofter
 
 	pl->m_fNextSuicideTime = gpGlobals->time + 1;  // don't let them suicide for 5 seconds after suiciding
 
 	// have the player kill themself
+	entvars_t *pev = &pEntity->v;
 	pev->health = 0;
 	pl->Killed( pev, GIB_NEVER );
 
@@ -1300,7 +1299,7 @@ int AddToFullPack( struct entity_state_s *state, int e, edict_t *ent, edict_t *h
 				if ( !visible )
 					return 0;
 
-				if ( recipient->HasVisiblePortals( true ) )
+				if ( entity && recipient->HasVisiblePortals( true ) )
 					entity->m_uiPortalVisibilityGeneration[clientIndex] = generation + 1;
 			}
 			else
@@ -1309,7 +1308,7 @@ int AddToFullPack( struct entity_state_s *state, int e, edict_t *ent, edict_t *h
 
 				if ( !visible )
 				{
-					if ( entity->m_uiPortalVisibilityGeneration[clientIndex] != generation )
+					if ( !entity || entity->m_uiPortalVisibilityGeneration[clientIndex] != generation )
 						return 0;
 
 					visible = true;

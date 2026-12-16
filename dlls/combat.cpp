@@ -114,8 +114,7 @@ void CGib :: SpawnStickyGibs( entvars_t *pevVictim, Vector vecOrigin, int cGibs 
 			pGib->pev->avelocity.x = RANDOM_FLOAT ( 250, 400 );
 			pGib->pev->avelocity.y = RANDOM_FLOAT ( 250, 400 );
 
-			// copy owner's blood color
-			pGib->m_bloodColor = (CBaseEntity::Instance(pevVictim))->BloodColor();
+			pGib->CopyBloodColor( pevVictim );
 		
 			if ( pevVictim->health > -50)
 			{
@@ -183,8 +182,7 @@ void CGib :: SpawnHeadGib( entvars_t *pevVictim )
 		pGib->pev->avelocity.x = RANDOM_FLOAT ( 100, 200 );
 		pGib->pev->avelocity.y = RANDOM_FLOAT ( 100, 300 );
 
-		// copy owner's blood color
-		pGib->m_bloodColor = (CBaseEntity::Instance(pevVictim))->BloodColor();
+		pGib->CopyBloodColor( pevVictim );
 	
 		if ( pevVictim->health > -50)
 		{
@@ -200,6 +198,12 @@ void CGib :: SpawnHeadGib( entvars_t *pevVictim )
 		}
 	}
 	pGib->LimitVelocity();
+}
+
+void CGib::CopyBloodColor( entvars_t *victim )
+{
+	CBaseEntity *entity = CBaseEntity::Instance( victim );
+	m_bloodColor = entity ? entity->BloodColor() : DONT_BLEED;
 }
 
 void CGib :: SpawnRandomGibs( entvars_t *pevVictim, int cGibs, int human )
@@ -1620,7 +1624,7 @@ CBaseEntity* CBaseMonster :: CheckTraceHullAttack( float flDist, int iDamage, in
 	{
 		CBaseEntity *pEntity = CBaseEntity::Instance( tr.pHit );
 
-		if ( iDamage > 0 )
+		if ( pEntity && iDamage > 0 )
 		{
 			pEntity->TakeDamage( pev, pev, iDamage, iDmgType );
 		}

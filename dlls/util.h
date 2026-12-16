@@ -96,9 +96,9 @@ typedef int BOOL;
 //
 #ifdef DEBUG
 	extern edict_t *DBG_EntOfVars(const entvars_t *pev);
-	inline edict_t *ENT(const entvars_t *pev)	{ return DBG_EntOfVars(pev); }
+	inline edict_t *ENT(const entvars_t *pev)	{ return pev ? DBG_EntOfVars(pev) : NULL; }
 #else
-	inline edict_t *ENT(const entvars_t *pev)	{ return pev->pContainingEntity; }
+	inline edict_t *ENT(const entvars_t *pev)	{ return pev ? pev->pContainingEntity : NULL; }
 #endif
 inline edict_t *ENT(edict_t *pent)		{ return pent; }
 inline edict_t *ENT(EOFFSET eoffset)			{ return (*g_engfuncs.pfnPEntityOfEntOffset)(eoffset); }

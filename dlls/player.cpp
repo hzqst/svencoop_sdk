@@ -813,6 +813,9 @@ void CBasePlayer::Killed( entvars_t *pevAttacker, int iGib )
 	if ( pev->health > 0 )
 		pev->health = 0;
 
+	if ( m_afPhysicsFlags & PFLAG_ONBARNACLE )
+		BarnacleVictimReleased();
+
 	// Holster weapon immediately, to allow it to cleanup
 	CBasePlayerItem *activeItem = ValidPlayerInventoryItem( m_pActiveItem );
 
@@ -847,6 +850,12 @@ void CBasePlayer::Killed( entvars_t *pevAttacker, int iGib )
 		}
 	}
 
+	if ( pev->flags & FL_DUCKING )
+		pev->bInDuck = TRUE;
+
+	ClearBits( pev->flags, FL_DUCKING );
+	pev->button &= ~IN_DUCK;
+	UTIL_SetSize( pev, VEC_HULL_MIN, VEC_HULL_MAX );
 	SetAnimation( PLAYER_DIE );
 	
 	m_iRespawnFrames = 0;
@@ -865,6 +874,8 @@ void CBasePlayer::Killed( entvars_t *pevAttacker, int iGib )
 	MESSAGE_BEGIN( MSG_ONE, gmsgHealth, NULL, pev );
 		WRITE_LONG( m_iClientHealth );
 	MESSAGE_END();
+
+	m_iClientArmor = -1;
 
 	// Tell Ammo Hud that the player is dead
 	SendNoCurrentWeapon();
@@ -1450,7 +1461,7 @@ void CBasePlayer::WaterMove()
 // TRUE if the player is attached to a ladder
 BOOL CBasePlayer::IsOnLadder( void )
 { 
-	return ( pev->movetype == MOVETYPE_FLY );
+	return !( m_afPhysicsFlags & PFLAG_ONGRAPPLE ) && pev->movetype == MOVETYPE_FLY;
 }
 
 void CBasePlayer::PlayerDeathThink(void)
@@ -1604,7 +1615,7 @@ void CBasePlayer::StartDeathCam( void )
 
 	pSpot = FIND_ENTITY_BY_CLASSNAME( NULL, "info_intermission");	
 
-	if ( !FNullEnt( pSpot ) )
+	if ( pSpot && !pSpot->free && !FNullEnt( pSpot ) )
 	{
 		// at least one intermission spot in the world.
 		iRand = RANDOM_LONG( 0, 3 );
@@ -1613,10 +1624,10 @@ void CBasePlayer::StartDeathCam( void )
 		{
 			pNewSpot = FIND_ENTITY_BY_CLASSNAME( pSpot, "info_intermission");
 			
-			if ( pNewSpot )
-			{
-				pSpot = pNewSpot;
-			}
+			if ( !pNewSpot || pNewSpot->free || FNullEnt( pNewSpot ) )
+				break;
+
+			pSpot = pNewSpot;
 
 			iRand--;
 		}
@@ -1843,6 +1854,12 @@ void CBasePlayer::Jump()
 	{
 		pev->velocity = pev->velocity + pev->basevelocity;
 	}
+
+	if ( pevGround && ( FClassnameIs( pevGround, "func_tracktrain" ) || FClassnameIs( pevGround, "func_train" )
+	                  || FClassnameIs( pevGround, "func_vehicle" ) ) )
+	{
+		pev->velocity = pev->velocity + pevGround->velocity;
+	}
 }
 
 
@@ -1881,7 +1898,7 @@ void CBasePlayer::Duck( )
 //
 int  CBasePlayer::Classify ( void )
 {
-	return CLASS_PLAYER;
+	return m_fOverrideClass ? m_iClassSelection : CLASS_PLAYER;
 }
 
 void WritePlayerScoreFloat( float value )
@@ -2783,11 +2800,6 @@ void CBasePlayer :: UpdatePlayerSound ( void )
 
 	// decay weapon volume over time so bits_SOUND_COMBAT stays set for a while
 	m_iWeaponVolume -= 250 * gpGlobals->frametime;
-	if ( m_iWeaponVolume < 0 )
-	{
-		iVolume = 0;
-	}
-
 
 	// if target volume is greater than the player sound's current volume, we paste the new volume in 
 	// immediately. If target is less than the current volume, current volume is not set immediately to the
@@ -2822,12 +2834,11 @@ void CBasePlayer :: UpdatePlayerSound ( void )
 		m_iExtraSoundTypes = 0;
 	}
 
-	if ( pSound )
-	{
-		pSound->m_vecOrigin = pev->origin;
-		pSound->m_iType |= ( bits_SOUND_PLAYER | m_iExtraSoundTypes );
-		pSound->m_iVolume = iVolume;
-	}
+	pSound->m_vecOrigin = pev->origin;
+	pSound->m_iType |= ( bits_SOUND_PLAYER | m_iExtraSoundTypes );
+	pSound->m_iVolume = iVolume;
+	edict_t *owner = edict();
+	pSound->m_hOwner = owner && !owner->free ? this : NULL;
 
 	// keep track of virtual muzzle flash
 	m_iWeaponFlash -= 256 * gpGlobals->frametime;
@@ -2935,7 +2946,7 @@ void CBasePlayer::PostThink()
 	{		
 		if (m_flFallVelocity > 64 && !g_pGameRules->IsMultiplayer())
 		{
-			CSoundEnt::InsertSound ( bits_SOUND_PLAYER, pev->origin, m_flFallVelocity, 0.2 );
+			CSoundEnt::InsertSound( bits_SOUND_PLAYER, pev->origin, (int) m_flFallVelocity, 0.2f, this );
 			// ALERT( at_console, "fall %f\n", m_flFallVelocity );
 		}
 		m_flFallVelocity = 0;
@@ -3156,6 +3167,15 @@ static float DefaultPlayerMaxSpeed( void )
 	return (float) (int) ceil( (double) CVAR_GET_FLOAT( "sv_maxspeed" ) );
 }
 
+static void ResetPlayerSpawnDamage( CBasePlayer *player )
+{
+	player->ClearTimeBasedDamage();
+	player->m_idrowndmg = 0;
+	player->m_idrownrestored = 0;
+	player->m_hHealer = NULL;
+	player->pev->air_finished = ( player->m_flEffectRespiration + 12.0f ) + gpGlobals->time;
+}
+
 void CBasePlayer::SpecialSpawn( void )
 {
 	memset( m_flNextWeaponPickup, 0, sizeof( m_flNextWeaponPickup ) );
@@ -3184,6 +3204,7 @@ void CBasePlayer::SpecialSpawn( void )
 	m_bitsDamageType = 0;
 	m_afPhysicsFlags = 0;
 	m_fWeaponsBlocked = false;
+	m_hBarnacle = NULL;
 	m_iKeyValueCheats = 0;
 	m_iCheats = 0;
 	m_fLongJump = false;
@@ -3265,11 +3286,7 @@ void CBasePlayer::SpecialSpawn( void )
 	if ( m_pActiveItem && !m_fWeaponsBlocked )
 		m_pActiveItem->Deploy();
 
-	ClearTimeBasedDamage();
-	m_idrowndmg = 0;
-	m_idrownrestored = 0;
-	m_hHealer = NULL;
-	pev->air_finished = ( ( m_flEffectRespiration + 12.0f ) + 0.0f ) + gpGlobals->time;
+	ResetPlayerSpawnDamage( this );
 	ApplyEffects();
 }
 
@@ -3281,6 +3298,7 @@ void CBasePlayer::Spawn( void )
 		ResetOverriddenPlayerModel( true, false );
 
 	pev->classname		= MAKE_STRING("player");
+	pev->team			= MAKE_STRING( GetClassificationTag() );
 	pev->scale			= 1.0f;
 	pev->health			= 100;
 	pev->armorvalue		= 0;
@@ -3307,6 +3325,7 @@ void CBasePlayer::Spawn( void )
 	m_iKeyValueCheats	= 0;
 	m_iCheats			= 0;
 	m_fWeaponsBlocked	= false;
+	m_fRepelling		= false;
 
 	ResetAllMaxAmmoToDefault();
 	memset( m_flNextWeaponPickup, 0, sizeof( m_flNextWeaponPickup ) );
@@ -3417,6 +3436,8 @@ void CBasePlayer::Spawn( void )
 
 	pev->origin.z += CVAR_GET_FLOAT( "mp_startoffset" );
 
+	SET_VIEW( edict(), edict() );
+
 	m_iAdminLevel = AdminLevel( this );
 	m_iHideAdmin = atoi( g_engfuncs.pfnInfoKeyValue( g_engfuncs.pfnGetInfoKeyBuffer( edict() ), "cl_hideadmin" ) );
 	m_iHideXtra = atoi( g_engfuncs.pfnInfoKeyValue( g_engfuncs.pfnGetInfoKeyBuffer( edict() ), "cl_hidextra" ) );
@@ -3433,7 +3454,7 @@ void CBasePlayer::Spawn( void )
 	m_flRespawnDelayTime = 0;
 	m_hSpawnPoint = NULL;
 
-	pev->air_finished = gpGlobals->time + 12 + m_flEffectRespiration;
+	ResetPlayerSpawnDamage( this );
 }
 
 
@@ -3777,24 +3798,14 @@ void CSprayCan::Spawn ( entvars_t *pevOwner )
 
 void CSprayCan::Think( void )
 {
-	TraceResult	tr;	
-	int playernum;
-	int nFrames;
-	CBasePlayer *pPlayer;
-	
-	pPlayer = (CBasePlayer *)GET_PRIVATE(pev->owner);
-
-	if (pPlayer)
-		nFrames = pPlayer->GetCustomDecalFrames();
-	else
-		nFrames = -1;
-
-	playernum = ENTINDEX(pev->owner);
-	
-	// ALERT(at_console, "Spray by player %i, %i of %i\n", playernum, (int)(pev->frame + 1), nFrames);
+	TraceResult tr = {};
+	edict_t *owner = pev->owner && !pev->owner->free ? pev->owner : NULL;
+	CBaseEntity *entity = (CBaseEntity *) GET_PRIVATE( owner );
+	CBasePlayer *pPlayer = entity ? entity->MyPlayerPointer() : NULL;
+	int nFrames = pPlayer ? pPlayer->GetCustomDecalFrames() : -1;
 
 	UTIL_MakeVectors(pev->angles);
-	UTIL_TraceLine ( pev->origin, pev->origin + gpGlobals->v_forward * 128, ignore_monsters, pev->owner, & tr);
+	UTIL_TraceLine( pev->origin, pev->origin + gpGlobals->v_forward * 128, ignore_monsters, owner, &tr );
 
 	// No customization present.
 	if (nFrames == -1)
@@ -3804,7 +3815,7 @@ void CSprayCan::Think( void )
 	}
 	else
 	{
-		UTIL_PlayerDecalTrace( &tr, playernum, pev->frame, TRUE );
+		UTIL_PlayerDecalTrace( &tr, ENTINDEX( owner ), pev->frame, TRUE );
 		// Just painted last custom frame.
 		if ( pev->frame++ >= (nFrames - 1))
 			UTIL_Remove( this );
@@ -3950,7 +3961,7 @@ void CBasePlayer :: FlashlightTurnOn( void )
 
 	if ( (pev->weapons & (1<<WEAPON_SUIT)) )
 	{
-		EMIT_SOUND_DYN( ENT(pev), CHAN_WEAPON, SOUND_FLASHLIGHT_ON, 1.0, ATTN_NORM, 0, PITCH_NORM );
+		EMIT_SOUND_DYN( ENT(pev), CHAN_AUTO, SOUND_FLASHLIGHT_ON, 1.0, ATTN_NORM, 0, PITCH_NORM );
 		SetBits(pev->effects, EF_DIMLIGHT);
 		MESSAGE_BEGIN( MSG_ONE, gmsgFlashlight, NULL, pev );
 		WRITE_BYTE(1);
@@ -3965,7 +3976,7 @@ void CBasePlayer :: FlashlightTurnOn( void )
 
 void CBasePlayer :: FlashlightTurnOff( void )
 {
-	EMIT_SOUND_DYN( ENT(pev), CHAN_WEAPON, SOUND_FLASHLIGHT_OFF, 1.0, ATTN_NORM, 0, PITCH_NORM );
+	EMIT_SOUND_DYN( ENT(pev), CHAN_AUTO, SOUND_FLASHLIGHT_OFF, 1.0, ATTN_NORM, 0, PITCH_NORM );
     ClearBits(pev->effects, EF_DIMLIGHT);
 	MESSAGE_BEGIN( MSG_ONE, gmsgFlashlight, NULL, pev );
 	WRITE_BYTE(0);
@@ -4777,6 +4788,7 @@ unsigned int CBasePlayer::GetPortalVisibilityGeneration( void ) const
 
 void CBasePlayer::Teleport( Vector origin, Vector angles )
 {
+	ClearVisiblePortalSources();
 	pev->v_angle = angles;
 	CBaseEntity::Teleport( origin, angles );
 }
@@ -4901,7 +4913,7 @@ void CBasePlayer::StartRepelDown( float speed )
 	pev->basevelocity = g_vecZero;
 	pev->velocity = g_vecZero;
 	pev->velocity.z = m_flRepelSpeed;
-	pev->flags &= ~FL_BASEVELOCITY;
+	pev->flags &= ~FL_ONGROUND;
 
 	CBeam *beam = CBeam::BeamCreate( "sprites/rope.spr", 10 );
 
@@ -6491,12 +6503,17 @@ class CDeadHEV : public CBaseMonster
 {
 public:
 	void Spawn( void );
-	int	Classify ( void ) { return	CLASS_HUMAN_MILITARY; }
+	int Classify( void ) { return GetClassification( CLASS_HUMAN_MILITARY ); }
 
 	void KeyValue( KeyValueData *pkvd );
 
 	int	m_iPose;// which sequence to display	-- temporary, don't need to save
 	static const char *m_szPoses[4];
+
+	void SetPose( int pose )
+	{
+		m_iPose = V_max( 0, V_min( pose, (int) ARRAYSIZE( m_szPoses ) - 1 ) );
+	}
 };
 
 const char *CDeadHEV::m_szPoses[] = { "deadback", "deadsitting", "deadstomach", "deadtable" };
@@ -6505,7 +6522,7 @@ void CDeadHEV::KeyValue( KeyValueData *pkvd )
 {
 	if (FStrEq(pkvd->szKeyName, "pose"))
 	{
-		m_iPose = atoi(pkvd->szValue);
+		SetPose( atoi( pkvd->szValue ) );
 		pkvd->fHandled = TRUE;
 	}
 	else 
@@ -6519,26 +6536,26 @@ LINK_ENTITY_TO_CLASS( monster_hevsuit_dead, CDeadHEV );
 //=========================================================
 void CDeadHEV :: Spawn( void )
 {
-	PRECACHE_MODEL("models/player.mdl");
-	SET_MODEL(ENT(pev), "models/player.mdl");
+	const char *model = pev->model ? STRING( pev->model ) : "models/player.mdl";
+	UTIL_PrecacheModel( this, model );
+	SET_MODEL( ENT( pev ), model );
 
+	m_bloodColor		= BLOOD_COLOR_RED;
+	pev->health			= 8;
+	pev->skin			= 0;
 	pev->effects		= 0;
 	pev->yaw_speed		= 8;
-	pev->sequence		= 0;
-	pev->body			= 1;
-	m_bloodColor		= BLOOD_COLOR_RED;
 
+	SetPose( m_iPose );
 	pev->sequence = LookupSequence( m_szPoses[m_iPose] );
 
 	if (pev->sequence == -1)
 	{
-		ALERT ( at_console, "Dead hevsuit with bad pose\n" );
+		ALERT( at_console, "Dead \"%s\" with bad pose %d at (X%f Y%f Z%f)\n", STRING( pev->classname ), m_iPose,
+		       pev->origin.x, pev->origin.y, pev->origin.z );
 		pev->sequence = 0;
 		pev->effects = EF_BRIGHTFIELD;
 	}
-
-	// Corpses have less health
-	pev->health			= 8;
 
 	MonsterInitDead();
 }
@@ -6767,6 +6784,10 @@ void CRevertSaved :: LoadThink( void )
 	{
 		SERVER_COMMAND("reload\n");
 	}
+	else
+	{
+		CHANGE_LEVEL( (char *) STRING( gpGlobals->mapname ), NULL );
+	}
 }
 
 
@@ -6797,7 +6818,7 @@ void CInfoIntermission::Think ( void )
 	// find my target
 	pTarget = FIND_ENTITY_BY_TARGETNAME( NULL, STRING(pev->target) );
 
-	if ( !FNullEnt(pTarget) )
+	if ( pTarget && !pTarget->free && !FNullEnt( pTarget ) )
 	{
 		pev->v_angle = UTIL_VecToAngles( (pTarget->v.origin - pev->origin).Normalize() );
 		pev->v_angle.x = -pev->v_angle.x;

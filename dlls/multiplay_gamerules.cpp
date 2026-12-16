@@ -989,6 +989,29 @@ void CHalfLifeMultiplay :: InitHUD( CBasePlayer *pl )
 		WRITE_STRING( CVAR_GET_STRING( "mp_nextmap_cycle" ) );
 	MESSAGE_END();
 
+	static const struct
+	{
+		const char *name;
+		int red, green, blue;
+	} teams[] = {
+		{ "",       101, 128, 152 },
+		{ "Blue",    31,  95, 255 },
+		{ "Red",    255,  31,  31 },
+		{ "Yellow", 255, 255,  95 },
+		{ "Green",   31, 255,  95 },
+	};
+
+	MESSAGE_BEGIN( MSG_ONE, gmsgTeamNames, NULL, pl->edict() );
+		WRITE_BYTE( ARRAYSIZE( teams ) );
+		for ( const auto &team : teams )
+		{
+			WRITE_STRING( team.name );
+			WRITE_COORD( team.red );
+			WRITE_COORD( team.green );
+			WRITE_COORD( team.blue );
+		}
+	MESSAGE_END();
+
 	if ( g_fGameOver )
 	{
 		MESSAGE_BEGIN( MSG_ONE, SVC_INTERMISSION, NULL, pl->edict() );

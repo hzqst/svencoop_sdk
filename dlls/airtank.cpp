@@ -94,60 +94,62 @@ void CAirtank::KeyValue( KeyValueData *pkvd )
 {
 	if ( FStrEq( pkvd->szKeyName, "air_time_given" ) )
 	{
-		m_flAirTimeGiven = (float) V_max( 0.0, atof( pkvd->szValue ) );
+		const double airTime = atof( pkvd->szValue );
+		m_flAirTimeGiven = (float) V_max( 0.0, airTime );
 		pkvd->fHandled = TRUE;
 	}
 	else if ( FStrEq( pkvd->szKeyName, "refill_delay" ) )
 	{
-		m_flRefillDelay = (float) V_max( -1.0, atof( pkvd->szValue ) );
+		const double refillDelay = atof( pkvd->szValue );
+		m_flRefillDelay = (float) V_max( -1.0, refillDelay );
 		pkvd->fHandled = TRUE;
 	}
 	else if ( FStrEq( pkvd->szKeyName, "target_on_consume" ) )
 	{
 		if ( *pkvd->szValue )
-			m_szTriggerOnConsume = ALLOC_STRING( pkvd->szValue );
+			m_szTriggerOnConsume = AllocStringLocal( pkvd->szValue );
 
 		pkvd->fHandled = TRUE;
 	}
 	else if ( FStrEq( pkvd->szKeyName, "target_on_is_empty" ) )
 	{
 		if ( *pkvd->szValue )
-			m_szTriggerOnIsEmpty = ALLOC_STRING( pkvd->szValue );
+			m_szTriggerOnIsEmpty = AllocStringLocal( pkvd->szValue );
 
 		pkvd->fHandled = TRUE;
 	}
 	else if ( FStrEq( pkvd->szKeyName, "target_on_refill" ) )
 	{
 		if ( *pkvd->szValue )
-			m_szTriggerOnRefill = ALLOC_STRING( pkvd->szValue );
+			m_szTriggerOnRefill = AllocStringLocal( pkvd->szValue );
 
 		pkvd->fHandled = TRUE;
 	}
 	else if ( FStrEq( pkvd->szKeyName, "target_on_destroy" ) )
 	{
 		if ( *pkvd->szValue )
-			m_szTriggerOnDestroy = ALLOC_STRING( pkvd->szValue );
+			m_szTriggerOnDestroy = AllocStringLocal( pkvd->szValue );
 
 		pkvd->fHandled = TRUE;
 	}
 	else if ( FStrEq( pkvd->szKeyName, "sound_on_consume" ) )
 	{
 		if ( *pkvd->szValue )
-			m_szSoundOnConsume = ALLOC_STRING( pkvd->szValue );
+			m_szSoundOnConsume = AllocStringLocal( pkvd->szValue );
 
 		pkvd->fHandled = TRUE;
 	}
 	else if ( FStrEq( pkvd->szKeyName, "sound_on_is_empty" ) )
 	{
 		if ( *pkvd->szValue )
-			m_szSoundOnIsEmpty = ALLOC_STRING( pkvd->szValue );
+			m_szSoundOnIsEmpty = AllocStringLocal( pkvd->szValue );
 
 		pkvd->fHandled = TRUE;
 	}
 	else if ( FStrEq( pkvd->szKeyName, "sound_on_refill" ) )
 	{
 		if ( *pkvd->szValue )
-			m_szSoundOnRefill = ALLOC_STRING( pkvd->szValue );
+			m_szSoundOnRefill = AllocStringLocal( pkvd->szValue );
 
 		pkvd->fHandled = TRUE;
 	}
@@ -294,12 +296,10 @@ void CAirtank::TankUse( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE 
 		break;
 
 	case USE_KILL:
-		if ( value < 1 || pev->takedamage == DAMAGE_NO )
-			UTIL_Remove( this );
-		else if ( pActivator )
-			Killed( pActivator->pev, GIB_NORMAL );
+		if ( value >= 1 && pev->takedamage != DAMAGE_NO )
+			Killed( pActivator ? pActivator->pev : NULL, GIB_NORMAL );
 		else
-			Killed( NULL, GIB_NORMAL );
+			UTIL_Remove( this );
 		break;
 	}
 }

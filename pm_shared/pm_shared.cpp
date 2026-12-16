@@ -220,10 +220,10 @@ char PM_FindTextureType( char *name )
 
 void CPlayerMove::PlaySoundFX(int playerIndex, float *origin, int channel, char *sample, float volume, float attenuation, int flags, int pitch)
 {
+#ifdef CLIENT_DLL
 	if (!pmove->runfuncs)
 		return;
 
-#ifdef CLIENT_DLL
 	PM_PlaySoundFX_CLIENT(playerIndex, origin, channel, sample, volume, attenuation, flags, pitch);
 #else
 	PM_PlaySoundFX_SERVER(playerIndex + 1, origin, channel, sample, volume, attenuation, flags, pitch);
@@ -728,7 +728,7 @@ int CPlayerMove::FlyMove (void)
 		// If we started in a solid object, or we were in solid space
 		//  the whole way, zero out our velocity and return that we
 		//  are blocked by floor and wall.
-		if (trace.allsolid)
+		if ( trace.allsolid > 0 )
 		{	// entity is trapped in another solid
 			VectorCopy (vec3_origin, pmove->velocity);
 			//Con_DPrintf("Trapped 4\n");
@@ -2508,6 +2508,7 @@ CheckWaterJump
 =============
 */
 #define WJ_HEIGHT 8
+#define WJ_VERTICAL_SPEED 240.0f
 void CPlayerMove::CheckWaterJump (void)
 {
 	vec3_t	vecStart, vecEnd;
@@ -2562,7 +2563,7 @@ void CPlayerMove::CheckWaterJump (void)
 		if ( tr.fraction == 1.0 )
 		{
 			pmove->waterjumptime = 2000;
-			pmove->velocity[2] = 225;
+			pmove->velocity[2] = WJ_VERTICAL_SPEED;
 			pmove->oldbuttons |= IN_JUMP;
 			pmove->flags |= FL_WATERJUMP;
 		}

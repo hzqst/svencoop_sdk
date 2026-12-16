@@ -22,6 +22,7 @@ private:
 		TargetNode *next;
 	};
 
+	void ClearTargets( void );
 	void FindTargets( void );
 
 	bool     m_bActive;

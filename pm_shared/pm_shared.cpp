@@ -288,6 +288,9 @@ void CPlayerMove::PlayStepSound(int step, float volume, bool force)
 			iSkipStep = 0;
 	}
 
+	if ( (unsigned int)irand >= sizeof( sounds[step] ) / sizeof( sounds[step][0] ) || !sounds[step][irand] )
+		return;
+
 	int channel = CHAN_BODY;
 
 	if (step == STEP_SLOSH || step == STEP_WOOD || step == STEP_ORGANIC || step == STEP_SNOW)
@@ -1531,6 +1534,9 @@ int CPlayerMove::CheckStuck (void)
 	int i;
 	pmtrace_t traceresult;
 
+	VectorClear( traceresult.endpos );
+	VectorClear( traceresult.plane.normal );
+	VectorClear( traceresult.deltavelocity );
 
 	// If position is okay, exit
 	hitent = pmove->PM_TestPlayerPositionEx( pmove->origin, &traceresult, pfnPlayerShouldBypassEntity );
@@ -1969,7 +1975,7 @@ void CPlayerMove::LadderMove( void )
 	trace_t		trace;
 	qboolean	onFloor;
 	vec3_t		floor;
-	vec3_t		modelmins, modelmaxs;
+	vec3_t		modelmins = { 0, 0, 0 }, modelmaxs = { 0, 0, 0 };
 
 	if ( pmove->movetype == MOVETYPE_NOCLIP )
 		return;
@@ -1999,6 +2005,8 @@ void CPlayerMove::LadderMove( void )
 		onFloor = false;
 
 	pmove->gravity = 0;
+	VectorClear( trace.endpos );
+	VectorClear( trace.plane.normal );
 	pmove->PM_TraceModel( pLadder, pmove->origin, ladderCenter, &trace );
 	if ( trace.fraction != 1.0 )
 	{
@@ -2114,7 +2122,7 @@ physent_t *CPlayerMove::CheckLadder( void )
 	physent_t	*pe;
 	hull_t		*hull;
 	int			num;
-	vec3_t		test;
+	vec3_t		test = { 0, 0, 0 };
 
 	for ( i = 0; i < pmove->nummoveent; i++ )
 	{

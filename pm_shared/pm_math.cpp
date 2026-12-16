@@ -40,18 +40,20 @@ float anglemod(float a)
 	return a;
 }
 
+static const float kDegreesToRadians = (float)(M_PI / 180.0);
+
 void AngleVectors( const vec3_t angles, vec3_t forward, vec3_t right, vec3_t up )
 {
 	float		angle;
 	float		sr, sp, sy, cr, cp, cy;
 
-	angle = angles[YAW] * (M_PI * 2 / 360);
+	angle = angles[YAW] * kDegreesToRadians;
 	sy = sin(angle);
 	cy = cos(angle);
-	angle = angles[PITCH] * (M_PI * 2 / 360);
+	angle = angles[PITCH] * kDegreesToRadians;
 	sp = sin(angle);
 	cp = cos(angle);
-	angle = angles[ROLL] * (M_PI * 2 / 360);
+	angle = angles[ROLL] * kDegreesToRadians;
 	sr = sin(angle);
 	cr = cos(angle);
 
@@ -80,13 +82,13 @@ void AngleVectorsTranspose( const vec3_t angles, vec3_t forward, vec3_t right, v
 	float		angle;
 	float		sr, sp, sy, cr, cp, cy;
 
-	angle = angles[YAW] * (M_PI * 2 / 360);
+	angle = angles[YAW] * kDegreesToRadians;
 	sy = sin(angle);
 	cy = cos(angle);
-	angle = angles[PITCH] * (M_PI * 2 / 360);
+	angle = angles[PITCH] * kDegreesToRadians;
 	sp = sin(angle);
 	cp = cos(angle);
-	angle = angles[ROLL] * (M_PI * 2 / 360);
+	angle = angles[ROLL] * kDegreesToRadians;
 	sr = sin(angle);
 	cr = cos(angle);
 
@@ -401,7 +403,7 @@ void VectorMatrix( vec3_t forward, vec3_t right, vec3_t up )
 #ifndef DISABLE_VEC_FUNCS
 void VectorAngles( const float* forward, float* angles )
 {
-	double	tmp, yaw, pitch;
+	float	yaw, pitch;
 
 	if (forward[1] == 0 && forward[0] == 0)
 	{
@@ -413,12 +415,13 @@ void VectorAngles( const float* forward, float* angles )
 	}
 	else
 	{
-		yaw = (atan2(forward[1], forward[0]) * 180.0 / M_PI);
+		// Round the double-precision result to float before wrapping negative angles.
+		yaw = (float)(atan2((double)forward[1], (double)forward[0]) * 180.0 / M_PI);
 		if (yaw < 0)
 			yaw += 360;
 
-		tmp = sqrt(forward[0] * forward[0] + forward[1] * forward[1]);
-		pitch = (atan2(forward[2], tmp) * 180.0 / M_PI);
+		const float horizontal = (float)sqrt((double)(forward[0] * forward[0] + forward[1] * forward[1]));
+		pitch = (float)(atan2((double)forward[2], (double)horizontal) * 180.0 / M_PI);
 		if (pitch < 0)
 			pitch += 360;
 	}

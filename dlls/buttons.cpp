@@ -75,7 +75,7 @@ void CEnvGlobal::KeyValue( KeyValueData *pkvd )
 	pkvd->fHandled = TRUE;
 
 	if ( FStrEq(pkvd->szKeyName, "globalstate") )		// State name
-		m_globalstate = ALLOC_STRING( pkvd->szValue );
+		m_globalstate = AllocStringLocal( pkvd->szValue );
 	else if ( FStrEq(pkvd->szKeyName, "triggermode") )
 		m_triggermode = atoi( pkvd->szValue );
 	else if ( FStrEq(pkvd->szKeyName, "initialstate") )
@@ -163,7 +163,7 @@ void CMultiSource::KeyValue( KeyValueData *pkvd )
 		pkvd->fHandled = TRUE;
 	else if ( FStrEq(pkvd->szKeyName, "globalstate") )
 	{
-		m_globalstate = ALLOC_STRING( pkvd->szValue );
+		m_globalstate = AllocStringLocal( pkvd->szValue );
 		pkvd->fHandled = TRUE;
 	}
 	else 
@@ -297,7 +297,6 @@ IMPLEMENT_SAVERESTORE( CBaseButton, CBaseToggle );
 void CBaseButton::Precache( void )
 {
 	PrecacheEntitySoundList( this );
-	const char *pszSound;
 
 	if ( FBitSet ( pev->spawnflags, SF_BUTTON_SPARK_IF_OFF ) )// this button should spark in OFF state
 	{
@@ -309,62 +308,7 @@ void CBaseButton::Precache( void )
 		PrecacheSound_Intercept( this, "buttons/spark6.wav" );
 	}
 
-	// get door button sounds, for doors which require buttons to open
-
-	if ( m_ls.sLockedSound )
-	{
-		PrecacheSound_Intercept( this, STRING( m_ls.sLockedSound ) );
-	}
-	else if (m_LockSoundsIndices.m_bLockedSound)
-	{
-		pszSound = ButtonSound( (int)m_LockSoundsIndices.m_bLockedSound );
-		PrecacheSound_Intercept( this, pszSound );
-		m_ls.sLockedSound = ALLOC_STRING(pszSound);
-	}
-
-	if ( m_ls.sUnlockedSound )
-	{
-		PrecacheSound_Intercept( this, STRING( m_ls.sUnlockedSound ) );
-	}
-	else if (m_LockSoundsIndices.m_bUnlockedSound)
-	{
-		pszSound = ButtonSound( (int)m_LockSoundsIndices.m_bUnlockedSound );
-		PrecacheSound_Intercept( this, pszSound );
-		m_ls.sUnlockedSound = ALLOC_STRING(pszSound);
-	}
-
-	// get sentence group names, for doors which are directly 'touched' to open
-
-	if ( !m_ls.sLockedSentence )
-	switch (m_LockSoundsIndices.m_bLockedSentence)
-	{
-		case 1: m_ls.sLockedSentence = MAKE_STRING("NA"); break; // access denied
-		case 2: m_ls.sLockedSentence = MAKE_STRING("ND"); break; // security lockout
-		case 3: m_ls.sLockedSentence = MAKE_STRING("NF"); break; // blast door
-		case 4: m_ls.sLockedSentence = MAKE_STRING("NFIRE"); break; // fire door
-		case 5: m_ls.sLockedSentence = MAKE_STRING("NCHEM"); break; // chemical door
-		case 6: m_ls.sLockedSentence = MAKE_STRING("NRAD"); break; // radiation door
-		case 7: m_ls.sLockedSentence = MAKE_STRING("NCON"); break; // gen containment
-		case 8: m_ls.sLockedSentence = MAKE_STRING("NH"); break; // maintenance door
-		case 9: m_ls.sLockedSentence = MAKE_STRING("NG"); break; // broken door
-		
-		default: m_ls.sLockedSentence = 0; break;
-	}
-
-	if ( !m_ls.sUnlockedSentence )
-	switch (m_LockSoundsIndices.m_bUnlockedSentence)
-	{
-		case 1: m_ls.sUnlockedSentence = MAKE_STRING("EA"); break; // access granted
-		case 2: m_ls.sUnlockedSentence = MAKE_STRING("ED"); break; // security door
-		case 3: m_ls.sUnlockedSentence = MAKE_STRING("EF"); break; // blast door
-		case 4: m_ls.sUnlockedSentence = MAKE_STRING("EFIRE"); break; // fire door
-		case 5: m_ls.sUnlockedSentence = MAKE_STRING("ECHEM"); break; // chemical door
-		case 6: m_ls.sUnlockedSentence = MAKE_STRING("ERAD"); break; // radiation door
-		case 7: m_ls.sUnlockedSentence = MAKE_STRING("ECON"); break; // gen containment
-		case 8: m_ls.sUnlockedSentence = MAKE_STRING("EH"); break; // maintenance door
-	
-		default: m_ls.sUnlockedSentence = 0; break;
-	}
+	SetLockSounds( this, m_ls, m_LockSoundsIndices );
 }
 
 //
@@ -375,47 +319,27 @@ void CBaseButton::KeyValue( KeyValueData *pkvd )
 {
 	if (FStrEq(pkvd->szKeyName, "changetarget"))
 	{
-		m_strChangeTarget = ALLOC_STRING(pkvd->szValue);
+		m_strChangeTarget = AllocStringLocal( pkvd->szValue );
 		pkvd->fHandled = TRUE;
 	}	
-	else if (FStrEq(pkvd->szKeyName, "locked_sound"))
-	{
-		m_LockSoundsIndices.m_bLockedSound = atof(pkvd->szValue);
-		pkvd->fHandled = TRUE;
-	}
-	else if (FStrEq(pkvd->szKeyName, "locked_sentence"))
-	{
-		m_LockSoundsIndices.m_bLockedSentence = atof(pkvd->szValue);
-		pkvd->fHandled = TRUE;
-	}
-	else if (FStrEq(pkvd->szKeyName, "unlocked_sound"))
-	{
-		m_LockSoundsIndices.m_bUnlockedSound = atof(pkvd->szValue);
-		pkvd->fHandled = TRUE;
-	}
-	else if (FStrEq(pkvd->szKeyName, "unlocked_sentence"))
-	{
-		m_LockSoundsIndices.m_bUnlockedSentence = atof(pkvd->szValue);
-		pkvd->fHandled = TRUE;
-	}
 	else if ( !stricmp( pkvd->szKeyName, "locked_sound_override" ) )
 	{
-		m_ls.sLockedSound = ALLOC_STRING( pkvd->szValue );
+		m_ls.sLockedSound = AllocStringLocal( pkvd->szValue );
 		pkvd->fHandled = TRUE;
 	}
 	else if ( !stricmp( pkvd->szKeyName, "locked_sentence_override" ) )
 	{
-		m_ls.sLockedSentence = ALLOC_STRING( pkvd->szValue );
+		m_ls.sLockedSentence = AllocStringLocal( pkvd->szValue );
 		pkvd->fHandled = TRUE;
 	}
 	else if ( !stricmp( pkvd->szKeyName, "unlocked_sound_override" ) )
 	{
-		m_ls.sUnlockedSound = ALLOC_STRING( pkvd->szValue );
+		m_ls.sUnlockedSound = AllocStringLocal( pkvd->szValue );
 		pkvd->fHandled = TRUE;
 	}
 	else if ( !stricmp( pkvd->szKeyName, "unlocked_sentence_override" ) )
 	{
-		m_ls.sUnlockedSentence = ALLOC_STRING( pkvd->szValue );
+		m_ls.sUnlockedSentence = AllocStringLocal( pkvd->szValue );
 		pkvd->fHandled = TRUE;
 	}
 	else if ( FStrEq( pkvd->szKeyName, "use_type" ) )
@@ -432,7 +356,7 @@ void CBaseButton::KeyValue( KeyValueData *pkvd )
 		m_sounds = atoi(pkvd->szValue);
 		pkvd->fHandled = TRUE;
 	}
-	else 
+	else if ( !HandleLockSounds( m_ls, m_LockSoundsIndices, pkvd ) )
 		CBaseToggle::KeyValue( pkvd );
 }
 
@@ -458,7 +382,7 @@ int CBaseButton::TakeDamage( entvars_t* pevInflictor, entvars_t* pevAttacker, fl
 
 		// Toggle buttons fire when they get back to their "home" position
 		if ( !(pev->spawnflags & SF_BUTTON_TOGGLE) )
-			SUB_UseTargets( m_hActivator, USE_TOGGLE, 0 );
+			SUB_UseTargets( m_hActivator, (USE_TYPE) m_iUseType, 0 );
 		ButtonReturn();
 	}
 	else // code == BUTTON_ACTIVATE
@@ -617,11 +541,11 @@ const char *ButtonSound( int sound )
 
 void DoSpark(entvars_t *pev, const Vector &location )
 {
-	Vector tmp = location + pev->size * 0.5;
+	Vector tmp = location + ( pev->absmax - pev->absmin ) * 0.5f;
 	UTIL_Sparks( tmp );
 
 	float flVolume = RANDOM_FLOAT ( 0.25 , 0.75 ) * 0.4;//random volume range
-	switch ( (int)(RANDOM_FLOAT(0,1) * 6) )
+	switch ( RANDOM_LONG( 0, 5 ) )
 	{
 		case 0: EMIT_SOUND(ENT(pev), CHAN_VOICE, "buttons/spark1.wav", flVolume, ATTN_NORM);	break;
 		case 1: EMIT_SOUND(ENT(pev), CHAN_VOICE, "buttons/spark2.wav", flVolume, ATTN_NORM);	break;
@@ -708,7 +632,11 @@ void CBaseButton:: ButtonTouch( CBaseEntity *pOther )
 
 	// AdamR: Inventory filtering rules
 	if ( !m_pInventoryRules->CanUseTrigger( pOther, false ) )
+	{
+		if ( !UTIL_IsMasterTriggered( m_sMaster, pOther ) )
+			PlayLockSounds( pev, &m_ls, TRUE, TRUE );
 		return;
+	}
 
 	m_hActivator = pOther;
 
@@ -717,10 +645,10 @@ void CBaseButton:: ButtonTouch( CBaseEntity *pOther )
 	if ( code == BUTTON_NOTHING )
 		return;
 
-	if (!UTIL_IsMasterTriggered(m_sMaster, pOther))
+	// A team master can give a different result for the player touching the button now.
+	if ( !UTIL_IsMasterTriggered( m_sMaster, pOther ) )
 	{
-		// play button locked sound
-		PlayLockSounds(pev, &m_ls, TRUE, TRUE);
+		PlayLockSounds( pev, &m_ls, TRUE, TRUE );
 		return;
 	}
 
@@ -730,7 +658,7 @@ void CBaseButton:: ButtonTouch( CBaseEntity *pOther )
 	if ( code == BUTTON_RETURN )
 	{
 		EMIT_SOUND(ENT(pev), CHAN_VOICE, (char*)STRING(pev->noise), 1, ATTN_NORM);
-		SUB_UseTargets( m_hActivator, USE_TOGGLE, 0 );
+		SUB_UseTargets( m_hActivator, (USE_TYPE) m_iUseType, 0 );
 		ButtonReturn();
 	}
 	else	// code == BUTTON_ACTIVATE
@@ -987,7 +915,6 @@ public:
 	void	PlaySound( void );
 	void	UpdateTarget( float value );
 
-	static CMomentaryRotButton *Instance( edict_t *pent ) { return (CMomentaryRotButton *)GET_PRIVATE(pent);};
 	virtual int		Save( CSave &save );
 	virtual int		Restore( CRestore &restore );
 
@@ -1028,6 +955,16 @@ void CMomentaryRotButton::Spawn( void )
 
 	if ( pev->speed == 0 )
 		pev->speed = 100;
+
+	// Scale both speeds with the travel to preserve the time in each direction.
+	const float maxTravel = 3500.0f;
+	if ( fabsf( m_flMoveDistance ) > maxTravel )
+	{
+		const float scale = maxTravel / fabsf( m_flMoveDistance );
+		pev->speed *= scale;
+		m_returnSpeed *= scale;
+		m_flMoveDistance *= scale;
+	}
 
 	if ( m_flMoveDistance < 0 ) 
 	{
@@ -1114,7 +1051,7 @@ void CMomentaryRotButton::UpdateAllButtons( float value, int start )
 
 		if ( FClassnameIs( VARS(pentTarget), "momentary_rot_button" ) )
 		{
-			CMomentaryRotButton *pEntity = CMomentaryRotButton::Instance(pentTarget);
+			CMomentaryRotButton *pEntity = static_cast<CMomentaryRotButton *>( CBaseEntity::Instance( pentTarget ) );
 			if ( pEntity )
 			{
 				if ( start )
@@ -1424,7 +1361,7 @@ void CButtonTarget::Spawn( void )
 
 void CButtonTarget::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
 {
-	if ( !ShouldToggle( useType, (int)pev->frame ) )
+	if ( !ShouldToggle( useType, pev->frame != 0 ) )
 		return;
 	pev->frame = 1-pev->frame;
 	if ( pev->frame )

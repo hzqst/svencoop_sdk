@@ -40,39 +40,61 @@ CBaseEntity *BreakableAttackerEntity( entvars_t *pev )
 	edict_t *entity = pev ? pev->pContainingEntity : NULL;
 
 	if ( !entity )
-		entity = INDEXENT( 0 );
+		entity = ENT( 0 );
 
 	return entity && !entity->free ? (CBaseEntity *) GET_PRIVATE( entity ) : NULL;
 }
 
-bool BreakableHasChargedWrench( CBaseEntity *attacker )
+static CBasePlayerItem *BreakableClientItem( CBaseEntity *attacker, ItemInfo &info )
 {
-	if ( !attacker || !attacker->IsNetClient() )
-		return false;
+	if ( !attacker || !attacker->IsPlayer() )
+		return NULL;
 
 	CBasePlayer *player = dynamic_cast<CBasePlayer *>( attacker );
-
 	if ( !player )
-		return false;
+		return NULL;
 
-	edict_t *activeEdict = player->m_pActiveItem.Get();
-	CBasePlayerItem *active = activeEdict && !activeEdict->free
-	                              ? (CBasePlayerItem *) GET_PRIVATE( activeEdict )
-	                              : NULL;
-
+	// Break checks use the item last synchronized by UpdateClientData.
+	CEntityHandle<CBasePlayerItem> active = player->m_pClientActiveItem;
 	if ( !active )
-		return false;
-
-	ItemInfo info = {};
+		return NULL;
 
 	active->GetItemInfo( &info );
+	return active;
+}
 
-	if ( info.iId != WEAPON_PIPEWRENCH )
+bool BreakableHasChargedWrench( CBaseEntity *attacker )
+{
+	ItemInfo info = {};
+	CBasePlayerItem *active = BreakableClientItem( attacker, info );
+	if ( !active || info.iId != WEAPON_PIPEWRENCH )
 		return false;
 
 	CWrench *wrench = dynamic_cast<CWrench *>( active->GetWeaponPtr() );
-
 	return wrench && wrench->m_iChargeBonus > 0;
+}
+
+bool CBreakable::MatchesInstantBreakWeapon( CBaseEntity *attacker, int weapon )
+{
+	enum { WEAPON_CROWBAR_ELECTRIC = 19 };
+
+	ItemInfo info = {};
+	CBasePlayerItem *active = BreakableClientItem( attacker, info );
+	if ( !active )
+		return false;
+
+	int weaponId = info.iId;
+	if ( weaponId == WEAPON_CROWBAR )
+	{
+		CCrowbar *crowbar = dynamic_cast<CCrowbar *>( active->GetWeaponPtr() );
+		if ( crowbar && crowbar->m_fElectric )
+			weaponId = WEAPON_CROWBAR_ELECTRIC;
+	}
+
+	if ( weaponId == WEAPON_CROWBAR_ELECTRIC && weapon == WEAPON_CROWBAR )
+		return true;
+
+	return weaponId > 0 && weaponId == weapon;
 }
 
 CBreakable::CBreakable()
@@ -131,37 +153,7 @@ float CBreakable::GetRecentTotalDamage( float &maximum, Vector &direction, float
 
 bool CBreakable::CanInstantBreak( CBaseEntity *attacker, int weapon )
 {
-	if ( !attacker || !attacker->IsNetClient() )
-		return false;
-
-	CBasePlayer *player = static_cast<CBasePlayer *>( attacker );
-	edict_t *activeEdict = player->m_pActiveItem.Get();
-	CBasePlayerItem *active = activeEdict && !activeEdict->free
-	                              ? (CBasePlayerItem *) GET_PRIVATE( activeEdict )
-	                              : NULL;
-
-	if ( !active )
-		return false;
-
-	ItemInfo info = {};
-
-	active->GetItemInfo( &info );
-
-	int weaponId = info.iId;
-
-	if ( weaponId == WEAPON_CROWBAR )
-	{
-		CCrowbar *crowbar = dynamic_cast<CCrowbar *>( active->GetWeaponPtr() );
-
-		if ( crowbar && crowbar->m_fElectric )
-			// The electric crowbar uses a separate breakable selector
-			weaponId = 19;
-	}
-
-	if ( weaponId == 19 && weapon == WEAPON_CROWBAR )
-		return true;
-
-	return weaponId > 0 && weaponId == weapon;
+	return MatchesInstantBreakWeapon( attacker, weapon );
 }
 
 bool CBreakable::CheckAttacker( CBaseEntity *attacker )
@@ -673,7 +665,7 @@ void CBreakable::BreakTouch( CBaseEntity *pOther )
 	entvars_t*	pevToucher = pOther->pev;
 
 	// only players can break these right now
-	if ( CheckAttacker( pOther ) || !pOther->IsNetClient() || !IsBreakable() )
+	if ( CheckAttacker( pOther ) || !pOther->IsPlayer() || !IsBreakable() )
 		return;
 
 	if ( pev->spawnflags & SF_BREAK_TOUCH )
@@ -784,8 +776,7 @@ int CBreakable :: TakeDamage( entvars_t* pevInflictor, entvars_t* pevAttacker, f
 	// if Attacker == Inflictor, the attack was a melee or other instant-hit attack.
 	// (that is, no actual entity projectile was involved in the attack so use the shooter's origin).
 	if ( !pevInflictor || !pevInflictor->pContainingEntity )
-		// Probes index zero without replacing the inflictor
-		INDEXENT( 0 );
+		ENT( 0 );
 
 	CBaseEntity *attackerEntity = BreakableAttackerEntity( pevAttacker );
 

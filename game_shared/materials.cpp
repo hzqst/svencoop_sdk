@@ -3,14 +3,11 @@
 #include "hud_iface.h"
 #include "client_filesystem.h"
 #include "client_support.h"
-#define MATERIAL_ALERT AlertMessage
-
-void AlertMessage(ALERT_TYPE type, char *format, ...);
+#include "enginecallback.h"
 #else
 #include "util.h"
 #include "server_filesystem.h"
 #include "server_support.h"
-#define MATERIAL_ALERT ALERT
 #endif
 #include "materials.h"
 #include "pm_materials.h"
@@ -112,13 +109,13 @@ void CMaterialsList::LoadMaterialsList(const char *customFile)
 
 	for (int fileIndex = 0; fileIndex < 2 && paths[fileIndex][0]; fileIndex++)
 	{
-		MATERIAL_ALERT(at_console, "Loading materials list \"%s\"...\n", paths[fileIndex]);
+		ALERT(at_console, "Loading materials list \"%s\"...\n", paths[fileIndex]);
 
 		FileHandle_t file = OpenGameFile(paths[fileIndex], "r");
 
 		if (!file)
 		{
-			MATERIAL_ALERT(at_error, "[Sound Engine] - Failed to open %s materials file \"%s\"\n",
+			ALERT(at_error, "[Sound Engine] - Failed to open %s materials file \"%s\"\n",
 				fileIndex ? "custom" : "core", paths[fileIndex]);
 			continue;
 		}
@@ -133,7 +130,7 @@ void CMaterialsList::LoadMaterialsList(const char *customFile)
 
 			if (m_iMaterialCount >= MAX_MATERIALS)
 			{
-				MATERIAL_ALERT(at_warning, "Maximum materials loaded (%d), aborting.\n", m_iMaterialCount);
+				ALERT(at_warning, "Maximum materials loaded (%d), aborting.\n", m_iMaterialCount);
 				m_iMaterialCount--;
 				break;
 			}
@@ -181,7 +178,7 @@ void CMaterialsList::LoadMaterialsList(const char *customFile)
 				break;
 
 			default:
-				MATERIAL_ALERT(at_error, "[Sound Engine] - Unknown material type %c! (Line #%d)\n",
+				ALERT(at_error, "[Sound Engine] - Unknown material type %c! (Line #%d)\n",
 					line[start], lineNumber);
 				continue;
 			}
@@ -200,7 +197,7 @@ void CMaterialsList::LoadMaterialsList(const char *customFile)
 
 			if (nameLength >= MAX_MATERIAL_NAME)
 			{
-				MATERIAL_ALERT(at_warning, "[Sound Engine] - Material name length too long! Greater than or equal to %d characters, material name will be chopped down. (Line #%d)\n",
+				ALERT(at_warning, "[Sound Engine] - Material name length too long! Greater than or equal to %d characters, material name will be chopped down. (Line #%d)\n",
 					MAX_MATERIAL_NAME, lineNumber);
 
 				do
@@ -215,7 +212,7 @@ void CMaterialsList::LoadMaterialsList(const char *customFile)
 
 			if (!nameLength)
 			{
-				MATERIAL_ALERT(at_error, "[Sound Engine] - Empty material name! (Line #%d)\n", lineNumber);
+				ALERT(at_error, "[Sound Engine] - Empty material name! (Line #%d)\n", lineNumber);
 				continue;
 			}
 
@@ -231,7 +228,7 @@ void CMaterialsList::LoadMaterialsList(const char *customFile)
 
 				entry.type = type;
 				UTIL_CopyString(entry.name, name, nameLength + 1);
-				MATERIAL_ALERT(at_aiconsole, "[Sound Engine] - Material #%d loaded: \"%s\" as type '%c'\n",
+				ALERT(at_aiconsole, "[Sound Engine] - Material #%d loaded: \"%s\" as type '%c'\n",
 					m_iMaterialCount, entry.name, entry.type);
 				m_iMaterialCount++;
 			}
@@ -241,13 +238,13 @@ void CMaterialsList::LoadMaterialsList(const char *customFile)
 
 				entry.type = type;
 				UTIL_CopyString(entry.name, name, nameLength + 1);
-				MATERIAL_ALERT(at_aiconsole, "[Sound Engine] - Material #%d replaced: \"%s\" as type '%c'\n",
+				ALERT(at_aiconsole, "[Sound Engine] - Material #%d replaced: \"%s\" as type '%c'\n",
 					index, entry.name, entry.type);
 			}
 		}
 
 		g_pFileSystem->Close(file);
-		MATERIAL_ALERT(at_aiconsole, "[Sound Engine] - %d material(s) loaded.\n",
+		ALERT(at_aiconsole, "[Sound Engine] - %d material(s) loaded.\n",
 			m_Materials[0].type ? m_iMaterialCount : 0);
 	}
 

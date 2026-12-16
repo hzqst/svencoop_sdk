@@ -33,7 +33,7 @@ int CMaterialsList::LinearMaterialSearch(const char *name) const
 	if (!name)
 		return -1;
 
-	for (int i = 0; i < MAX_MATERIALS && strlen(m_Materials[i].name); i++)
+	for (int i = 0; i < MAX_MATERIALS && m_Materials[i].name[0]; i++)
 	{
 		if (!stricmp(name, m_Materials[i].name))
 			return i;
@@ -53,7 +53,7 @@ int CMaterialsList::LookupMaterialIndex(const char *name) const
 	while (first <= last)
 	{
 		int index = (first + last) / 2;
-		int result = strnicmp(name, m_Materials[index].name, 15);
+		int result = strnicmp(name, m_Materials[index].name, MAX_MATERIAL_NAME - 1);
 
 		if (!result)
 			return index;
@@ -102,10 +102,10 @@ void CMaterialsList::LoadMaterialsList(const char *customFile)
 {
 	char paths[2][260] = {};
 
-	snprintf(paths[0], sizeof(paths[0]), "sound/materials.txt");
+	UTIL_FormatString(paths[0], sizeof(paths[0]), "sound/materials.txt");
 
 	if (customFile && *customFile)
-		snprintf(paths[1], sizeof(paths[1]), "sound/%s/%s", UTIL_GetMapName(), customFile);
+		UTIL_FormatString(paths[1], sizeof(paths[1]), "sound/%s/%s", UTIL_GetMapName(), customFile);
 
 	for (int fileIndex = 0; fileIndex < 2 && paths[fileIndex][0]; fileIndex++)
 	{
@@ -140,7 +140,7 @@ void CMaterialsList::LoadMaterialsList(const char *customFile)
 
 			lineNumber++;
 
-			if (!line[0] || !strlen(line) || (line[0] == '/' && line[1] == '/') ||
+			if (!line[0] || (line[0] == '/' && line[1] == '/') ||
 				line[0] == '#' || !isalpha((unsigned char)line[0]))
 				continue;
 

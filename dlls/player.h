@@ -426,18 +426,14 @@ public:
 	int			m_iClientHideHUD;
 	int			m_iFOV;			// field of view
 	int			m_iClientFOV;	// client's known FOV
-	// usable player items 
-#ifdef CLIENT_DLL
-	CBasePlayerItem	*m_rgpPlayerItems[MAX_ITEM_TYPES];
-	CBasePlayerItem *m_pActiveItem;
-	CBasePlayerItem *m_pClientActiveItem;  // client version of the active item
-	CBasePlayerItem *m_pLastItem;
-#else
-	CEntityHandle<CBasePlayerItem> m_rgpPlayerItems[MAX_ITEM_TYPES];
-	CEntityHandle<CBasePlayerItem> m_pActiveItem;
-	CEntityHandle<CBasePlayerItem> m_pClientActiveItem;
-	CEntityHandle<CBasePlayerItem> m_pLastItem;
 
+	// usable player items
+	CEntityHandle<CBasePlayerItem> m_rgpPlayerItems[MAX_ITEM_TYPES]{};
+	CEntityHandle<CBasePlayerItem> m_pActiveItem{};
+	CEntityHandle<CBasePlayerItem> m_pClientActiveItem{};
+	CEntityHandle<CBasePlayerItem> m_pLastItem{};
+
+#ifndef CLIENT_DLL
 	float m_flNextWeaponPickup[MAX_WEAPONS];	// Per-weapon pickup deadline
 #endif
 

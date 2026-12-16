@@ -34,6 +34,7 @@
 #include "../hud_iface.h"
 #include "../com_weapons.h"
 #include "../demo.h"
+#include <utility>
 
 #define MAX_CLIENT_WEAPON_ENTS	256
 
@@ -631,15 +632,20 @@ void CBasePlayer::SelectItem(const char *pstr)
 {
 }
 
+static bool IsItemOwnedBy( const CBasePlayerItem *pItem, const CBasePlayer *pOwner )
+{
+	return pItem && pItem->m_hPlayer == pOwner;
+}
+
 void CBasePlayer::DeployWeapon( void )
 {
-	if ( m_pActiveItem )
+	if ( IsItemOwnedBy( m_pActiveItem, this ) )
 		m_pActiveItem->Deploy();
 }
 
 void CBasePlayer::HolsterWeapon( void )
 {
-	if ( m_pActiveItem )
+	if ( IsItemOwnedBy( m_pActiveItem, this ) )
 		m_pActiveItem->Holster();
 }
 
@@ -651,18 +657,15 @@ CBasePlayer::SelectLastItem
 */
 void CBasePlayer::SelectLastItem(void)
 {
-	if (!m_pLastItem || !m_pActiveItem || !m_pActiveItem->CanHolster() )
+	if ( !IsItemOwnedBy( m_pLastItem, this ) || !IsItemOwnedBy( m_pActiveItem, this ) )
 		return;
 
-	if ( !m_pLastItem->m_hPlayer || !m_pActiveItem->m_hPlayer )
+	if ( !m_pActiveItem->CanHolster() )
 		return;
 
-	m_pActiveItem->Holster( );
-
-	CBasePlayerItem *pTemp = m_pActiveItem;
-	m_pActiveItem = m_pLastItem;
-	m_pLastItem = pTemp;
-	m_pActiveItem->Deploy( );
+	HolsterWeapon();
+	std::swap( m_pActiveItem, m_pLastItem );
+	DeployWeapon();
 }
 
 /*
@@ -674,8 +677,7 @@ CBasePlayer::Killed
 void CBasePlayer::Killed( entvars_t *pevAttacker, int iGib )
 {
 	// Holster weapon immediately, to allow it to cleanup
-	if ( m_pActiveItem )
-		 m_pActiveItem->Holster( );
+	HolsterWeapon();
 }
 
 /*
@@ -686,8 +688,8 @@ CBasePlayer::Spawn
 */
 void CBasePlayer::Spawn( void )
 {
-	if ( m_pActiveItem && pev->viewmodel )
-		m_pActiveItem->Deploy( );
+	if ( pev && pev->viewmodel )
+		DeployWeapon();
 }
 
 /*
@@ -952,13 +954,13 @@ void HUD_WeaponsPostThink( local_state_s *from, local_state_s *to, usercmd_t *cm
 	}
 
 	// We are not predicting the current weapon, just bow out here.
-	if ( !pWeapon )
+	if ( !IsItemOwnedBy( pWeapon, &player ) )
 		return;
 
 	for ( i = 0; i < MAX_WEAPONS; i++ )
 	{
 		pCurrent = g_pWpns[ i ];
-		if ( !pCurrent )
+		if ( !IsItemOwnedBy( pCurrent, &player ) )
 			continue;
 
 		pfrom = &from->weapondata[ i ];
@@ -1055,21 +1057,18 @@ void HUD_WeaponsPostThink( local_state_s *from, local_state_s *to, usercmd_t *cm
 		// Switched to a different weapon?
 		if ( from->weapondata[ cmd->weaponselect ].m_iId == cmd->weaponselect )
 		{
-			CBasePlayerWeapon *pNew = g_pWpns[ cmd->weaponselect ];
-			if ( pNew && ( pNew->m_iId != pWeapon->m_iId ) )
+			CEntityHandle<CBasePlayerItem> hNew;
+			hNew = g_pWpns[ cmd->weaponselect ];
+			if ( IsItemOwnedBy( hNew, &player ) && ( hNew->m_iId != pWeapon->m_iId ) )
 			{
 				// Put away old weapon
-				if (player.m_pActiveItem)
-					player.m_pActiveItem->Holster( );
+				player.HolsterWeapon();
 
 				player.m_pLastItem = player.m_pActiveItem;
-				player.m_pActiveItem = pNew;
+				player.m_pActiveItem = hNew;
 
 				// Deploy new weapon
-				if (player.m_pActiveItem)
-				{
-					player.m_pActiveItem->Deploy( );
-				}
+				player.DeployWeapon();
 
 				// Update weapon id so we can predict things correctly.
 				to->client.m_iId = cmd->weaponselect;
@@ -1106,7 +1105,7 @@ void HUD_WeaponsPostThink( local_state_s *from, local_state_s *to, usercmd_t *cm
 
 		pto = &to->weapondata[ i ];
 
-		if ( !pCurrent )
+		if ( !IsItemOwnedBy( pCurrent, &player ) )
 			continue;
 
 		pto->m_fInReload				= pCurrent->m_fInReload;

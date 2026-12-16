@@ -3163,6 +3163,8 @@ void CBasePlayer::Spawn( void )
 	if ( !ShouldForcePlayerModel() )
 		ResetOverriddenPlayerModel( true, false );
 
+	m_flNextLogTime = gpGlobals->time + GetLogFrequency();
+
 	pev->classname		= MAKE_STRING("player");
 	pev->team			= MAKE_STRING( GetClassificationTag() );
 	pev->scale			= 1.0f;
@@ -6689,14 +6691,27 @@ void CInfoIntermission::Think ( void )
 
 LINK_ENTITY_TO_CLASS( info_intermission, CInfoIntermission );
 
+float CBasePlayer::GetLogFrequency( void )
+{
+	const float frequency = CVAR_GET_FLOAT( "sv_log_player_frequency" );
+
+	// Keep polling while logging is disabled so a live cvar change takes effect.
+	if ( frequency == 0.0f )
+		return 30.0f;
+
+	return frequency > 1.0f ? frequency : 1.0f;
+}
+
 void CBasePlayer::LogPlayerStats( void )
 {
-	if ( !IsConnected() || CVAR_GET_FLOAT( "sv_log_player_frequency" ) <= 0.0f )
+	if ( !IsConnected() || !( CVAR_GET_FLOAT( "sv_log_player_frequency" ) > 0.0f ) )
 		return;
 
-	UTIL_LogPrintf( "\"%s<%i><%s><%i>\" stats: frags=\"%.2f\" deaths=\"%d\" health=\"%d\" armor=\"%d\" \n",
-		STRING( pev->netname ), GETPLAYERUSERID( edict() ), GETPLAYERAUTHID( edict() ), GETPLAYERUSERID( edict() ),
-		pev->frags, m_iDeaths, (int) pev->health, (int) pev->armorvalue );
+	const int health = IsAlive() ? (int) pev->health : -1;
+	const int armor = HasSuit() ? (int) pev->armorvalue : -1;
+
+	UTIL_LogPrintf( "\"%s\" stats: frags=\"%.2f\" deaths=\"%d\" health=\"%d\" armor=\"%d\" \n",
+		PlayerLog( edict() ), pev->frags, m_iDeaths, health, armor );
 }
 
 float CBasePlayer::PlCountBalanceCalc( void )

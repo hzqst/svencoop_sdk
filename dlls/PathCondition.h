@@ -4,6 +4,7 @@
 #include "EntityHandle.h"
 
 class CBaseMonster;
+class CPathCondition;
 class CASDocumentation;
 class CPathWaypoint;
 struct PathConditionPair_t;

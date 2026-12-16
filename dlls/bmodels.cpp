@@ -25,6 +25,7 @@
 #include "cbase.h"
 #include "bmodels.h"
 #include "doors.h"
+#include "sound_message.h"
 
 extern DLL_GLOBAL Vector		g_vecAttackDir;
 
@@ -83,7 +84,7 @@ void CFuncWall::MoveThink( void )
 
 void CFuncWall :: Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
 {
-	if ( ShouldToggle( useType, (int)(pev->frame)) )
+	if ( ShouldToggle( useType, pev->frame != 0 ) )
 		pev->frame = 1 - pev->frame;
 }
 
@@ -298,6 +299,7 @@ public:
 	float m_pitch;
 	int	  m_sounds;
 	int	  m_iObeyTriggerMode = 0;
+	float m_flNextSoundTime = 0;
 };
 
 TYPEDESCRIPTION	CFuncRotating::m_SaveData[] = 
@@ -334,7 +336,7 @@ void CFuncRotating :: KeyValue( KeyValueData* pkvd)
 	}
 	else if (FStrEq(pkvd->szKeyName, "spawnorigin"))
 	{
-		Vector tmp;
+		Vector tmp( 0, 0, 0 );
 		UTIL_StringToVector( (float *)tmp, pkvd->szValue );
 		if ( tmp != g_vecZero )
 			pev->origin = tmp;
@@ -447,7 +449,8 @@ void CFuncRotating :: Spawn( )
 	{
 		SetTouch( &CFuncRotating::HurtTouch );
 	}
-	
+
+	m_flNextSoundTime = gpGlobals->time;
 	Precache( );
 }
 
@@ -456,58 +459,24 @@ void CFuncRotating :: Precache( void )
 {
 	CBaseEntity::Precache();
 
-	char* szSoundFile = (char*) STRING(pev->message);
-
-	// set up fan sounds
-
-	if (!FStringNull( pev->message ) && strlen( szSoundFile ) > 0)
+	const char *sound = STRING( pev->message );
+	if ( FStringNull( pev->message ) || !*sound )
 	{
-		// if a path is set for a wave, use it
-
-		PrecacheSound_Intercept( this, szSoundFile );
-			
-		pev->noiseRunning = ALLOC_STRING(szSoundFile);
-	} else
-	{
-		// otherwise use preset sound
-		switch (m_sounds)
+		switch ( m_sounds )
 		{
-		case 1:
-			PrecacheSound_Intercept( this, "fans/fan1.wav" );
-			pev->noiseRunning = ALLOC_STRING("fans/fan1.wav");
-			break;
-		case 2:
-			PrecacheSound_Intercept( this, "fans/fan2.wav" );
-			pev->noiseRunning = ALLOC_STRING("fans/fan2.wav");
-			break;
-		case 3:
-			PrecacheSound_Intercept( this, "fans/fan3.wav" );
-			pev->noiseRunning = ALLOC_STRING("fans/fan3.wav");
-			break;
-		case 4:
-			PrecacheSound_Intercept( this, "fans/fan4.wav" );
-			pev->noiseRunning = ALLOC_STRING("fans/fan4.wav");
-			break;
-		case 5:
-			PrecacheSound_Intercept( this, "fans/fan5.wav" );
-			pev->noiseRunning = ALLOC_STRING("fans/fan5.wav");
-			break;
-
-		case 0:
-		default:
-			if (!FStringNull( pev->message ) && strlen( szSoundFile ) > 0)
-			{
-				PrecacheSound_Intercept( this, szSoundFile );
-				
-				pev->noiseRunning = ALLOC_STRING(szSoundFile);
-				break;
-			} else
-			{
-				pev->noiseRunning = ALLOC_STRING("common/null.wav");
-				break;
-			}
+		case 1: sound = "fans/fan1.wav"; break;
+		case 2: sound = "fans/fan2.wav"; break;
+		case 3: sound = "fans/fan3.wav"; break;
+		case 4: sound = "fans/fan4.wav"; break;
+		case 5: sound = "fans/fan5.wav"; break;
+		default: sound = NULL; break;
 		}
 	}
+
+	if ( sound )
+		PrecacheSound_Intercept( this, sound );
+
+	pev->noiseRunning = AllocStringLocal( sound ? sound : "common/null.wav" );
 	
 	if (pev->avelocity != g_vecZero )
 	{
@@ -667,7 +636,27 @@ void CFuncRotating :: SpinDown( void )
 
 void CFuncRotating :: Rotate( void )
 {
-	pev->nextthink = pev->ltime + 10;
+	const int minRefreshSeconds = 16;
+	const int maxRefreshSeconds = 32;
+
+	if ( gpGlobals->time >= m_flNextSoundTime )
+	{
+		if ( pev->avelocity == pev->movedir * pev->speed )
+		{
+			EMIT_SOUND_DYN( ENT( pev ), CHAN_STATIC, STRING( pev->noiseRunning ),
+				m_flVolume, m_flAttenuation, SOUNDMSG_SPAWNING | SND_CHANGE_PITCH | SND_CHANGE_VOL, FANPITCHMAX );
+		}
+
+		m_flNextSoundTime = gpGlobals->time + RANDOM_LONG( minRefreshSeconds, maxRefreshSeconds );
+	}
+
+	for ( int i = 0; i < 3; ++i )
+	{
+		if ( pev->angles[i] > 360 || pev->angles[i] < -360 )
+			pev->angles[i] = fmod( pev->angles[i], 360.0 );
+	}
+
+	pev->nextthink = pev->ltime + 0.1;
 }
 
 //=========================================================
@@ -709,7 +698,7 @@ void CFuncRotating :: RotatingUse( CBaseEntity *pActivator, CBaseEntity *pCaller
 		SetThink( &CFuncRotating::SpinUp );
 		if ( pev->avelocity == g_vecZero )
 			EMIT_SOUND_DYN( ENT(pev), CHAN_STATIC, (char *)STRING(pev->noiseRunning),
-				0.01, m_flAttenuation, 0, FANPITCHMIN );
+				0.01, m_flAttenuation, 0, FANPITCHMAX );
 
 		pev->nextthink = pev->ltime + 0.1;
 	}
@@ -751,6 +740,8 @@ void CFuncRotating::UpdateOnRemove( void )
 class CPendulum : public CBaseEntity
 {
 public:
+	CPendulum() : m_center( 0, 0, 0 ), m_start( 0, 0, 0 ) {}
+
 	void	Spawn ( void );
 	void	KeyValue( KeyValueData *pkvd );
 	void	EXPORT Swing( void );

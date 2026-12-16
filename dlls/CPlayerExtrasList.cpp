@@ -120,6 +120,23 @@ bool CPlayerExtrasList::LoadCSV( const char *text, size_t length )
 	if ( !text || !length || length == (size_t) -1 )
 		return false;
 
+	const char *end = (const char *) memchr( text, 0, length );
+	if ( end )
+		length = end - text;
+
+	static const char utf8BOM[] = "\xEF\xBB\xBF";
+	const size_t bomLength = sizeof( utf8BOM ) - 1;
+	if ( length >= bomLength && !memcmp( text, utf8BOM, bomLength ) )
+	{
+		text += bomLength;
+		length -= bomLength;
+	}
+
+	if ( !length )
+		return false;
+
+	const unsigned int levelColumn = 3;
+	const unsigned int columnCount = levelColumn + 1;
 	char *field = new char[length + 1];
 	size_t position = 0;
 	Entry *last = NULL;
@@ -129,6 +146,7 @@ bool CPlayerExtrasList::LoadCSV( const char *text, size_t length )
 	{
 		extrasinfo_s info = { 0 };
 		unsigned int column = 0;
+		const bool firstRow = position == 0;
 		bool endOfRow = false;
 
 		while ( !endOfRow )
@@ -168,21 +186,18 @@ bool CPlayerExtrasList::LoadCSV( const char *text, size_t length )
 
 			field[fieldLength] = 0;
 
-			if ( !closed || column >= 4 )
+			if ( !closed )
 			{
 				valid = false;
 				break;
 			}
 
-			char *destination = column == 0 ? info.szAuthId : column == 1 ? info.szName
-			                                                              : info.szDescription;
-			size_t capacity = column == 0 ? sizeof( info.szAuthId ) : column == 1 ? sizeof( info.szName )
-			                                                                      : sizeof( info.szDescription );
-
-			if ( column == 3 )
+			if ( column == levelColumn )
 				info.iLevel = atoi( field );
-			else
+			else if ( column < levelColumn )
 			{
+				char *destination = column == 0 ? info.szAuthId : column == 1 ? info.szName : info.szDescription;
+				size_t capacity = column == 0 ? sizeof( info.szAuthId ) : column == 1 ? sizeof( info.szName ) : sizeof( info.szDescription );
 				size_t copyLength = fieldLength < capacity - 1 ? fieldLength : capacity - 1;
 
 				memcpy( destination, field, copyLength );
@@ -207,7 +222,8 @@ bool CPlayerExtrasList::LoadCSV( const char *text, size_t length )
 			}
 		}
 
-		if ( !valid || column != 4 )
+		// Only the first row defines the CSV width. Later rows may have extra fields.
+		if ( !valid || ( firstRow && column != columnCount ) || ( info.szAuthId[0] && column < columnCount ) )
 		{
 			valid = false;
 			break;

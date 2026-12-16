@@ -13,6 +13,8 @@
 
 #define CLASSIC_MODE_MAPINIT_PHASE 2
 
+CBasePlayerItem *PlayerControlActiveItem( CBasePlayer *player );
+
 class CClassicMode::CPlayerItemInfo
 {
 public:
@@ -20,44 +22,24 @@ public:
 
 	void Initialize( CBasePlayer *player );
 	void RestoreActiveItem( void );
-	bool HasPlayer( void )
-	{
-		edict_t *player = m_hPlayer.Get();
-
-		return player && !player->free && GET_PRIVATE( player ) != NULL;
-	}
+	bool HasPlayer( void ) const { return m_hPlayer != NULL; }
 
 private:
-	EHANDLE m_hPlayer;
+	CEntityHandle<CBasePlayer> m_hPlayer;
 	CString m_szMappedActiveItem;
 	float   m_flClipRatio;
 };
 
 void CClassicMode::CPlayerItemInfo::Initialize( CBasePlayer *player )
 {
-	m_hPlayer = NULL;
-
-	if ( !player || !player->pev )
-		return;
-
-	edict_t *playerEdict = player->edict();
-
-	if ( !playerEdict || playerEdict->free )
-		return;
-
-	m_hPlayer.Set( playerEdict );
+	m_hPlayer = player;
 
 	if ( !HasPlayer() )
 		return;
 
-	player = (CBasePlayer *) (CBaseEntity *) m_hPlayer;
+	CBasePlayerItem *item = PlayerControlActiveItem( m_hPlayer );
 
-	if ( !player->m_pActiveItem )
-		return;
-
-	CBasePlayerItem *item = player->m_pActiveItem;
-
-	if ( item->edict()->free || CBaseEntity::Instance( item->edict() ) != item )
+	if ( !item )
 		return;
 
 	m_szMappedActiveItem = CClassicMode::GetInstance()->FindMappedItem( STRING( item->pev->classname ) );
@@ -76,16 +58,16 @@ void CClassicMode::CPlayerItemInfo::RestoreActiveItem( void )
 	if ( !HasPlayer() || m_szMappedActiveItem.IsEmpty() )
 		return;
 
-	CBasePlayer *player = (CBasePlayer *) (CBaseEntity *) m_hPlayer;
+	m_hPlayer->SelectItem( m_szMappedActiveItem.Data() );
 
-	player->SelectItem( m_szMappedActiveItem.Data() );
+	CBasePlayer *player = m_hPlayer;
 
-	CBasePlayerItem *item = player->m_pActiveItem;
-
-	if ( !item || item->edict()->free || CBaseEntity::Instance( item->edict() ) != item )
+	if ( !player )
 		return;
 
-	if ( m_szMappedActiveItem != STRING( item->pev->classname ) )
+	CBasePlayerItem *item = PlayerControlActiveItem( player );
+
+	if ( !item || m_szMappedActiveItem != STRING( item->pev->classname ) )
 		return;
 
 	CBasePlayerWeapon *weapon = (CBasePlayerWeapon *) item->GetWeaponPtr();

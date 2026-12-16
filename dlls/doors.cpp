@@ -141,13 +141,13 @@ bool HandleLockSounds( locksound_t &sounds, LockSoundsIndices &indices, KeyValue
 	else if ( FStrEq( pkvd->szKeyName, "unlocked_sentence" ) )
 		indices.m_bUnlockedSentence = (BYTE) (int) atof( pkvd->szValue );
 	else if ( FStrEq( pkvd->szKeyName, "locked_sound_override" ) )
-		sounds.sLockedSound = ALLOC_STRING( pkvd->szValue );
+		sounds.sLockedSound = AllocStringLocal( pkvd->szValue );
 	else if ( FStrEq( pkvd->szKeyName, "locked_sentence_override" ) )
-		sounds.sLockedSentence = ALLOC_STRING( pkvd->szValue );
+		sounds.sLockedSentence = AllocStringLocal( pkvd->szValue );
 	else if ( FStrEq( pkvd->szKeyName, "unlocked_sound_override" ) )
-		sounds.sUnlockedSound = ALLOC_STRING( pkvd->szValue );
+		sounds.sUnlockedSound = AllocStringLocal( pkvd->szValue );
 	else if ( FStrEq( pkvd->szKeyName, "unlocked_sentence_override" ) )
-		sounds.sUnlockedSentence = ALLOC_STRING( pkvd->szValue );
+		sounds.sUnlockedSentence = AllocStringLocal( pkvd->szValue );
 	else
 		return pkvd->fHandled != 0;
 
@@ -197,7 +197,7 @@ bool CStartStopVars::KeyValue( KeyValueData *pkvd )
 {
 	if ( FStrEq( pkvd->szKeyName, "fireonstart" ) )
 	{
-		m_iszFireOnStart = ALLOC_STRING( pkvd->szValue );
+		m_iszFireOnStart = AllocStringLocal( pkvd->szValue );
 		pkvd->fHandled = TRUE;
 	}
 	else if ( FStrEq( pkvd->szKeyName, "fireonstart_triggerstate" ) )
@@ -207,7 +207,7 @@ bool CStartStopVars::KeyValue( KeyValueData *pkvd )
 	}
 	else if ( FStrEq( pkvd->szKeyName, "fireonstop" ) )
 	{
-		m_iszFireOnStop = ALLOC_STRING( pkvd->szValue );
+		m_iszFireOnStop = AllocStringLocal( pkvd->szValue );
 		pkvd->fHandled = TRUE;
 	}
 	else if ( FStrEq( pkvd->szKeyName, "fireonstop_triggerstate" ) )
@@ -231,6 +231,31 @@ void CStartStopVars::TriggerStoppedTargets( CBaseEntity *owner, EntityHandle<CBa
 	if ( m_iszFireOnStop )
 		FireTargets( STRING( m_iszFireOnStop ), activator, owner,
 		             (USE_TYPE) m_iFireOnStopTriggerState, 0 );
+}
+
+bool COpenClosableVars::KeyValue( KeyValueData *pkvd )
+{
+	if ( FStrEq( pkvd->szKeyName, "fireonopening" ) )
+		m_iszFireOnOpening = AllocStringLocal( pkvd->szValue );
+	else if ( FStrEq( pkvd->szKeyName, "fireonopening_triggerstate" ) )
+		m_iFireOnOpeningTriggerState = atoi( pkvd->szValue );
+	else if ( FStrEq( pkvd->szKeyName, "fireonclosing" ) )
+		m_iszFireOnClosing = AllocStringLocal( pkvd->szValue );
+	else if ( FStrEq( pkvd->szKeyName, "fireonclosing_triggerstate" ) )
+		m_iFireOnClosingTriggerState = atoi( pkvd->szValue );
+	else if ( FStrEq( pkvd->szKeyName, "fireonopened" ) || FStrEq( pkvd->szKeyName, "fireonopen" ) )
+		m_iszFireOnOpened = AllocStringLocal( pkvd->szValue );
+	else if ( FStrEq( pkvd->szKeyName, "fireonopened_triggerstate" ) )
+		m_iFireOnOpenedTriggerState = atoi( pkvd->szValue );
+	else if ( FStrEq( pkvd->szKeyName, "fireonclosed" ) )
+		m_iszFireOnClosed = AllocStringLocal( pkvd->szValue );
+	else if ( FStrEq( pkvd->szKeyName, "fireonclosed_triggerstate" ) )
+		m_iFireOnClosedTriggerState = atoi( pkvd->szValue );
+	else
+		return pkvd->fHandled != 0;
+
+	pkvd->fHandled = TRUE;
+	return true;
 }
 
 void COpenClosableVars::TriggerMoveStartedTargets( CBaseEntity *owner, EntityHandle<CBaseEntity> &activator,
@@ -648,9 +673,6 @@ void PlayLockSounds(entvars_t *pev, locksound_t *pls, int flocked, int fbutton)
 
 void CBaseDoor::KeyValue( KeyValueData *pkvd )
 {
-	if ( HandleLockSounds( m_ls, m_LockSoundsIndices, pkvd ) && pkvd->fHandled )
-		return;
-
 	if ( FStrEq( pkvd->szKeyName, "m_iOpenFlags" ) )
 	{
 		m_iOpenFlags = atoi( pkvd->szValue );
@@ -691,79 +713,18 @@ void CBaseDoor::KeyValue( KeyValueData *pkvd )
 		m_bHealthValue = (BYTE) (int) atof(pkvd->szValue);
 		pkvd->fHandled = TRUE;
 	}
+	else if ( HandleLockSounds( m_ls, m_LockSoundsIndices, pkvd ) )
+		return;
 	else if (FStrEq(pkvd->szKeyName, "WaveHeight"))
 	{
 		pev->scale = (float) ( atof(pkvd->szValue) * 0.125 );
 		pkvd->fHandled = TRUE;
 	}
-	else if ( FStrEq( pkvd->szKeyName, "fireonstart" ) )
-	{
-		m_StartStopVars.m_iszFireOnStart = ALLOC_STRING( pkvd->szValue );
-		pkvd->fHandled = TRUE;
-	}
-	else if ( FStrEq( pkvd->szKeyName, "fireonstart_triggerstate" ) )
-	{
-		m_StartStopVars.m_iFireOnStartTriggerState = atoi( pkvd->szValue );
-		pkvd->fHandled = TRUE;
-	}
-	else if ( FStrEq( pkvd->szKeyName, "fireonstop" ) )
-	{
-		m_StartStopVars.m_iszFireOnStop = ALLOC_STRING( pkvd->szValue );
-		pkvd->fHandled = TRUE;
-	}
-	else if ( FStrEq( pkvd->szKeyName, "fireonstop_triggerstate" ) )
-	{
-		m_StartStopVars.m_iFireOnStopTriggerState = atoi( pkvd->szValue );
-		pkvd->fHandled = TRUE;
-	}
-	else if ( FStrEq( pkvd->szKeyName, "fireonopening" ) )
-	{
-		m_OpenClosableVars.m_iszFireOnOpening = ALLOC_STRING( pkvd->szValue );
-		pkvd->fHandled = TRUE;
-	}
-	else if ( FStrEq( pkvd->szKeyName, "fireonopening_triggerstate" ) )
-	{
-		m_OpenClosableVars.m_iFireOnOpeningTriggerState = atoi( pkvd->szValue );
-		pkvd->fHandled = TRUE;
-	}
-	else if ( FStrEq( pkvd->szKeyName, "fireonclosing" ) )
-	{
-		m_OpenClosableVars.m_iszFireOnClosing = ALLOC_STRING( pkvd->szValue );
-		pkvd->fHandled = TRUE;
-	}
-	else if ( FStrEq( pkvd->szKeyName, "fireonclosing_triggerstate" ) )
-	{
-		m_OpenClosableVars.m_iFireOnClosingTriggerState = atoi( pkvd->szValue );
-		pkvd->fHandled = TRUE;
-	}
-	else if ( FStrEq( pkvd->szKeyName, "fireonopened" ) )
-	{
-		m_OpenClosableVars.m_iszFireOnOpened = ALLOC_STRING( pkvd->szValue );
-		pkvd->fHandled = TRUE;
-	}
-	else if ( FStrEq( pkvd->szKeyName, "fireonopened_triggerstate" ) )
-	{
-		m_OpenClosableVars.m_iFireOnOpenedTriggerState = atoi( pkvd->szValue );
-		pkvd->fHandled = TRUE;
-	}
-	else if ( FStrEq( pkvd->szKeyName, "fireonclosed" ) )
-	{
-		m_OpenClosableVars.m_iszFireOnClosed = ALLOC_STRING( pkvd->szValue );
-		pkvd->fHandled = TRUE;
-	}
-	else if ( FStrEq( pkvd->szKeyName, "fireonclosed_triggerstate" ) )
-	{
-		m_OpenClosableVars.m_iFireOnClosedTriggerState = atoi( pkvd->szValue );
-		pkvd->fHandled = TRUE;
-	}
-	else if ( FStrEq( pkvd->szKeyName, "fireonopen" ) )
-	{
-		m_OpenClosableVars.m_iszFireOnOpened = ALLOC_STRING( pkvd->szValue );
-		pkvd->fHandled = TRUE;
-	}
+	else if ( m_StartStopVars.KeyValue( pkvd ) || m_OpenClosableVars.KeyValue( pkvd ) )
+		return;
 	else if ( FStrEq( pkvd->szKeyName, "fireonbreak" ) )
 	{
-		m_iszFireOnBreak = ALLOC_STRING( pkvd->szValue );
+		m_iszFireOnBreak = AllocStringLocal( pkvd->szValue );
 		pkvd->fHandled = TRUE;
 	}
 	else if ( FStrEq( pkvd->szKeyName, "explosion" ) )
@@ -796,7 +757,7 @@ void CBaseDoor::KeyValue( KeyValueData *pkvd )
 	}
 	else if ( FStrEq( pkvd->szKeyName, "gibmodel" ) )
 	{
-		m_iszGibModel = ALLOC_STRING( pkvd->szValue );
+		m_iszGibModel = AllocStringLocal( pkvd->szValue );
 		pkvd->fHandled = TRUE;
 	}
 	else if ( FStrEq( pkvd->szKeyName, "explodemagnitude" ) )
@@ -817,7 +778,7 @@ void CBaseDoor::KeyValue( KeyValueData *pkvd )
 	}
 	else if ( FStrEq( pkvd->szKeyName, "displayname" ) )
 	{
-		m_iszDisplayName = ALLOC_STRING( pkvd->szValue );
+		m_iszDisplayName = AllocStringLocal( pkvd->szValue );
 		pkvd->fHandled = TRUE;
 	}
 	else if ( FStrEq( pkvd->szKeyName, "classify" ) )
@@ -1424,6 +1385,8 @@ void CBaseDoor::DoorHitBottom( void )
 
 void CBaseDoor::Blocked( CBaseEntity *pOther )
 {
+	constexpr double reversalDelay = 0.2;
+
 	if ( !BlockedByEntity( pOther, pev->dmg ) || m_flActivateFinished > gpGlobals->time )
 		return;
 
@@ -1432,7 +1395,7 @@ void CBaseDoor::Blocked( CBaseEntity *pOther )
 
 	if (m_flWait >= 0)
 	{
-		m_flActivateFinished = gpGlobals->time + 0.2f;
+		m_flActivateFinished = (float) ( gpGlobals->time + reversalDelay );
 
 		if ( !FBitSet( pev->spawnflags, SF_DOOR_SILENT ) && ( pev->noiseMoving || m_bMoveSnd ) )
 			EMIT_SOUND_DYN( edict(), CHAN_STATIC, STRING( pev->noiseMoving ), 0, 0, SND_STOP, PITCH_NORM, 0, false, g_vecZero );
@@ -1486,7 +1449,7 @@ void CBaseDoor::Blocked( CBaseEntity *pOther )
 						else if ( pDoor->m_toggle_state == TS_GOING_UP )
 			pDoor->DoorGoDown();
 
-		pDoor->m_flActivateFinished = gpGlobals->time + 0.2f;
+		pDoor->m_flActivateFinished = (float) ( gpGlobals->time + reversalDelay );
 	}
 }
 
@@ -1640,10 +1603,10 @@ void CBaseDoor::Die( void )
 	if ( diagonal < 165 )
 		sizeScale = diagonal > 80 ? ( 165 - diagonal ) / 56.666668f + 1 : 2.5f;
 
-	// Test the scaled component without scaling the saved value
 	for ( int i = 0; i < 3; ++i )
 	{
-		if ( velocity[i] * sizeScale >= 1300 )
+		velocity[i] *= sizeScale;
+		if ( !( velocity[i] < 1300 ) )
 			velocity[i] = 1300;
 	}
 
@@ -1855,6 +1818,8 @@ void CRotDoor :: SetToggleState( int state )
 		pev->angles = m_vecAngle1;
 
 	UTIL_SetOrigin( pev, pev->origin );
+	SetModel_Intercept( edict(), STRING( pev->model ) );
+	UTIL_SetSize( pev, pev->mins, pev->maxs );
 }
 
 

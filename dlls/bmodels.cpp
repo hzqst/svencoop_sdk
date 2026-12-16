@@ -284,6 +284,7 @@ public:
 	void EXPORT HurtTouch ( CBaseEntity *pOther );
 	void EXPORT RotatingUse( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value );
 	void EXPORT Rotate( void );
+	bool AtTargetSpeed( void ) const;
 	void RampPitchVol (int fUp );
 	void Blocked( CBaseEntity *pOther );
 	virtual void UpdateOnRemove( void );
@@ -563,22 +564,20 @@ void CFuncRotating :: RampPitchVol (int fUp)
 
 }
 
-//
-// SpinUp - accelerates a non-moving func_rotating up to it's speed
-//
+bool CFuncRotating::AtTargetSpeed( void ) const
+{
+	const Vector target = pev->movedir * pev->speed;
+	return fabs( pev->avelocity.x ) >= fabs( target.x )
+		&& fabs( pev->avelocity.y ) >= fabs( target.y )
+		&& fabs( pev->avelocity.z ) >= fabs( target.z );
+}
+
 void CFuncRotating :: SpinUp( void )
 {
-	Vector	vecAVel;//rotational velocity
-
 	pev->nextthink = pev->ltime + 0.1;
 	pev->avelocity = pev->avelocity + ( pev->movedir * ( pev->speed * m_flFanFriction ) );
 
-	vecAVel = pev->avelocity;// cache entity's rotational velocity
-
-	// if we've met or exceeded target speed, set target speed and stop thinking
-	if (	fabs(vecAVel.x) >= fabs(pev->movedir.x * pev->speed)	&&
-			fabs(vecAVel.y) >= fabs(pev->movedir.y * pev->speed)	&&
-			fabs(vecAVel.z) >= fabs(pev->movedir.z * pev->speed) )
+	if ( AtTargetSpeed() )
 	{
 		pev->avelocity = pev->movedir * pev->speed;// set speed in case we overshot
 		EMIT_SOUND_DYN(ENT(pev), CHAN_STATIC, (char *)STRING(pev->noiseRunning), 
@@ -664,7 +663,10 @@ void CFuncRotating :: Rotate( void )
 //=========================================================
 void CFuncRotating :: RotatingUse( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
 {
-	bool running = pev->avelocity != g_vecZero;
+	const bool moving = pev->avelocity != g_vecZero;
+	const bool accelerate = FBitSet( pev->spawnflags, SF_BRUSH_ACCDCC ) != 0;
+	bool running = moving && ( !accelerate || AtTargetSpeed() );
+
 	if ( m_iObeyTriggerMode )
 	{
 		if ( useType != USE_ON && useType != USE_OFF && useType != USE_TOGGLE )
@@ -683,6 +685,8 @@ void CFuncRotating :: RotatingUse( CBaseEntity *pActivator, CBaseEntity *pCaller
 			running = true;
 		else if ( m_pfnThink == static_cast<BASEPTR>( &CFuncRotating::SpinDown ) )
 			running = false;
+		else if ( useType == USE_OFF )
+			running = moving; // OFF must also stop a brush below its target speed.
 
 		if ( !ShouldToggle( useType, running ) || ( !running && pev->speed <= 0 ) )
 			return;
@@ -693,10 +697,10 @@ void CFuncRotating :: RotatingUse( CBaseEntity *pActivator, CBaseEntity *pCaller
 		SetThink( &CFuncRotating::SpinDown );
 		pev->nextthink = pev->ltime + 0.1;
 	}
-	else if ( FBitSet( pev->spawnflags, SF_BRUSH_ACCDCC ) )
+	else if ( accelerate )
 	{
 		SetThink( &CFuncRotating::SpinUp );
-		if ( pev->avelocity == g_vecZero )
+		if ( !moving )
 			EMIT_SOUND_DYN( ENT(pev), CHAN_STATIC, (char *)STRING(pev->noiseRunning),
 				0.01, m_flAttenuation, 0, FANPITCHMAX );
 
@@ -718,9 +722,8 @@ void CFuncRotating :: RotatingUse( CBaseEntity *pActivator, CBaseEntity *pCaller
 // RotatingBlocked - An entity has blocked the brush
 //
 void CFuncRotating :: Blocked( CBaseEntity *pOther )
-
 {
-	pOther->TakeDamage( pev, pev, pev->dmg, DMG_CRUSH);
+	BlockedByEntity( pOther, pev->dmg );
 }
 
 void CFuncRotating::UpdateOnRemove( void )

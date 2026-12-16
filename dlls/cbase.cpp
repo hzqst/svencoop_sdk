@@ -1124,8 +1124,10 @@ bool CBaseEntity :: BlockedByEntity( CBaseEntity *pOther, float flDamage )
 		pOther->CriticalRemove();
 	}
 
-	if ( flDamage != 0 )
+	if ( flDamage > 0 )
 		pOther->TakeDamage( pev, pev, flDamage, DMG_CRUSH );
+	else if ( flDamage < 0 )
+		pOther->TakeHealth( -flDamage, DMG_CRUSH );
 
 	return pOther->pev->health > 0;
 }

@@ -1993,19 +1993,8 @@ void CBasePlayer::PreThink(void)
 	
 	ItemPreFrame( );
 	WaterMove();
-
-	if ( g_pGameRules && g_pGameRules->FAllowFlashlight() )
-		m_iHideHUD &= ~HIDEHUD_FLASHLIGHT;
-	else
-		m_iHideHUD |= HIDEHUD_FLASHLIGHT;
-
-
-	// JOHN: checks if new client data (for HUD and view control) needs to be sent to the client
 	UpdateClientData();
-	
 	CheckTimeBasedDamage();
-
-	CheckSuitUpdate();
 
 	// Observer Button Handling
 	if ( IsObserver() )
@@ -2016,6 +2005,8 @@ void CBasePlayer::PreThink(void)
 		pev->impulse = 0;
 		return;
 	}
+
+	CheckSuitUpdate();
 
 	if (pev->deadflag >= DEAD_DYING)
 	{

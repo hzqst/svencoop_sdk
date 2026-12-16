@@ -120,7 +120,7 @@ public:
 		String::CompareType compareType = String::DEFAULT_COMPARE) const;
 	unsigned int Find(const CString &text, unsigned int start = 0,
 		String::CompareType compareType = String::DEFAULT_COMPARE) const;
-	unsigned int RFind(char character, unsigned int start = INVALID_INDEX,
+	unsigned int RFind(char character, unsigned int start = 0,
 		String::CompareType compareType = String::DEFAULT_COMPARE) const;
 	unsigned int RFind(const char *text, unsigned int start = INVALID_INDEX,
 		String::CompareType compareType = String::DEFAULT_COMPARE) const;

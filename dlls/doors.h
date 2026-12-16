@@ -55,6 +55,7 @@ public:
 class COpenClosableVars
 {
 public:
+	bool KeyValue( KeyValueData *pkvd );
 	void TriggerMoveStartedTargets( CBaseEntity *owner, EntityHandle<CBaseEntity> &activator,
 	                                bool movingUp, bool startOpen );
 	void TriggerMoveFinishedTargets( CBaseEntity *owner, EntityHandle<CBaseEntity> &activator,

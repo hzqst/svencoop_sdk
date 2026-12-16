@@ -230,16 +230,6 @@ void CASCustomEntityFuncs::RegisterCustomEntity( const CString &className, const
 	if ( !szClassName.Length() || !szEntityName.Length() )
 		return;
 
-	CString szNamespace;
-	unsigned int iSeparator = szClassName.RFind( ':' );
-
-	if ( iSeparator != CString::INVALID_INDEX )
-	{
-		// "a::b::Class" is class "Class" in namespace "a::b"
-		szNamespace = szClassName.SubString( 0, iSeparator - 1 );
-		szClassName = szClassName.SubString( iSeparator + 1 );
-	}
-
 	if ( IsCustomEntity( szEntityName ) )
 	{
 		CASLog::GetInstance()->Log( AS_LOG_DEFAULT, "CCustomEntityFuncs::RegisterCustomEntity: Cannot register entity '%s'; a custom entity by that name already exists!\n",
@@ -262,10 +252,11 @@ void CASCustomEntityFuncs::RegisterCustomEntity( const CString &className, const
 	asIScriptModule *pScriptModule = pModule->m_pModule;
 	CString szOldNamespace( pScriptModule->GetDefaultNamespace() );
 
-	if ( pScriptModule->SetDefaultNamespace( szNamespace.Data() ) < 0 )
+	// Let AngelScript resolve the full name from global scope, including a leading "::".
+	if ( pScriptModule->SetDefaultNamespace( "" ) < 0 )
 	{
-		CASLog::GetInstance()->Error( AS_LOG_DEFAULT, "CCustomEntityFuncs::RegisterCustomEntity: Invalid namespace for class '%s%s'!\n",
-		                              szNamespace.Data(), szClassName.Data() );
+		CASLog::GetInstance()->Error( AS_LOG_DEFAULT, "CCustomEntityFuncs::RegisterCustomEntity: Cannot set global namespace for class '%s'!\n",
+		                              szClassName.Data() );
 		return;
 	}
 

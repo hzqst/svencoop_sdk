@@ -39,6 +39,7 @@ CTriggerHurtRemote::CTriggerHurtRemote()
 
 CTriggerHurtRemote::~CTriggerHurtRemote()
 {
+	ClearTargets();
 }
 
 void CTriggerHurtRemote::Spawn( void )
@@ -46,7 +47,7 @@ void CTriggerHurtRemote::Spawn( void )
 	if ( pev->spawnflags & SF_HURTREMOTE_START_ON )
 		m_bActive = true;
 
-	m_pTargets = NULL;
+	ClearTargets();
 	m_hActivator = EHANDLE();
 	m_hCaller = EHANDLE();
 
@@ -97,20 +98,22 @@ void CTriggerHurtRemote::Use( CBaseEntity *activator, CBaseEntity *caller, USE_T
 	}
 }
 
+void CTriggerHurtRemote::ClearTargets( void )
+{
+	while ( m_pTargets )
+	{
+		TargetNode *node = m_pTargets;
+		m_pTargets = node->next;
+		delete node;
+	}
+}
+
 void CTriggerHurtRemote::FindTargets( void )
 {
-	TargetNode *node = m_pTargets;
-
-	while ( node )
-	{
-		TargetNode *next = node->next;
-
-		delete node;
-		node = next;
-	}
+	ClearTargets();
 
 	m_pTargets = new TargetNode;
-	node = m_pTargets;
+	TargetNode *node = m_pTargets;
 	CBaseEntity *target = NULL;
 
 	if ( pev->target )

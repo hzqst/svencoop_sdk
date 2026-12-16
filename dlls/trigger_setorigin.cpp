@@ -50,7 +50,7 @@ bool SetOriginValidEntity( CBaseEntity *entity )
 
 	edict_t *edict = entity->edict();
 
-	return edict && !edict->free && CBaseEntity::Instance( edict ) != NULL;
+	return edict && !edict->free && !FNullEnt( edict ) && CBaseEntity::Instance( edict ) != NULL;
 }
 
 CTriggerSetOrigin::CTriggerSetOrigin()

@@ -34,6 +34,7 @@
 #include "../hud_iface.h"
 #include "../com_weapons.h"
 #include "../demo.h"
+#include <utility>
 
 #define MAX_CLIENT_WEAPON_ENTS	256
 
@@ -662,12 +663,9 @@ void CBasePlayer::SelectLastItem(void)
 	if ( !m_pActiveItem->CanHolster() )
 		return;
 
-	m_pActiveItem->Holster( );
-
-	CBasePlayerItem *pTemp = m_pActiveItem;
-	m_pActiveItem = m_pLastItem;
-	m_pLastItem = pTemp;
-	m_pActiveItem->Deploy( );
+	HolsterWeapon();
+	std::swap( m_pActiveItem, m_pLastItem );
+	DeployWeapon();
 }
 
 /*
@@ -1059,14 +1057,15 @@ void HUD_WeaponsPostThink( local_state_s *from, local_state_s *to, usercmd_t *cm
 		// Switched to a different weapon?
 		if ( from->weapondata[ cmd->weaponselect ].m_iId == cmd->weaponselect )
 		{
-			CBasePlayerWeapon *pNew = g_pWpns[ cmd->weaponselect ];
-			if ( IsItemOwnedBy( pNew, &player ) && ( pNew->m_iId != pWeapon->m_iId ) )
+			CEntityHandle<CBasePlayerItem> hNew;
+			hNew = g_pWpns[ cmd->weaponselect ];
+			if ( IsItemOwnedBy( hNew, &player ) && ( hNew->m_iId != pWeapon->m_iId ) )
 			{
 				// Put away old weapon
 				player.HolsterWeapon();
 
 				player.m_pLastItem = player.m_pActiveItem;
-				player.m_pActiveItem = pNew;
+				player.m_pActiveItem = hNew;
 
 				// Deploy new weapon
 				player.DeployWeapon();

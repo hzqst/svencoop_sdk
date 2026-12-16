@@ -220,10 +220,10 @@ char PM_FindTextureType( char *name )
 
 void CPlayerMove::PlaySoundFX(int playerIndex, float *origin, int channel, char *sample, float volume, float attenuation, int flags, int pitch)
 {
+#ifdef CLIENT_DLL
 	if (!pmove->runfuncs)
 		return;
 
-#ifdef CLIENT_DLL
 	PM_PlaySoundFX_CLIENT(playerIndex, origin, channel, sample, volume, attenuation, flags, pitch);
 #else
 	PM_PlaySoundFX_SERVER(playerIndex + 1, origin, channel, sample, volume, attenuation, flags, pitch);
@@ -287,6 +287,9 @@ void CPlayerMove::PlayStepSound(int step, float volume, bool force)
 		if (iSkipStep++ == 3)
 			iSkipStep = 0;
 	}
+
+	if ( (unsigned int)irand >= sizeof( sounds[step] ) / sizeof( sounds[step][0] ) || !sounds[step][irand] )
+		return;
 
 	int channel = CHAN_BODY;
 
@@ -533,6 +536,12 @@ Add's the trace result to touch list, if contact is not already in list.
 */
 qboolean CPlayerMove::AddToTouched(pmtrace_t tr, vec3_t impactvelocity)
 {
+	if ( pmove->numtouch < 0 || pmove->numtouch >= MAX_PHYSENTS )
+	{
+		pmove->Con_DPrintf("Too many entities were touched!\n");
+		return false;
+	}
+
 	int i;
 
 	for (i = 0; i < pmove->numtouch; i++)
@@ -544,9 +553,6 @@ qboolean CPlayerMove::AddToTouched(pmtrace_t tr, vec3_t impactvelocity)
 		return false;
 
 	VectorCopy( impactvelocity, tr.deltavelocity );
-
-	if (pmove->numtouch >= MAX_PHYSENTS)
-		pmove->Con_DPrintf("Too many entities were touched!\n");
 
 	pmove->touchindex[pmove->numtouch++] = tr;
 	return true;
@@ -728,7 +734,7 @@ int CPlayerMove::FlyMove (void)
 		// If we started in a solid object, or we were in solid space
 		//  the whole way, zero out our velocity and return that we
 		//  are blocked by floor and wall.
-		if (trace.allsolid)
+		if ( trace.allsolid > 0 )
 		{	// entity is trapped in another solid
 			VectorCopy (vec3_origin, pmove->velocity);
 			//Con_DPrintf("Trapped 4\n");
@@ -1531,6 +1537,9 @@ int CPlayerMove::CheckStuck (void)
 	int i;
 	pmtrace_t traceresult;
 
+	VectorClear( traceresult.endpos );
+	VectorClear( traceresult.plane.normal );
+	VectorClear( traceresult.deltavelocity );
 
 	// If position is okay, exit
 	hitent = pmove->PM_TestPlayerPositionEx( pmove->origin, &traceresult, pfnPlayerShouldBypassEntity );
@@ -1969,7 +1978,7 @@ void CPlayerMove::LadderMove( void )
 	trace_t		trace;
 	qboolean	onFloor;
 	vec3_t		floor;
-	vec3_t		modelmins, modelmaxs;
+	vec3_t		modelmins = { 0, 0, 0 }, modelmaxs = { 0, 0, 0 };
 
 	if ( pmove->movetype == MOVETYPE_NOCLIP )
 		return;
@@ -1999,6 +2008,8 @@ void CPlayerMove::LadderMove( void )
 		onFloor = false;
 
 	pmove->gravity = 0;
+	VectorClear( trace.endpos );
+	VectorClear( trace.plane.normal );
 	pmove->PM_TraceModel( pLadder, pmove->origin, ladderCenter, &trace );
 	if ( trace.fraction != 1.0 )
 	{
@@ -2114,7 +2125,7 @@ physent_t *CPlayerMove::CheckLadder( void )
 	physent_t	*pe;
 	hull_t		*hull;
 	int			num;
-	vec3_t		test;
+	vec3_t		test = { 0, 0, 0 };
 
 	for ( i = 0; i < pmove->nummoveent; i++ )
 	{
@@ -2508,6 +2519,7 @@ CheckWaterJump
 =============
 */
 #define WJ_HEIGHT 8
+#define WJ_VERTICAL_SPEED 240.0f
 void CPlayerMove::CheckWaterJump (void)
 {
 	vec3_t	vecStart, vecEnd;
@@ -2562,7 +2574,7 @@ void CPlayerMove::CheckWaterJump (void)
 		if ( tr.fraction == 1.0 )
 		{
 			pmove->waterjumptime = 2000;
-			pmove->velocity[2] = 225;
+			pmove->velocity[2] = WJ_VERTICAL_SPEED;
 			pmove->oldbuttons |= IN_JUMP;
 			pmove->flags |= FL_WATERJUMP;
 		}

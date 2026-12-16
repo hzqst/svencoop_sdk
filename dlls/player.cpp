@@ -1904,8 +1904,6 @@ void CBasePlayer::AddPoints( int score, bool bAllowNegativeScore )
 	}
 
 	pev->frags += score;
-
-	SendScoreInfo( NULL );
 }
 
 
@@ -5550,20 +5548,22 @@ void CBasePlayer :: UpdateClientData( void )
 	if ( CVAR_GET_FLOAT( "mp_suitpower" ) == 0.0f && pev->armorvalue > 0.0f )
 		pev->armorvalue = 0.0f;
 
-	CServer::GetInstance()->UpdateClientData( this, initializeExtras );
-
-	if ( gpGlobals->time >= m_flNextTimeEndUpdate )
+	if ( m_iClientFrags != (int) pev->frags || m_iClientHealth != (int) pev->health || m_iClientArmor != (int) pev->armorvalue )
 	{
-		MESSAGE_BEGIN( MSG_ONE, gmsgTimeEnd, NULL, pev );
-			WRITE_LONG( (int) ( CVAR_GET_FLOAT( "mp_timelimit" ) * 60.0f - gpGlobals->time ) );
+		SendScoreInfo( NULL );
+
+		pev->health = (float) (int) fmaxf( pev->health, 0.0f );
+		m_iClientHealth = (int) pev->health;
+
+		MESSAGE_BEGIN( MSG_ONE, gmsgHealth, NULL, pev );
+			WRITE_LONG( m_iClientHealth );
 		MESSAGE_END();
 
-		MESSAGE_BEGIN( MSG_ONE, gmsgNextMap, NULL, pev );
-			WRITE_STRING( CVAR_GET_STRING( "mp_nextmap_cycle" ) );
-		MESSAGE_END();
-
-		m_flNextTimeEndUpdate = gpGlobals->time + TIME_END_UPDATE_DELAY;
+		m_iClientFrags = (int) pev->frags;
+		m_iClientArmor = (int) pev->armorvalue;
 	}
+
+	CServer::GetInstance()->UpdateClientData( this, initializeExtras );
 
 	int hideHUD = GetHideHUD();
 
@@ -5585,6 +5585,13 @@ void CBasePlayer :: UpdateClientData( void )
 		// cache FOV change at end of function, so weapon updates can see that FOV has changed
 	}
 
+	if ( m_vecViewModelPos != m_vecClientViewModelPos || m_bViewModelPos != m_bClientViewModelPos )
+	{
+		SendVModelPos( m_bViewModelPos ? 1 : 0, m_vecViewModelPos );
+		m_vecClientViewModelPos = m_vecViewModelPos;
+		m_bClientViewModelPos = m_bViewModelPos;
+	}
+
 	// HACKHACK -- send the message to display the game title
 	if (gDisplayTitle)
 	{
@@ -5592,22 +5599,6 @@ void CBasePlayer :: UpdateClientData( void )
 		WRITE_BYTE( 0 );
 		MESSAGE_END();
 		gDisplayTitle = 0;
-	}
-
-	if ( m_iClientFrags != (int) pev->frags || m_iClientHealth != (int) pev->health || m_iClientArmor != (int) pev->armorvalue )
-	{
-		SendScoreInfo( NULL );
-
-		pev->health = (float) (int) fmaxf( pev->health, 0.0f );
-		m_iClientHealth = (int) pev->health;
-
-		// send "health" update message
-		MESSAGE_BEGIN( MSG_ONE, gmsgHealth, NULL, pev );
-			WRITE_LONG( m_iClientHealth );
-		MESSAGE_END();
-
-		m_iClientFrags = (int) pev->frags;
-		m_iClientArmor = (int) pev->armorvalue;
 	}
 
 	if ( m_iClientBattery != (int) pev->armorvalue )
@@ -5701,16 +5692,6 @@ void CBasePlayer :: UpdateClientData( void )
 	//
 	// New Weapon?
 	//
-	if ( m_vecViewModelPos != m_vecClientViewModelPos || m_bViewModelPos != m_bClientViewModelPos )
-	{
-		SendVModelPos( m_bViewModelPos ? 1 : 0, m_vecViewModelPos );
-		m_vecClientViewModelPos = m_vecViewModelPos;
-		m_bClientViewModelPos = m_bViewModelPos;
-	}
-
-	//
-	// New Weapon?
-	//
 	if (!m_fKnownItem)
 	{
 		m_fKnownItem = TRUE;
@@ -5768,7 +5749,7 @@ void CBasePlayer :: UpdateClientData( void )
 
 	// tell the client its weapon is gone when nothing replaced it
 	if ( !m_pActiveItem && m_pClientActiveItem )
-		SendCurrentWeapon( 0, -1, 0, 0 );
+		SendNoCurrentWeapon();
 
 	// Update all the items
 	for ( int i = 0; i < MAX_ITEM_TYPES; i++ )
@@ -5780,6 +5761,19 @@ void CBasePlayer :: UpdateClientData( void )
 	// Cache and client weapon change
 	m_pClientActiveItem = m_pActiveItem;
 	m_iClientFOV = m_iFOV;
+
+	if ( gpGlobals->time >= m_flNextTimeEndUpdate )
+	{
+		MESSAGE_BEGIN( MSG_ONE, gmsgTimeEnd, NULL, pev );
+			WRITE_LONG( (int) ( CVAR_GET_FLOAT( "mp_timelimit" ) * 60.0f - gpGlobals->time ) );
+		MESSAGE_END();
+
+		MESSAGE_BEGIN( MSG_ONE, gmsgNextMap, NULL, pev );
+			WRITE_STRING( CVAR_GET_STRING( "mp_nextmap_cycle" ) );
+		MESSAGE_END();
+
+		m_flNextTimeEndUpdate = gpGlobals->time + TIME_END_UPDATE_DELAY;
+	}
 }
 
 

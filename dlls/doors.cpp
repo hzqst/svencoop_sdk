@@ -1826,6 +1826,12 @@ void CRotDoor :: SetToggleState( int state )
 class CMomentaryDoor : public CBaseToggle
 {
 public:
+	CMomentaryDoor()
+		: m_StartStopVars{ 0, USE_TOGGLE, 0, USE_TOGGLE },
+		  m_OpenClosableVars{ 0, USE_TOGGLE, 0, USE_TOGGLE, 0, USE_TOGGLE, 0, USE_TOGGLE }
+	{
+	}
+
 	void	Spawn( void );
 	void Precache( void );
 
@@ -1849,6 +1855,9 @@ public:
 
 	BYTE	m_bMoveSnd;			// sound a door makes while moving
 	BYTE	m_bStopSnd;			// sound a door makes when it stops
+
+	CStartStopVars		m_StartStopVars;
+	COpenClosableVars	m_OpenClosableVars;
 };
 
 LINK_ENTITY_TO_CLASS( momentary_door, CMomentaryDoor );
@@ -1935,23 +1944,21 @@ void CMomentaryDoor::Precache( void )
 
 void CMomentaryDoor::KeyValue( KeyValueData *pkvd )
 {
-
-	if (FStrEq(pkvd->szKeyName, "movesnd"))
+	if ( FStrEq( pkvd->szKeyName, "movesnd" ) )
 	{
-		m_bMoveSnd = atof(pkvd->szValue);
+		m_bMoveSnd = (BYTE) (int) atof( pkvd->szValue );
 		pkvd->fHandled = TRUE;
 	}
-	else if (FStrEq(pkvd->szKeyName, "stopsnd"))
+	else if ( FStrEq( pkvd->szKeyName, "stopsnd" ) )
 	{
-		m_bStopSnd = atof(pkvd->szValue);
+		m_bStopSnd = (BYTE) (int) atof( pkvd->szValue );
 		pkvd->fHandled = TRUE;
 	}
-	else if (FStrEq(pkvd->szKeyName, "healthvalue"))
+	else if ( FStrEq( pkvd->szKeyName, "healthvalue" ) )
 	{
-//		m_bHealthValue = atof(pkvd->szValue);
 		pkvd->fHandled = TRUE;
 	}
-	else
+	else if ( !m_StartStopVars.KeyValue( pkvd ) && !m_OpenClosableVars.KeyValue( pkvd ) )
 		CBaseToggle::KeyValue( pkvd );
 }
 

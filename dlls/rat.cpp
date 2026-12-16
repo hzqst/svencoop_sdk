@@ -95,7 +95,7 @@ void CRat :: Spawn()
 //=========================================================
 void CRat :: Precache()
 {
-	PRECACHE_MODEL("models/bigrat.mdl");
+	PrecacheModel_Intercept( this, "models/bigrat.mdl" );
 }	
 
 //=========================================================

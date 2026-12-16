@@ -35,6 +35,11 @@ bool IteratorPlayerConnected( CBaseEntity *entity )
 
 LINK_ENTITY_TO_CLASS( trigger_entity_iterator, CTriggerEntityIterator );
 
+CTriggerEntityIterator::CTriggerEntityIterator()
+	: m_hTarget(), m_hActivator()
+{
+}
+
 TYPEDESCRIPTION CTriggerEntityIterator::m_SaveData[] = {
 	DEFINE_FIELD( CTriggerEntityIterator, m_triggerState, FIELD_INTEGER ),
 	DEFINE_FIELD( CTriggerEntityIterator, m_iStatusFilter, FIELD_INTEGER ),
@@ -399,7 +404,12 @@ bool CTriggerEntityIterator::BuildEntityList( void )
 	bool useClassname = ClassnameFilter() != NULL;
 
 	while ( FindNext( useName, useClassname ) )
+	{
 		AddEntity( m_pSearchCursor );
+
+		if ( !m_pSearchCursor )
+			break;
+	}
 
 	return true;
 }
@@ -436,7 +446,12 @@ void CTriggerEntityIterator::IterateAll( void )
 	bool useClassname = ClassnameFilter() != NULL;
 
 	while ( FindNext( useName, useClassname ) )
+	{
 		TriggerEntity( m_pSearchCursor );
+
+		if ( !m_pSearchCursor )
+			break;
+	}
 }
 
 void CTriggerEntityIterator::FinishRun( bool triggerAfterRun )

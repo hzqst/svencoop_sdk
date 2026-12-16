@@ -2801,27 +2801,32 @@ void WRITE_CLAMP_FLOAT( float flValue, float flMin, float flMax )
 		WRITE_BYTE( pBytes[i] );
 }
 
-void NormalizeAngles( float *angles );
-
 void EulerFromMatrix( float ( *matrix )[3], float *angles )
 {
-	const float *m = matrix[0];
-	const float flRadToDeg = (float) ( 180.0 / M_PI );
+	const float sine = matrix[1][0];
 
-	if ( m[3] > 0.999f || m[3] < -0.999f )
+	if ( sine > 0.999f || sine < -0.999f )
 	{
-		angles[0] = m[3] > 0 ? 90.0f : -90.0f;
-		angles[1] = atan2f( m[2], m[8] ) * flRadToDeg;
+		angles[0] = sine > 0 ? (float)( M_PI / 2.0 ) : (float)( -M_PI / 2.0 );
+		angles[1] = (float)atan2( (double)matrix[0][2], (double)matrix[2][2] );
 		angles[2] = 0;
 	}
 	else
 	{
-		angles[0] = atan2f( -m[5], m[4] ) * flRadToDeg;
-		angles[1] = atan2f( -m[6], m[0] ) * flRadToDeg;
-		angles[2] = asinf( m[3] ) * flRadToDeg;
+		angles[0] = (float)atan2( (double)-matrix[1][2], (double)matrix[1][1] );
+		angles[1] = (float)atan2( (double)-matrix[2][0], (double)matrix[0][0] );
+		angles[2] = (float)asin( (double)sine );
 	}
 
-	NormalizeAngles( angles );
+	// The server multiplies in float, then divides in double and wraps to [0, 360).
+	for ( int i = 0; i < 3; ++i )
+	{
+		angles[i] = (float)( angles[i] * 180.0f / M_PI );
+		if ( angles[i] < 0.0f )
+			angles[i] += 360.0f;
+		if ( angles[i] >= 360.0f )
+			angles[i] -= 360.0f;
+	}
 }
 
 // --------------------------------------------------------------

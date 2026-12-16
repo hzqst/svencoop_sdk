@@ -166,12 +166,8 @@ void CBasePlatTrain::Precache( void )
 class CFuncPlat : public CBasePlatTrain
 {
 public:
-	CFuncPlat()
+	CFuncPlat() : m_PlatStartStopVars{ 0, USE_TOGGLE, 0, USE_TOGGLE }
 	{
-		m_StartStopVars.m_iszFireOnStart = 0;
-		m_StartStopVars.m_iFireOnStartTriggerState = USE_TOGGLE;
-		m_StartStopVars.m_iszFireOnStop = 0;
-		m_StartStopVars.m_iFireOnStopTriggerState = USE_TOGGLE;
 		m_OpenClosableVars.m_iszFireOnOpening = 0;
 		m_OpenClosableVars.m_iFireOnOpeningTriggerState = USE_TOGGLE;
 		m_OpenClosableVars.m_iszFireOnClosing = 0;
@@ -187,6 +183,7 @@ public:
 	void Setup( void );
 	void KeyValue( KeyValueData *pkvd );
 
+	CStartStopVars		m_PlatStartStopVars;
 	COpenClosableVars	m_OpenClosableVars;
 
 	virtual void Blocked( CBaseEntity *pOther );
@@ -213,8 +210,7 @@ public:
 	virtual int	ObjectCaps( void ) { return (CBaseEntity :: ObjectCaps() & ~FCAP_ACROSS_TRANSITION) | FCAP_DONT_SAVE; }
 	void SpawnInsideTrigger( CFuncPlat *pPlatform );
 	void Touch( CBaseEntity *pOther );
-	CFuncPlat *m_pPlatform;
-	EHANDLE m_hPlatform;
+	CEntityHandle<CFuncPlat> m_hPlatform{};
 };
 
 
@@ -313,8 +309,6 @@ static void PlatSpawnInsideTrigger(entvars_t* pevPlatform)
 //
 void CPlatTrigger :: SpawnInsideTrigger( CFuncPlat *pPlatform )
 {
-	m_pPlatform = pPlatform;
-	m_hPlatform = pPlatform;
 	// Create trigger entity, "point" it at the owning platform, give it a touch method
 	pev->solid		= SOLID_TRIGGER;
 	pev->movetype	= MOVETYPE_NONE;
@@ -323,24 +317,25 @@ void CPlatTrigger :: SpawnInsideTrigger( CFuncPlat *pPlatform )
 	pev->origin.z = pPlatform->m_vecPosition1.z;
 
 	// Establish the trigger field's size
-	Vector vecTMin = m_pPlatform->pev->mins + Vector ( 25 , 25 , 0 );
-	Vector vecTMax = m_pPlatform->pev->maxs + Vector ( 25 , 25 , 8 );
+	Vector vecTMin = pPlatform->pev->mins + Vector ( 25 , 25 , 0 );
+	Vector vecTMax = pPlatform->pev->maxs + Vector ( 25 , 25 , 8 );
 	// Cover the platform surface at both ends of its travel.
 	const float travel = pPlatform->m_vecPosition2.z - pPlatform->m_vecPosition1.z;
 	vecTMin.z = pPlatform->pev->maxs.z + V_min( travel, 0.0f );
 	vecTMax.z += V_max( travel, 0.0f );
 
-	if (m_pPlatform->pev->size.x <= 50)
+	if (pPlatform->pev->size.x <= 50)
 	{
-		vecTMin.x = (m_pPlatform->pev->mins.x + m_pPlatform->pev->maxs.x) / 2;
+		vecTMin.x = (pPlatform->pev->mins.x + pPlatform->pev->maxs.x) / 2;
 		vecTMax.x = vecTMin.x + 1;
 	}
-	if (m_pPlatform->pev->size.y <= 50)
+	if (pPlatform->pev->size.y <= 50)
 	{
-		vecTMin.y = (m_pPlatform->pev->mins.y + m_pPlatform->pev->maxs.y) / 2;
+		vecTMin.y = (pPlatform->pev->mins.y + pPlatform->pev->maxs.y) / 2;
 		vecTMax.y = vecTMin.y + 1;
 	}
 	UTIL_SetSize ( pev, vecTMin, vecTMax );
+	m_hPlatform = pPlatform;
 }
 
 
@@ -358,7 +353,7 @@ void CPlatTrigger :: Touch( CBaseEntity *pOther )
 	if (!pOther->IsAlive())
 		return;
 
-	CFuncPlat *pPlatform = (CFuncPlat *) (CBaseEntity *) m_hPlatform;
+	CFuncPlat *pPlatform = m_hPlatform;
 
 	if ( !pPlatform )
 	{
@@ -403,15 +398,15 @@ void CFuncPlat :: PlatUse( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TY
 }
 
 
-//
-// Platform is at top, now starts moving down.
-//
 void CFuncPlat::KeyValue( KeyValueData *pkvd )
 {
-	if ( !m_OpenClosableVars.KeyValue( pkvd ) )
+	if ( !m_PlatStartStopVars.KeyValue( pkvd ) && !m_OpenClosableVars.KeyValue( pkvd ) )
 		CBasePlatTrain::KeyValue( pkvd );
 }
 
+//
+// Platform is at top, now starts moving down.
+//
 void CFuncPlat :: GoDown( void )
 {
 	if(pev->noiseMovement)
@@ -424,7 +419,7 @@ void CFuncPlat :: GoDown( void )
 
 	EntityHandle<CBaseEntity> activator( m_hActivator );
 
-	m_StartStopVars.TriggerStartedTargets( this, activator );
+	m_PlatStartStopVars.TriggerStartedTargets( this, activator );
 
 	activator = (CBaseEntity *) m_hActivator;
 	m_OpenClosableVars.TriggerMoveStartedTargets( this, activator, false, false );
@@ -447,7 +442,7 @@ void CFuncPlat :: HitBottom( void )
 
 	EntityHandle<CBaseEntity> activator( m_hActivator );
 
-	m_StartStopVars.TriggerStoppedTargets( this, activator );
+	m_PlatStartStopVars.TriggerStoppedTargets( this, activator );
 
 	activator = (CBaseEntity *) m_hActivator;
 	m_OpenClosableVars.TriggerMoveFinishedTargets( this, activator, false, false );
@@ -469,7 +464,7 @@ void CFuncPlat :: GoUp( void )
 
 	EntityHandle<CBaseEntity> activator( m_hActivator );
 
-	m_StartStopVars.TriggerStartedTargets( this, activator );
+	m_PlatStartStopVars.TriggerStartedTargets( this, activator );
 
 	activator = (CBaseEntity *) m_hActivator;
 	m_OpenClosableVars.TriggerMoveStartedTargets( this, activator, true, false );
@@ -499,7 +494,7 @@ void CFuncPlat :: HitTop( void )
 
 	EntityHandle<CBaseEntity> activator( m_hActivator );
 
-	m_StartStopVars.TriggerStoppedTargets( this, activator );
+	m_PlatStartStopVars.TriggerStoppedTargets( this, activator );
 
 	activator = (CBaseEntity *) m_hActivator;
 	m_OpenClosableVars.TriggerMoveFinishedTargets( this, activator, true, false );
@@ -526,6 +521,8 @@ void CFuncPlat :: Blocked( CBaseEntity *pOther )
 class CFuncPlatRot : public CFuncPlat
 {
 public:
+	CFuncPlatRot() : m_end( 0, 0, 0 ), m_start( 0, 0, 0 ) {}
+
 	void Spawn( void );
 	void SetupRotation( void );
 
@@ -1708,6 +1705,8 @@ typedef enum { TRAIN_SAFE, TRAIN_BLOCKING, TRAIN_FOLLOWING } TRAIN_CODE;
 class CFuncTrackChange : public CFuncPlatRot
 {
 public:
+	CFuncTrackChange() : m_hTrackTop(), m_hTrackBottom(), m_hTrain() {}
+
 	CPathTrack *FindPathTrack( const char *name );
 	void Spawn( void );
 	void Precache( void );
@@ -1725,7 +1724,7 @@ public:
 	virtual void	HitTop( void );
 	void			Touch( CBaseEntity *pOther );
 	virtual void	UpdateAutoTargets( int toggleState );
-	virtual	BOOL	IsTogglePlat( void ) { return TRUE; }
+	bool			IsTogglePlat( void ) const override { return true; }
 
 	void			DisableUse( void ) { m_use = 0; }
 	void			EnableUse( void ) { m_use = 1; }

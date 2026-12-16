@@ -536,6 +536,12 @@ Add's the trace result to touch list, if contact is not already in list.
 */
 qboolean CPlayerMove::AddToTouched(pmtrace_t tr, vec3_t impactvelocity)
 {
+	if ( pmove->numtouch < 0 || pmove->numtouch >= MAX_PHYSENTS )
+	{
+		pmove->Con_DPrintf("Too many entities were touched!\n");
+		return false;
+	}
+
 	int i;
 
 	for (i = 0; i < pmove->numtouch; i++)
@@ -547,9 +553,6 @@ qboolean CPlayerMove::AddToTouched(pmtrace_t tr, vec3_t impactvelocity)
 		return false;
 
 	VectorCopy( impactvelocity, tr.deltavelocity );
-
-	if (pmove->numtouch >= MAX_PHYSENTS)
-		pmove->Con_DPrintf("Too many entities were touched!\n");
 
 	pmove->touchindex[pmove->numtouch++] = tr;
 	return true;

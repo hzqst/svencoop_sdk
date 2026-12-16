@@ -426,7 +426,7 @@ void CTriggerCondition::CheckValue( void )
 					TraceResult trace;
 					target = ConditionHandleEntity( m_hTarget );
 
-					TRACE_LINE( eye, eye + forward, 257, target->edict(), &trace );
+					UTIL_TraceLine( eye, eye + forward, ignore_monsters, ignore_glass, target->edict(), &trace );
 					result = trace.flFraction == 1.0f
 						|| ( lookEntity && trace.pHit == ( lookEntity->edict() ) );
 				}
@@ -668,7 +668,7 @@ void CTriggerCondition::CheckInteger( void )
 
 		if ( *text >= 'A' && *text <= 'Z' )
 		{
-			bool valid;
+			bool valid = false;
 
 			right = ValueForPEVFlag( text, m_iValueIndex, valid );
 

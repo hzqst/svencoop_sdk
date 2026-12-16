@@ -24,7 +24,7 @@ bool UTIL_HasLineOfSight( CBaseEntity *observer, CBaseEntity *target, bool useOr
 	int traceFlags = ignoreGlass ? 0x100 : 0;
 	TraceResult trace = {};
 
-	g_engfuncs.pfnTraceLine( start, end, traceFlags, ignore, &trace );
+	TRACE_LINE( start, end, traceFlags, ignore, &trace );
 
 	if ( ( trace.fInOpen || trace.fInWater ) && trace.flFraction == 1.0f )
 		return true;
@@ -42,7 +42,7 @@ bool UTIL_HasLineOfSight( CBaseEntity *observer, CBaseEntity *target, bool useOr
 
 	for ( int i = 0; i < 8; i++ )
 	{
-		g_engfuncs.pfnTraceLine( observer->pev->origin, corners[i], traceFlags, ignore, &trace );
+		TRACE_LINE( observer->pev->origin, corners[i], traceFlags, ignore, &trace );
 
 		if ( ( trace.fInOpen || trace.fInWater ) && trace.flFraction == 1.0f )
 			return true;

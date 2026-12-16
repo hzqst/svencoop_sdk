@@ -76,7 +76,7 @@ const char *CBasePhysicsObject::GetBounceSound( void )
 		return "debris/wood2.wav";
 
 	case BOUNCE_MATERIAL_WEAPON:
-		return CClassicMode::GetInstance()->IsEnabled()
+		return CClassicModeWrapper::isEnabled()
 		    ? "hlclassic/items/weapondrop1.wav" : "items/weapondrop1.wav";
 	}
 

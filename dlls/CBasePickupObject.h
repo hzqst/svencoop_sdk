@@ -15,6 +15,8 @@ class CBasePickupObject : public CBasePhysicsObject
 	friend void RegisterSCScriptBasePlayerItem( CASDocumentation *documentation, const char *name );
 
 public:
+	CBasePickupObject();
+
 	void OnCreate( void );
 	void KeyValue( KeyValueData *data );
 	int ObjectCaps( void );
@@ -35,7 +37,7 @@ public:
 
 protected:
 	float               m_flCollectTime;
-	int                 m_iUnknown180;
+	int                 m_dropType;
 	Vector              m_vecMinHullSize;
 	Vector              m_vecMaxHullSize;
 

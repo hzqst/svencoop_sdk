@@ -103,11 +103,10 @@ public:
 		float				m_moveradius;			// a blocked move within this of m_vecMoveGoal counts as arrived
 
 		Vector				m_vecMoveGoal; // kept around for node graph moves, so we know our ultimate goal
-#ifndef CLIENT_DLL
-		Vector				m_vecLadderEnd;
-#endif
 		Activity			m_movementActivity;	// When moving, set this activity
+#ifdef CLIENT_DLL
 		bool				m_fTriangulateFlip;	// mirrors the triangulation bias after a failed search
+#endif
 
 		int					m_iAudibleList; // first index of a linked list of sounds that the monster can hear.
 		int					m_afSoundTypes;
@@ -117,6 +116,9 @@ public:
 		int					m_iHintNode; // this is the hint node that the monster is moving towards or performing active idle on.
 
 		int					m_afMemory;
+#ifndef CLIENT_DLL
+		int					m_bloodColor;		// color of blood particles
+#endif
 
 		int					m_iMaxHealth;// keeps track of monster's maximum health value (for re-healing, etc)
 
@@ -132,11 +134,16 @@ public:
 	int					m_bitsDamageType;	// what types of damage has monster (player) taken
 	BYTE				m_rgbTimeBasedDamage[CDMG_TIMEBASED];
 
-	int					m_lastDamageAmount;// how much damage did monster (player) last take
+#ifdef CLIENT_DLL
+	int					m_lastDamageAmount;
+#else
+	float				m_lastDamageAmount;
+#endif
 	float				m_tbdPrev;			// time-based damage was last checked at this time
 	entvars_t			*m_pevPoisoner;		// Entity credited with poison damage
-											// time based damage counters, decr. 1 per 2 seconds
-	int					m_bloodColor;		// color of blood particless
+#ifdef CLIENT_DLL
+	int					m_bloodColor;
+#endif
 
 	int					m_failSchedule;				// Schedule type to choose if current schedule fails
 
@@ -150,6 +157,9 @@ public:
 
 	Vector				m_HackedGunPos;	// HACK until we can query end of gun
 	bool				m_fReviving;		// m_hHealTarget was dead when the medic took it
+#ifndef CLIENT_DLL
+	float				m_flReviveTime;
+#endif
 
 // Scripted sequence Info
 	SCRIPTSTATE			m_scriptState;		// internal cinematic state
@@ -159,15 +169,24 @@ public:
 	CCineMonster		*m_pCine;
 #endif
 	EHANDLE				m_hCineBlocker;		// a player in the way inside the sequence's moveto_radius
+#ifdef CLIENT_DLL
 	float				m_flMoveToRadius;	// copied from the sequence that possesses us
 	bool				m_fInAIScript;		// possessed by an aiscripted_sequence
+#endif
 
 	float				m_useTime;			// Don't allow +USE until this time
+#ifndef CLIENT_DLL
+	bool				m_fShockGlow;
+	float				m_flShockGlowTime;	// when the effect expires
+#endif
 	bool				m_fCanPlayerFollow;	// players may +USE this monster to lead it
-
+#ifndef CLIENT_DLL
+	bool				m_fDeathKnockback;
+#else
 	float				m_flFallVelocity;	// downward speed while airborne
 	float				m_flFallDamageTime;	// no fall damage before this time
 	bool				m_fFallDamageReady;	// has stood on the ground since spawning
+#endif
 
 	Vector				m_vecAlignOrigin;	// where the corpse was last aligned to the ground,
 	Vector				m_vecAlignAngles;	// ...its angles then,
@@ -175,20 +194,39 @@ public:
 
 #ifndef CLIENT_DLL
 	string_t			m_FormattedName;
+	int					m_iStepLeft;
+	char				m_szTextureName[16];
+	char				m_chTextureType;
+#else
+	float				m_flEffectSpeed;
+#endif
+	bool				m_fCheckCreatureDanger;	// flees creatures that grab their victims
+	bool				m_fIgnoreCreatureDanger;	// ...but never interrupts a schedule for it
+
+#ifndef CLIENT_DLL
+	CSound				*m_pDangerSound;		// what TASK_FIND_COVER_FROM_BEST_SOUND is fleeing
+	float				m_flGrenadeMoveTime;	// when TASK_WAIT_FOR_MOVEMENT_GRENADE gives up
+	float				m_flNextTankSearchTime;
+	int					m_iBloodColorOverride;
+
 	bool				m_fFreeRoamMode2;
 	bool				m_fFreeRoamMode1;
 
-	bool				m_fIsNotRevivable;
-	float				m_flReviveTime;
+	float				m_flThinkDelay;
+	float				m_flAutomaticAttackTime;
+
+	float				m_flFallVelocity;	// downward speed while airborne
+	float				m_flFallDamageTime;	// no fall damage before this time
+	bool				m_fFallDamageReady;	// has stood on the ground since spawning
+	bool				m_fInAIScript;		// possessed by an aiscripted_sequence
+	float				m_flMoveToRadius;	// copied from the sequence that possesses us
 	float				m_flNextMedicCallTime;	// no medic is asked for help before this time
+#endif
 
-	bool				m_fShockGlow;
-	float				m_flShockGlowTime;	// when the effect expires
+	EHANDLE				m_hGuardEnt;		// followed, and players can't take the monster away from it
+	string_t			m_iszGuardEntName;	// "guard_ent" keyvalue
 
-	float				m_flHeavyDamageTime;	// when the accumulated damage is forgotten
-	float				m_flHeavyDamageTotal;
-	bool				m_fKilledByBlast;
-
+#ifndef CLIENT_DLL
 	EntityHandle<CPathConditionController>	m_hPathConditionController;
 	EntityHandle<CPathCondition>			m_hPathCondition;
 	EntityHandle<CPathWaypoint>			m_hPathWaypoint;
@@ -196,21 +234,17 @@ public:
 	string_t			m_iszPreviousPathName;
 	float				m_flNextPathEvaluation;
 
-	float				m_flAutomaticAttackTime;
+	Vector				m_vecLadderEnd;
 
-	// Initialization and AI timing state
-	bool				m_fDeathKnockback;
-	bool				m_fBodyDropEvent;
+	float				m_flHeavyDamageTime;	// when the accumulated damage is forgotten
+	float				m_flHeavyDamageTotal;
 
-	CSound				*m_pDangerSound;		// what TASK_FIND_COVER_FROM_BEST_SOUND is fleeing
-	float				m_flGrenadeMoveTime;	// when TASK_WAIT_FOR_MOVEMENT_GRENADE gives up
-	float				m_flEnemySeenTime;		// until then, a lost enemy still competes with a new one
-	float				m_flNextTankSearchTime;
-	int					m_iBloodColorOverride;
-	float				m_flThinkDelay;
 	float				m_flNextLookTime;
 	float				m_flFrameTime;
 	float				m_flLastThinkTime;
+	bool				m_fTriangulateFlip;	// mirrors the triangulation bias after a failed search
+	float				m_flEnemySeenTime;		// until then, a lost enemy still competes with a new one
+	bool				m_fBodyDropEvent;
 
 	CInventoryItemNode *m_pInventory;
 	Vector				m_vecEffectGlowColor;
@@ -221,23 +255,15 @@ public:
 	float				m_flEffectRespiration;
 	float				m_flEffectGravity;
 	float				m_flEffectFriction;
-#endif
-
 	float				m_flEffectSpeed;
-
-#ifndef CLIENT_DLL
 	float				m_flEffectDamage;
 
 	// Saved gravity and friction multipliers
 	float				m_flOriginalGravity;
 	float				m_flOriginalFriction;
+
+	bool				m_fIsNotRevivable;
 #endif
-
-	bool				m_fCheckCreatureDanger;	// flees creatures that grab their victims
-	bool				m_fIgnoreCreatureDanger;	// ...but never interrupts a schedule for it
-
-	EHANDLE				m_hGuardEnt;		// followed, and players can't take the monster away from it
-	string_t			m_iszGuardEntName;	// "guard_ent" keyvalue
 
 	virtual int		Save( CSave &save ); 
 	virtual int		Restore( CRestore &restore );
@@ -623,12 +649,6 @@ public:
 
 	virtual void PlayStepSound( int step, float volume );
 	virtual void MedicCallSound( float flDistance = 0.0f ) { PainSound(); }
-
-#ifndef CLIENT_DLL
-	int  m_iStepLeft;
-	char m_szTextureName[16];
-	char m_chTextureType;
-#endif
 };
 
 

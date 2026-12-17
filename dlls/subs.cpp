@@ -71,7 +71,7 @@ public:
 	BOOL		IsTriggered( CBaseEntity *pEntity );
 	BOOL		IsAlive( void ) { return m_fEnabled; }
 	void		Use( CBaseEntity *activator, CBaseEntity *caller, USE_TYPE useType, float value );
-	void		PlayerSpawns( CBasePlayer *player );
+	void		PlayerSpawns( edict_t *pPlayer );
 
 private:
 	bool		m_fEnabled;
@@ -180,8 +180,18 @@ static Vector GetSpawnSpotNear( CBaseEntity *point )
 	return pev->origin;
 }
 
-void CBaseDMStart::PlayerSpawns( CBasePlayer *player )
+void CBaseDMStart::PlayerSpawns( edict_t *pPlayer )
 {
+	if ( !pPlayer || pPlayer->free || FNullEnt( pPlayer ) )
+		return;
+
+	CBaseEntity *entity = CBaseEntity::Instance( pPlayer );
+
+	if ( !entity || !entity->IsPlayer() )
+		return;
+
+	CBasePlayer *player = (CBasePlayer *) entity;
+
 	if ( pev->netname )
 		player->pev->targetname = pev->netname;
 
@@ -209,7 +219,7 @@ Vector GetSpawnSpotPlace( CBaseEntity *point )
 
 void PlayerSpawns( edict_t *point, edict_t *player )
 {
-	if ( !point || point->free || !GET_PRIVATE( point ) || !player || player->free || !GET_PRIVATE( player ) )
+	if ( !point || point->free || FNullEnt( point ) || !player || player->free || FNullEnt( player ) )
 		return;
 
 	if ( !FStrEq( STRING( point->v.classname ), "info_player_deathmatch" )
@@ -225,13 +235,8 @@ void PlayerSpawns( edict_t *point, edict_t *player )
 
 	CBaseDMStart *spawn = dynamic_cast<CBaseDMStart *>( CBaseEntity::Instance( point ) );
 
-	if ( !spawn || player->free || !GET_PRIVATE( player ) )
-		return;
-
-	entity = CBaseEntity::Instance( player );
-
-	if ( entity && entity->IsPlayer() )
-		spawn->PlayerSpawns( (CBasePlayer *) entity );
+	if ( spawn )
+		spawn->PlayerSpawns( player );
 }
 
 BOOL CBaseDMStart::IsTriggered( CBaseEntity *pEntity )
@@ -592,6 +597,13 @@ TYPEDESCRIPTION	CBaseToggle::m_SaveData[] =
 };
 IMPLEMENT_SAVERESTORE( CBaseToggle, CBaseAnimating );
 
+CBaseToggle::CBaseToggle()
+	: m_vecPosition1( 0, 0, 0 ), m_vecPosition2( 0, 0, 0 ),
+	  m_vecAngle1( 0, 0, 0 ), m_vecAngle2( 0, 0, 0 ),
+	  m_hActivator(), m_vecFinalDest( 0, 0, 0 ), m_vecFinalAngle( 0, 0, 0 )
+{
+}
+
 void CBaseToggle::OnCreate( void )
 {
 	CBaseAnimating::OnCreate();
@@ -798,7 +810,7 @@ FEntIsVisible(
 	{
 	Vector vecSpot1 = pev->origin + pev->view_ofs;
 	Vector vecSpot2 = pevTarget->origin + pevTarget->view_ofs;
-	TraceResult tr;
+	TraceResult tr = {};
 
 	UTIL_TraceLine(vecSpot1, vecSpot2, ignore_monsters, ENT(pev), &tr);
 	

@@ -221,10 +221,8 @@ void ClientKill( edict_t *pEntity )
 {
 	CBasePlayer *pl = dynamic_cast<CBasePlayer *>( CBaseEntity::Instance( pEntity ) );
 
-	if ( !pl || pl->m_fNextSuicideTime > gpGlobals->time )
-		return;  // prevent suiciding too ofter
-
-	pl->m_fNextSuicideTime = gpGlobals->time + 1;  // don't let them suicide for 5 seconds after suiciding
+	if ( !pl || !pl->TryStartSuicideCooldown() )
+		return;
 
 	// have the player kill themself
 	entvars_t *pev = &pEntity->v;

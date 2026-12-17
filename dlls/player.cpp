@@ -794,6 +794,17 @@ void CBasePlayer::RemoveAllItems( bool removeSuit, bool removeLongJump )
 	UpdateClientData();
 }
 
+bool CBasePlayer::TryStartSuicideCooldown( void )
+{
+	constexpr float SUICIDE_COOLDOWN = 1.0f;
+
+	if ( m_fNextSuicideTime > gpGlobals->time )
+		return false;
+
+	m_fNextSuicideTime = gpGlobals->time + SUICIDE_COOLDOWN;
+	return true;
+}
+
 /*
  * GLOBALS ASSUMED SET:  g_ulModelIndexPlayer
  *

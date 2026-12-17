@@ -253,6 +253,7 @@ public:
 	void OpenVGUIMenu( int iMenu );
 	void SetViewMode( int iMode );
 	void ShowForcedRespawnMessage( int iSeconds );
+	bool TryStartSuicideCooldown( void );
 	virtual void VoteStarted( VOTETYPE type );
 	virtual bool CanStartNextVote( VOTETYPE type );
 	virtual void Vote( VOTEINPUT input, const char *text );
@@ -269,7 +270,6 @@ public:
 
 	float     m_flNextMiscCommandTime;
 	float     m_flNextNpcCommandTime;
-	float     m_flNextStuckKillTime;
 	bool      m_fDonorExtras;
 	float     m_flNextVoteTime;
 	VOTEINPUT m_iLastVoteInput;

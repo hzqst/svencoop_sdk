@@ -1737,10 +1737,15 @@ bool PerformPlayerCommands( CBasePlayer *player, const char *command, bool &logC
 		CommandSubmitId( player );
 	else if ( !stricmp( command, "stuck_kill" ) )
 	{
-		if ( !player->IsAlive() || player->m_flNextStuckKillTime > gpGlobals->time )
+		if ( !player->IsAlive() )
 			return true;
 
-		player->m_flNextStuckKillTime = gpGlobals->time + 1.0f;
+		if ( !player->TryStartSuicideCooldown() )
+		{
+			logCommand = false;
+			return true;
+		}
+
 		pev->health = 0;
 		player->Killed( pev, GIB_NOPENALTY );
 	}

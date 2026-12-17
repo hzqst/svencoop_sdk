@@ -69,7 +69,7 @@ BOOL CGameRules::CanHaveAmmo( CBasePlayer *pPlayer, const char *pszAmmoName, int
 bool PM_HACK_GetBarnacleParalyze( void )
 {
 	if ( g_sBarnacleParalyze == PM_CVAR_CACHE_UNSET )
-		g_sBarnacleParalyze = (short) CVAR_GET_POINTER( "mp_barnacle_paralyze" )->value;
+		g_sBarnacleParalyze = (short) floorf( CVAR_GET_POINTER( "mp_barnacle_paralyze" )->value );
 
 	return g_sBarnacleParalyze > 0;
 }
@@ -77,7 +77,7 @@ bool PM_HACK_GetBarnacleParalyze( void )
 bool PM_HACK_GetDisableAutoClimb( void )
 {
 	if ( g_sDisableAutoclimb == PM_CVAR_CACHE_UNSET )
-		g_sDisableAutoclimb = (short) CVAR_GET_POINTER( "mp_disable_autoclimb" )->value;
+		g_sDisableAutoclimb = (short) floorf( CVAR_GET_POINTER( "mp_disable_autoclimb" )->value );
 
 	return g_sDisableAutoclimb > 0;
 }

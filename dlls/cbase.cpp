@@ -27,6 +27,7 @@
 #include "CScriptDictionary.h"
 #include "CMap.h"
 #include "server_entvars.h"
+#include "server_support.h"
 #include "ICustomEntity.h"
 #include "CASHook.h"
 
@@ -202,6 +203,7 @@ void DispatchOnFreeEntPrivateData( edict_t *pent )
 }
 
 CBaseEntity::CBaseEntity()
+	: m_hGoalEnt(), m_pLink(), m_pSightLink(), m_hHealer()
 {
 	m_pCustomKeyvalues = new CCustomKeyvalues( DEFAULT_CUSTOM_KEYVALUES_MAX_HEIGHT );
 	m_flCreationTime = 0.0f;
@@ -209,10 +211,10 @@ CBaseEntity::CBaseEntity()
 	m_iszOnDestroy = 0;
 	m_pUserData = NULL;
 	m_pSoundReplacementMap = NULL;
-	m_hHealer = NULL;
 	m_fCustomModel = false;
 	m_uiEntityFlags = 0;
 	m_vecLastOrigin = Vector( 0, 0, 0 );
+	m_vecOriginalRenderColor = Vector( 0, 0, 0 );
 	memset( m_uiPortalVisibilityGeneration, 0, sizeof( m_uiPortalVisibilityGeneration ) );
 }
 
@@ -374,10 +376,7 @@ void CBaseEntity::OnDestroy( void )
 			module->CallFunction( false, STRING( m_iszOnDestroy ), 0, this );
 	}
 
-	if ( m_pUserData )
-		m_pUserData->Release();
-
-	m_pUserData = NULL;
+	ClearUserData( false );
 }
 
 void CBaseEntity::SetOnDestroyFunction( const char *name )
@@ -388,19 +387,10 @@ void CBaseEntity::SetOnDestroyFunction( const char *name )
 		return;
 	}
 
-	char declaration[512] = { 0 };
-	int length = _snprintf( declaration, sizeof( declaration ), "%s %s(%s)", "void", name, "CBaseEntity@" );
+	char declaration[512];
 
-	declaration[sizeof( declaration ) - 1] = 0;
-
-	if ( length < 0 || length >= (int) sizeof( declaration ) )
-	{
-		CASLog::GetInstance()->Error( AS_LOG_DEFAULT, "%s: function name '%s' is too long!\n",
-			pev ? STRING( pev->classname ) : "", name );
-		return;
-	}
-
-	m_iszOnDestroy = AllocStringLocal( declaration );
+	if ( FormatASFunction( declaration, sizeof( declaration ), "void", name, "CBaseEntity@", true ) )
+		m_iszOnDestroy = AllocStringLocal( declaration );
 }
 
 int CBaseEntity::FormatASFunction( char *buffer, unsigned int size, const char *returnType,
@@ -409,7 +399,7 @@ int CBaseEntity::FormatASFunction( char *buffer, unsigned int size, const char *
 	if ( !buffer || !size || !returnType || !*returnType || !name || !*name || !parameters )
 		return 0;
 
-	int length = _snprintf( buffer, size, "%s %s(%s)", returnType, name, parameters );
+	int length = UTIL_FormatString( buffer, size, "%s %s(%s)", returnType, name, parameters );
 
 	bool truncated = length < 0 || (unsigned int) length >= size;
 
@@ -555,7 +545,7 @@ void DispatchKeyValue( edict_t *pentKeyvalue, KeyValueData *pkvd )
 
 	// If the key was an entity variable, or there's no class set yet, don't look for the object, it may
 	// not exist yet.
-	if ( pkvd->fHandled || pkvd->szClassName == NULL || pentKeyvalue->free )
+	if ( pkvd->fHandled == TRUE || pkvd->szClassName == NULL || pentKeyvalue->free )
 		return;
 
 	// Get the actualy entity object
@@ -570,7 +560,7 @@ void DispatchKeyValue( edict_t *pentKeyvalue, KeyValueData *pkvd )
 
 // HACKHACK -- this is a hack to keep the node graph entity from "touching" things (like triggers)
 // while it builds the graph
-BOOL gTouchDisabled = FALSE;
+bool gTouchDisabled = false;
 void DispatchTouch( edict_t *pentTouched, edict_t *pentOther )
 {
 	if ( gTouchDisabled )
@@ -878,31 +868,33 @@ edict_t * EHANDLE::Set( edict_t *pent )
 };
 
 
-EHANDLE :: operator CBaseEntity *() 
-{ 
-	return (CBaseEntity *)GET_PRIVATE( Get( ) ); 
-};
+EHANDLE :: operator CBaseEntity *()
+{
+	edict_t *pent = Get();
+	return pent && !pent->free ? (CBaseEntity *)GET_PRIVATE( pent ) : NULL;
+}
 
 
 CBaseEntity * EHANDLE :: operator = (CBaseEntity *pEntity)
 {
-	if (pEntity)
-	{
-		m_pent = ENT( pEntity->pev );
-		if (m_pent)
-			m_serialnumber = m_pent->serialnumber;
-	}
-	else
-	{
-		m_pent = NULL;
-		m_serialnumber = 0;
-	}
-	return pEntity;
+	m_pent = NULL;
+	m_serialnumber = 0;
+
+	if ( !pEntity || !pEntity->pev )
+		return NULL;
+
+	edict_t *pent = ENT( pEntity->pev );
+
+	if ( !pent || pent->free )
+		return NULL;
+
+	Set( pent );
+	return *this;
 }
 
 CBaseEntity * EHANDLE :: operator -> ()
 {
-	return (CBaseEntity *)GET_PRIVATE( Get( ) ); 
+	return (CBaseEntity *) *this;
 }
 
 
@@ -1372,14 +1364,14 @@ BOOL CBaseEntity :: IsInWorld( void )
 	return TRUE;
 }
 
-int CBaseEntity::ShouldToggle( USE_TYPE useType, BOOL currentState )
+bool CBaseEntity::ShouldToggle( USE_TYPE useType, bool currentState )
 {
 	if ( useType != USE_TOGGLE && useType != USE_SET )
 	{
 		if ( (currentState && useType == USE_ON) || (!currentState && useType == USE_OFF) )
-			return 0;
+			return false;
 	}
-	return 1;
+	return true;
 }
 
 

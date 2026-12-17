@@ -3139,6 +3139,7 @@ void CBasePlayer::SpecialSpawn( void )
 void CBasePlayer::Spawn( void )
 {
 	m_pObserver->StopObserver( false );
+	m_PlayerCollisions.Reset();
 
 	if ( !ShouldForcePlayerModel() )
 		ResetOverriddenPlayerModel( true, false );

@@ -18,6 +18,7 @@
 
 #include "pm_materials.h"
 #include "TypedEntityHandle.h"
+#include "CToPlayerCollisions.h"
 
 #ifndef CLIENT_DLL
 #include <unordered_map>
@@ -33,7 +34,6 @@ class CTriggerCamera;
 struct PlayerSlot;
 #else
 #include "VoteDefs.h"
-#include "CToPlayerCollisions.h"
 #endif
 
 #define PLAYER_FATAL_FALL_SPEED		1024// approx 60 feet
@@ -675,6 +675,7 @@ public:
 
 	int m_iWeaponAutoSwitch;
 	float m_flNextLogTime;
+	CToPlayerCollisions m_PlayerCollisions;
 #endif
 };
 

@@ -376,10 +376,8 @@ bool CVoteManager::PerformVoteAction( VOTETYPE type )
 			if ( type == VOTE_KILL )
 				return connected;
 
-			if ( type == VOTE_KICK )
-			return CServer::GetInstance()->KickPlayer( VotedPlayer(), m_szVotedAuthId );
-
-			return CServer::GetInstance()->BanPlayer( VotedPlayer(), m_szVotedAuthId, -1.0f );
+			return CServer::GetInstance()->ApplyVoteBan( VotedPlayer(), m_szVotedAuthId,
+			                                             type == VOTE_KICK ? mp_kickbantime.value : mp_bantime.value );
 		}
 		case VOTE_MAP:
 			if ( !m_szVotedMap[0] )

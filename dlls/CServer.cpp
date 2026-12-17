@@ -720,7 +720,12 @@ bool CServer::BanPlayer( CBasePlayer *player, const char *authId, float minutes 
 	return KickBanPlayer( player, authId, minutes == -1.0f ? mp_bantime.value : ( 0.0f > minutes ? 0.0f : minutes ) );
 }
 
-bool CServer::KickBanPlayer( CBasePlayer *player, const char *authId, float minutes )
+bool CServer::ApplyVoteBan( CBasePlayer *player, const char *authId, float minutes )
+{
+	return KickBanPlayer( player, authId, minutes, true );
+}
+
+bool CServer::KickBanPlayer( CBasePlayer *player, const char *authId, float minutes, bool fromVote )
 {
 	if ( !authId || !*authId )
 	{
@@ -733,13 +738,16 @@ bool CServer::KickBanPlayer( CBasePlayer *player, const char *authId, float minu
 			return false;
 	}
 
+	// Track the duration sent to banid. A value rounded to 0.0 means a permanent ban.
+	char duration[64];
+	UTIL_FormatString( duration, sizeof( duration ), "%0.1f", minutes );
+	if ( !AddPlayerBan( authId, (float)atof( duration ) * 60.0f, fromVote ) )
+		return false;
+
 	if ( UTIL_IsPlayerConnected( player ) )
 		SERVER_COMMAND( UTIL_VarArgs( "kick \"#%d\"\n", GETPLAYERUSERID( player->edict() ) ) );
 
-	float seconds = minutes == -1.0f ? -1.0f : minutes * 60.0f;
-
-	AddPlayerBan( authId, seconds );
-	SERVER_COMMAND( UTIL_VarArgs( "banid %0.1f %s\n", minutes, authId ) );
-	UTIL_ClientPrintAll( HUD_PRINTNOTIFY, UTIL_VarArgs( "banid %0.1f %s\n", minutes, authId ) );
+	SERVER_COMMAND( UTIL_VarArgs( "banid %s %s\n", duration, authId ) );
+	UTIL_ClientPrintAll( HUD_PRINTNOTIFY, UTIL_VarArgs( "banid %s %s\n", duration, authId ) );
 	return true;
 }

@@ -98,7 +98,7 @@ char *PlayerLog( edict_t *entity )
 		if ( player )
 		{
 			UTIL_CopyString( name, STRING( player->pev->netname ), sizeof( name ) );
-			sprintf( userId, "%i", GETPLAYERUSERID( entity ) );
+			UTIL_FormatString( userId, sizeof( userId ), "%i", GETPLAYERUSERID( entity ) );
 			UTIL_CopyString( authId, GETPLAYERAUTHID( entity ), sizeof( authId ) );
 		}
 		else if ( monster )
@@ -123,19 +123,9 @@ CBasePlayer *UTIL_CBasePlayerByName( const char *name, bool caseSensitive )
 
 	for ( int i = 1; i <= gpGlobals->maxClients; i++ )
 	{
-		edict_t *entity = INDEXENT( i );
+		CBasePlayer *player = static_cast<CBasePlayer *>( UTIL_PlayerByIndex( i ) );
 
-		if ( !entity || entity->free || !OFFSET( entity ) || entity->free )
-			continue;
-
-		CBaseEntity *base = CBaseEntity::Instance( entity );
-
-		if ( !base || !base->IsPlayer() )
-			continue;
-
-		CBasePlayer *player = dynamic_cast<CBasePlayer *>( base );
-
-		if ( !player || !player->IsConnected() )
+		if ( !player )
 			continue;
 
 		const char *playerName = STRING( player->pev->netname );
@@ -268,7 +258,7 @@ void UTIL_HostError(const char *message, int status)
 	unsigned int length = strlen(message);
 	char *text = new char[length + 2];
 
-	snprintf(text, length + 1, "%s\n", message);
+	UTIL_FormatString(text, length + 1, "%s\n", message);
 	ALERT(at_error, text);
 
 #ifdef _WIN32

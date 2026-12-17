@@ -20,6 +20,8 @@
 #ifndef CDLL_DLL_H
 #define CDLL_DLL_H
 
+#define MAX_SERVERNAME_LENGTH	128
+
 #define MAX_WEAPONS		256
 
 #define MAX_WEAPON_SLOTS		10	// hud item selection slots

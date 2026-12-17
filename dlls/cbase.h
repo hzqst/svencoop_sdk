@@ -985,6 +985,10 @@ class CInventoryRules;
 class CBaseToggle : public CBaseAnimating
 {
 public:
+#ifndef CLIENT_DLL
+	CBaseToggle();
+#endif
+
 	void				KeyValue( KeyValueData *pkvd );
 
 	void OnCreate( void );

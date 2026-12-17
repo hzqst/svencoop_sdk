@@ -29,6 +29,7 @@ enum
 
 struct ServerPlayerData
 {
+	CBasePlayer    *player;
 	extrasinfo_s   info;
 	char           authId[EXTRAS_AUTHID_LENGTH + 1];
 	unsigned char  key[SERVER_CRYPTO_DIGEST_SIZE];
@@ -37,7 +38,6 @@ struct ServerPlayerData
 	int            userId;
 	float          nextRefresh;
 	float          lastAttempt;
-	bool           used;
 	bool           keyReady;
 	bool           dirty;
 	bool           joinPending;
@@ -121,10 +121,16 @@ CServerState::~CServerState()
 		CPlayerDatabase::Shutdown();
 }
 
+static unsigned int PlayerSlotIndex( const CBasePlayer *player )
+{
+	edict_t *entity = player && player->pev ? ENT( player->pev ) : NULL;
+	return entity && !entity->free ? ENTINDEX( entity ) : 0;
+}
+
 CBasePlayer *CServerState::Player( unsigned int slot ) const
 {
 	if ( !slot || slot >= SERVER_PLAYER_SLOTS || slot > (unsigned int) gpGlobals->maxClients
-	     || !players[slot].used )
+	     || !players[slot].player )
 		return NULL;
 
 	edict_t *entity = INDEXENT( slot );
@@ -135,7 +141,8 @@ CBasePlayer *CServerState::Player( unsigned int slot ) const
 
 	CBasePlayer *player = (CBasePlayer *) CBaseEntity::Instance( entity );
 
-	return player && player->IsPlayer() && player->m_fConnected ? player : NULL;
+	return player == players[slot].player && player->pev && player->edict() == entity
+	       && player->IsPlayer() && player->m_fConnected ? player : NULL;
 }
 
 bool CServerState::BindPlayer( unsigned int slot, CBasePlayer *player )
@@ -156,7 +163,7 @@ bool CServerState::BindPlayer( unsigned int slot, CBasePlayer *player )
 		ServerPlayerData &state = players[slot];
 		const char *authId = GETPLAYERAUTHID( entity );
 
-		state.used = true;
+		state.player = player;
 		state.serial = entity->serialnumber;
 		state.userId = GETPLAYERUSERID( entity );
 		UTIL_CopyString( state.authId, authId ? authId : "", sizeof( state.authId ) );
@@ -194,7 +201,6 @@ void CServerState::SendIdentity( unsigned int slot )
 	if ( !authId || !*authId || !hostname || !map || !*map || state.userId < 1 )
 		return;
 
-	UTIL_CopyString( state.authId, authId, sizeof( state.authId ) );
 	snprintf( plain, sizeof( plain ), "%u\n%s\n%u\n%.31s\n%s", slot, hostname,
 	          state.userId, map, authId );
 	crypto.Digest( state.key, (const unsigned char *) plain, (unsigned int) strlen( plain ) );
@@ -226,11 +232,14 @@ void CServerState::SendGildedUzis( unsigned int slot )
 void CServerState::SendExtras( unsigned int source, unsigned int recipient )
 {
 	CBasePlayer *target = Player( recipient );
+
+	if ( !target || ( target->pev->flags & FL_FAKECLIENT ) || !Player( source ) )
+		return;
+
 	const ServerPlayerData &sender = players[source];
 	const ServerPlayerData &receiver = players[recipient];
 
-	if ( !target || !receiver.keyReady || !sender.used || sender.info.iLevel < EXTRAS_BANNED
-	     || !sender.info.szAuthId[0] || ( target->pev->flags & FL_FAKECLIENT ) )
+	if ( !receiver.keyReady || sender.info.iLevel < EXTRAS_BANNED || !sender.info.szAuthId[0] )
 		return;
 
 	char plain[220];
@@ -293,13 +302,16 @@ void CServerState::FinishQueries()
 		query->database.Join();
 		*link = query->next;
 		const extrasinfo_s &result = query->database.GetResult();
-		CBasePlayer *player = UTIL_PlayerBySteamId( result.szAuthId );
+		const unsigned int slot = query->slot;
+		CBasePlayer *player = Player( slot );
 
-		if ( player && player->pev )
+		// A reconnect can reuse both the slot and the Steam ID.
+		if ( player && players[slot].generation == query->generation
+		     && players[slot].serial == query->serial && players[slot].userId == query->userId )
 		{
-			unsigned int slot = player->entindex();
+			const char *authId = GETPLAYERAUTHID( player->edict() );
 
-			if ( BindPlayer( slot, player ) )
+			if ( authId && *authId && !strcmp( authId, players[slot].authId ) && !strcmp( authId, result.szAuthId ) )
 			{
 				if ( result.iLevel >= EXTRAS_BANNED && players[slot].info != result )
 					ApplyExtras( slot, result );
@@ -378,7 +390,7 @@ bool CServer::ClientConnected( edict_s *client, const char *name, const char *ad
 
 void CServer::ClientPutInServer( CBasePlayer *player )
 {
-	unsigned int slot = player ? player->entindex() : NULL;
+	const unsigned int slot = PlayerSlotIndex( player );
 
 	if ( !m_pState->BindPlayer( slot, player ) )
 		return;
@@ -399,11 +411,8 @@ void CServer::ClientPutInServer( CBasePlayer *player )
 
 bool CServer::ConsumePlayerJoin( CBasePlayer *player )
 {
-	if ( !player )
-		return false;
-
-	const unsigned int slot = player->entindex();
-	if ( m_pState->Player( slot ) != player )
+	const unsigned int slot = PlayerSlotIndex( player );
+	if ( !player || m_pState->Player( slot ) != player )
 		return false;
 
 	// Restoring a save can bind a slot without a new ClientPutInServer.
@@ -430,7 +439,7 @@ void CServer::ClientDisconnected( edict_t *client )
 
 int CServer::UpdatePlayerExtras( CBasePlayer *player, bool force )
 {
-	unsigned int slot = player ? player->entindex() : NULL;
+	const unsigned int slot = PlayerSlotIndex( player );
 
 	if ( !m_pState->BindPlayer( slot, player ) )
 		return EXTRAS_INIT;
@@ -554,16 +563,16 @@ int CServer::UpdatePlayerExtras( CBasePlayer *player, bool force )
 
 const extrasinfo_s *CServer::GetPlayerExtras( const CBasePlayer *player ) const
 {
-	unsigned int slot = player ? ENTINDEX( ENT( player->pev ) ) : 0;
+	const unsigned int slot = PlayerSlotIndex( player );
 
-	return slot && slot < SERVER_PLAYER_SLOTS && m_pState->Player( slot ) ? &m_pState->players[slot].info : NULL;
+	return player && m_pState->Player( slot ) == player ? &m_pState->players[slot].info : NULL;
 }
 
 void CServer::UpdateClientData( CBasePlayer *player, bool initializeHud )
 {
-	unsigned int slot = player ? player->entindex() : 0;
+	const unsigned int slot = PlayerSlotIndex( player );
 
-	if ( !slot || slot >= SERVER_PLAYER_SLOTS || !m_pState->Player( slot ) )
+	if ( !player || m_pState->Player( slot ) != player )
 		return;
 
 	ServerPlayerData &state = m_pState->players[slot];

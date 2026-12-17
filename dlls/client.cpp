@@ -467,199 +467,144 @@ ClientCommand
 called each time a player uses a "cmd" command
 ============
 */
-// Use CMD_ARGV,  CMD_ARGV, and CMD_ARGC to get pointers the character string command.
 void ClientCommand( edict_t *pEntity )
 {
-	const char *pcmd = CMD_ARGV(0);
-	const char *pstr;
-
-	// Is the client spawned yet?
-	if ( !pEntity->pvPrivateData )
+	if ( !pEntity || pEntity->free || FNullEnt( pEntity ) || !pEntity->pvPrivateData )
 		return;
 
-	entvars_t *pev = &pEntity->v;
+	CBasePlayer *player = dynamic_cast<CBasePlayer *>( CBaseEntity::Instance( pEntity ) );
+
+	if ( !player )
+		return;
+
+	const char *command = CMD_ARGV( 0 );
 	bool logCommand = true;
 
-	if ( !stricmp(pcmd, "say" ) )
-	{
+	if ( !stricmp( command, "say" ) )
 		Host_Say( pEntity, 0 );
-	}
-	else if ( !stricmp(pcmd, "say_team" ) )
-	{
+	else if ( !stricmp( command, "say_team" ) )
 		Host_Say( pEntity, 1 );
-	}
-	else if ( FStrEq(pcmd, "fullupdate" ) )
+	else if ( FStrEq( command, "fullupdate" ) )
+		player->ForceClientDllUpdate();
+	else if ( PlayerCommandResult result = PerformPlayerCommands( player, command ) )
 	{
-		GetClassPtr((CBasePlayer *)pev)->ForceClientDllUpdate(); 
-	}
-	else if ( PerformPlayerCommands( GetClassPtr((CBasePlayer *)pev), pcmd, logCommand ) )
-	{
-	}
+		if ( result == PLAYER_COMMAND_RETURN )
+			return;
 
-	else if ( FStrEq(pcmd, "drop" ) )
+		logCommand = result == PLAYER_COMMAND_HANDLED;
+	}
+	else if ( !stricmp( command, "drop" ) )
 	{
-		CBasePlayer *pPlayer = GetClassPtr((CBasePlayer *)pev);
-
-		if ( !pPlayer->IsAlive() )
+		if ( !player->IsAlive() )
 			return;
 
 		const char *itemName = CMD_ARGV( 1 );
 
-		if ( !*itemName && pPlayer->m_pActiveItem )
-			itemName = STRING( pPlayer->m_pActiveItem->pev->classname );
+		if ( !*itemName && player->m_pActiveItem )
+			itemName = STRING( player->m_pActiveItem->pev->classname );
 
-		if ( gpGlobals->time > pPlayer->m_flNextClientCommandTime )
+		if ( gpGlobals->time > player->m_flNextClientCommandTime )
 		{
-			if ( pPlayer->m_iEffectBlockWeapons > 0 && Inventory_Count( pPlayer ) > 0 )
-				Inventory_RemoveAllFromHolder( pPlayer, true, true, false );
+			if ( player->m_iEffectBlockWeapons > 0 && Inventory_Count( player ) > 0 )
+				Inventory_RemoveAllFromHolder( player, true, true, false );
 			else
-				pPlayer->DropPlayerItem((char *) itemName );
+				player->DropPlayerItem( (char *)itemName );
 
-			pPlayer->m_flNextClientCommandTime = (float) ( (double) gpGlobals->time + 0.5 );
+			player->m_flNextClientCommandTime = gpGlobals->time + 0.5f;
 		}
 	}
-	else if ( FStrEq(pcmd, "dropammo" ) || FStrEq( pcmd, "dropsecammo" ) )
+	else if ( !stricmp( command, "dropammo" ) || !stricmp( command, "dropsecammo" ) )
 	{
-		CBasePlayer *pPlayer = GetClassPtr((CBasePlayer *)pev);
-
-		if ( !pPlayer->IsAlive() )
+		if ( !player->IsAlive() )
 			return;
 
-		// the drop makes an entity, so keep clear of the limit
-		if ( gpGlobals->time > pPlayer->m_flNextClientCommandTime && NUMBER_OF_ENTITIES() < gpGlobals->maxEntities - 100 )
+		if ( gpGlobals->time > player->m_flNextClientCommandTime && NUMBER_OF_ENTITIES() < gpGlobals->maxEntities - 100 )
 		{
-			pPlayer->DropPlayerAmmo( CMD_ARGV(1), true, FStrEq( pcmd, "dropsecammo" ) != 0 );
-			pPlayer->m_flNextClientCommandTime = (float) ( (double) gpGlobals->time + 0.5 );
+			player->DropPlayerAmmo( CMD_ARGV( 1 ), true, !stricmp( command, "dropsecammo" ) );
+			player->m_flNextClientCommandTime = gpGlobals->time + 0.5f;
 		}
 	}
-	else if ( FStrEq(pcmd, "use" ) )
+	else if ( !stricmp( command, "use" ) )
+		player->SelectItem( CMD_ARGV( 1 ) );
+	else if ( strstr( command, "weapon_" ) == command )
+		player->SelectItem( command );
+	else if ( FStrEq( command, "spectate" ) )
 	{
-		GetClassPtr((CBasePlayer *)pev)->SelectItem((char *)CMD_ARGV(1));
-	}
-	else if (((pstr = strstr(pcmd, "weapon_")) != NULL)  && (pstr == pcmd))
-	{
-		GetClassPtr((CBasePlayer *)pev)->SelectItem(pcmd);
-	}
-	else if (FStrEq(pcmd, "spectate" ) )	// clients wants to become a spectator
-	{
-			// always allow proxies to become a spectator
-		if ( (pev->flags & FL_PROXY) || allow_spectators.value  )
+		entvars_t *pev = player->pev;
+		if ( ( pev->flags & FL_PROXY ) || allow_spectators.value )
 		{
-			CBasePlayer * pPlayer = GetClassPtr((CBasePlayer *)pev);
-
-			EntityHandle<CBaseEntity> spawnPoint = g_pGameRules->GetPlayerSpawnSpot( pPlayer );
+			EntityHandle<CBaseEntity> spawnPoint = g_pGameRules->GetPlayerSpawnSpot( player );
 
 			if ( spawnPoint )
-				pPlayer->StartObserver( pev->origin, ( (CBaseEntity *) spawnPoint )->pev->angles);
+				player->StartObserver( pev->origin, ( (CBaseEntity *) spawnPoint )->pev->angles );
 
-			// notify other clients of player switching to spectator mode
 			UTIL_ClientPrintAll( HUD_PRINTNOTIFY, "%s\n", UTIL_VarArgs( "%s switched to spectator mode",
-			 	( pev->netname && STRING(pev->netname)[0] != 0 ) ? STRING(pev->netname) : "unconnected" ) );
+			                     ( pev->netname && STRING( pev->netname )[0] ) ? STRING( pev->netname ) : "unconnected" ) );
 		}
 		else
 			ClientPrint( pev, HUD_PRINTCONSOLE, "Spectator mode is disabled.\n" );
-			
-	}	
-	else if ( FStrEq( pcmd, "specmode" )  )	// new spectator mode
-	{
-		CBasePlayer * pPlayer = GetClassPtr((CBasePlayer *)pev);
-
-		if ( pPlayer->IsObserver() )
-			pPlayer->Observer_SetMode( atoi( CMD_ARGV(1) ) );
 	}
-	else if ( FStrEq(pcmd, "closemenus" ) )
+	else if ( FStrEq( command, "specmode" ) )
 	{
-		// just ignore it
+		if ( player->IsObserver() )
+			player->Observer_SetMode( atoi( CMD_ARGV( 1 ) ) );
 	}
-	else if ( FStrEq( pcmd, "follownext" )  )	// follow next player
+	else if ( FStrEq( command, "closemenus" ) )
 	{
-		CBasePlayer * pPlayer = GetClassPtr((CBasePlayer *)pev);
-
-		if ( pPlayer->IsObserver() )
-			pPlayer->Observer_FindNextPlayer( atoi( CMD_ARGV(1) )?true:false );
+		// Accepted for compatibility with older clients.
 	}
-	else if ( !stricmp( pcmd, "create" ) )
+	else if ( FStrEq( command, "follownext" ) )
 	{
-		CBasePlayer *player = GetClassPtr( (CBasePlayer *) pev );
-
+		if ( player->IsObserver() )
+			player->Observer_FindNextPlayer( atoi( CMD_ARGV( 1 ) ) != 0 );
+	}
+	else if ( !stricmp( command, "create" ) )
+	{
 		if ( !CheatsAllowed( player, "Create", false, false ) )
-			return;
-
-		if ( CMD_ARGC() <= 1 || !strcmp( CMD_ARGV( 1 ), "?" ) )
-		{
-			ALERT( at_console, "Usage: create classname [hostile|ally (0|1)] [scale (0.0001 - 10000)]\n" );
-			return;
-		}
-
-		CBaseEntity *entity = ClientCreateEntityByClassname( player, CMD_ARGV( 1 ),
-		                                                     atoi( CMD_ARGV( 2 ) ) > 0, (float) atof( CMD_ARGV( 3 ) ) );
-
-		if ( entity )
-			DispatchSpawn( entity->edict() );
-	}
-	else if ( !stricmp( pcmd, "create_grunt" ) )
-	{
-		CBasePlayer *player = GetClassPtr( (CBasePlayer *) pev );
-
-		if ( !CheatsAllowed( player, "Create Grunt", false, false ) )
-			return;
-
-		if ( !strcmp( CMD_ARGV( 1 ), "?" ) )
-		{
-			ALERT( at_console,
-			       "Usage: create_grunt [hostile|ally (0|1)] [scale (0.0001 - 10000)] [weapons (64 - default)]\n" );
-			return;
-		}
-
-		CBaseEntity *entity = ClientCreateEntityByClassname( player, "monster_human_grunt",
-		                                                     atoi( CMD_ARGV( 1 ) ) > 0, (float) atof( CMD_ARGV( 2 ) ) );
-
-		if ( entity )
-		{
-			if ( CMD_ARGC() > 3 )
-				entity->pev->weapons = atoi( CMD_ARGV( 3 ) );
-			else
-				entity->pev->weapons = 64;
-
-			DispatchSpawn( entity->edict() );
-		}
-	}
-	else if ( PerformDebugCommands( GetClassPtr( (CBasePlayer *) pev ) ) )
-	{
-		logCommand = false;
-	}
-	else if ( CServer::GetInstance()->ClientCommand( GetClassPtr( (CBasePlayer *) pev ), pcmd ) )
-	{
-		logCommand = false;
-	}
-	else if ( g_pGameRules->ClientCommand( GetClassPtr((CBasePlayer *)pev), pcmd ) )
-	{
-		// MenuSelect returns true only if the command is properly handled,  so don't print a warning
-		logCommand = false;
-	}
-	else
-	{
-		CCommand arguments;
-
-		if ( CConCommandSystem::GetInstance()->Execute( arguments, GetClassPtr( (CBasePlayer *) pev ), false ) != 0 )
-		{
 			logCommand = false;
+		else if ( CMD_ARGC() <= 1 || !strcmp( CMD_ARGV( 1 ), "?" ) )
+			ALERT( at_console, "Usage: create classname [hostile|ally (0|1)] [scale (0.0001 - 10000)]\n" );
+		else
+		{
+			const char *className = CMD_ARGV( 1 );
+			bool ally = atoi( CMD_ARGV( 2 ) ) > 0;
+			CBaseEntity *entity = ClientCreateEntityByClassname( player, className, ally, (float)atof( CMD_ARGV( 3 ) ) );
 
-			// tell the user they entered an unknown command
-			char command[128];
-
-			// check the length of the command (prevents crash)
-			// max total length is 192 ...and we're adding a string below ("Unknown command: %s\n")
-			strncpy( command, pcmd, 127 );
-			command[127] = '\0';
-
-			// tell the user they entered an unknown command
-			ClientPrint( &pEntity->v, HUD_PRINTCONSOLE, "%s\n", UTIL_VarArgs( "Unknown command: %s\n", command ) );
+			if ( entity )
+				DispatchSpawn( entity->edict() );
 		}
 	}
+	else if ( !stricmp( command, "create_grunt" ) )
+	{
+		if ( !CheatsAllowed( player, "Create Grunt", false, false ) )
+			logCommand = false;
+		else if ( !strcmp( CMD_ARGV( 1 ), "?" ) )
+			ALERT( at_console, "Usage: create_grunt [hostile|ally (0|1)] [scale (0.0001 - 10000)] [weapons (64 - default)]\n" );
+		else
+		{
+			bool ally = atoi( CMD_ARGV( 1 ) ) > 0;
+			CBaseEntity *entity = ClientCreateEntityByClassname( player, "monster_human_grunt", ally, (float)atof( CMD_ARGV( 2 ) ) );
 
-	if ( logCommand )
-		LogClientCommand( GetClassPtr( (CBasePlayer *) pev ), pcmd );
+			if ( entity )
+			{
+				entity->pev->weapons = CMD_ARGC() > 3 ? atoi( CMD_ARGV( 3 ) ) : 64;
+				DispatchSpawn( entity->edict() );
+			}
+		}
+	}
+	else if ( PerformDebugCommands( player ) || CServer::GetInstance()->ClientCommand( player, command ) ||
+	          g_pGameRules->ClientCommand( player, command ) )
+		logCommand = false;
+	else if ( CConCommandSystem::GetInstance()->Execute( CCommand(), player, false ) != 0 )
+	{
+		// Leave room for the message format and terminators in the user message.
+		char name[128];
+		UTIL_CopyString( name, command, sizeof( name ) );
+		ClientPrint( player->pev, HUD_PRINTCONSOLE, "Unknown command: %s\n", name );
+		logCommand = false;
+	}
+
+	LogClientCommand( player, logCommand ? command : "" );
 }
 
 

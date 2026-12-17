@@ -3298,6 +3298,7 @@ void CBasePlayer::Spawn( void )
 
 	m_iAdminLevel = AdminLevel( this );
 	m_iHideAdmin = atoi( g_engfuncs.pfnInfoKeyValue( g_engfuncs.pfnGetInfoKeyBuffer( edict() ), "cl_hideadmin" ) );
+	GetPlayerExtras();
 	m_iHideXtra = atoi( g_engfuncs.pfnInfoKeyValue( g_engfuncs.pfnGetInfoKeyBuffer( edict() ), "cl_hidextra" ) );
 
 	m_iWeaponAutoSwitch = atoi( g_engfuncs.pfnInfoKeyValue( g_engfuncs.pfnGetInfoKeyBuffer( edict() ), "hud_weaponautoswitch" ) );
@@ -3412,6 +3413,7 @@ int CBasePlayer::Restore( CRestore &restore )
 
 	// a loaded game restores the player without ClientPutInServer
 	m_fConnected = true;
+	GetPlayerExtras();
 
 	SAVERESTOREDATA *pSaveData = (SAVERESTOREDATA *)gpGlobals->pSaveData;
 	// landmark isn't present.
@@ -4398,6 +4400,8 @@ int CBasePlayer::GetMaxSpeed( void )
 
 CBasePlayer::CBasePlayer()
 {
+	ResetPlayerExtras();
+
 	m_hCamera = NULL;
 	m_bCameraMousePanelOpen = false;
 
@@ -5468,6 +5472,15 @@ void CBasePlayer::SendAmmoUpdate(void)
 			MESSAGE_END();
 		}
 	}
+}
+
+void CBasePlayer::ResetPlayerExtras( void )
+{
+	m_bPlayerExtrasDirty = false;
+	m_flNextPlayerExtrasRefresh = -1.0f;
+	m_Extras = {};
+	m_Extras.iLevel = EXTRAS_INIT;
+	m_Extras.flLastQuery = -1.0f;
 }
 
 int CBasePlayer::GetPlayerExtras( bool force )

@@ -23,6 +23,7 @@
 #ifndef CLIENT_DLL
 #include <unordered_map>
 #include <unordered_set>
+#include "donid.h"
 #include "EntityHandle.h"
 #include "VoteDefs.h"
 
@@ -681,6 +682,13 @@ public:
 	int m_iWeaponAutoSwitch;
 	float m_flNextLogTime;
 	CToPlayerCollisions m_PlayerCollisions;
+
+	// Connection state, excluded from save games.
+	bool m_bPlayerExtrasDirty;
+	float m_flNextPlayerExtrasRefresh;
+	extrasinfo_s m_Extras;
+
+	void ResetPlayerExtras( void );
 #endif
 };
 

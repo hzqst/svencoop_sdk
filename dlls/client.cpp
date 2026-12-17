@@ -80,8 +80,6 @@ extern int gmsgSayText;
 
 extern cvar_t allow_spectators;
 
-extern int g_teamplay;
-
 void LinkUserMessages( void );
 
 /*
@@ -461,6 +459,14 @@ bool Q_UnicodeValidate( const char *pUTF8 )
 }
 
 
+static CBasePlayer *GetClientPlayer( edict_t *entity )
+{
+	if ( !entity || entity->free || FNullEnt( entity ) || !entity->pvPrivateData )
+		return NULL;
+
+	return dynamic_cast<CBasePlayer *>( CBaseEntity::Instance( entity ) );
+}
+
 /*
 ===========
 ClientCommand
@@ -469,11 +475,7 @@ called each time a player uses a "cmd" command
 */
 void ClientCommand( edict_t *pEntity )
 {
-	if ( !pEntity || pEntity->free || FNullEnt( pEntity ) || !pEntity->pvPrivateData )
-		return;
-
-	CBasePlayer *player = dynamic_cast<CBasePlayer *>( CBaseEntity::Instance( pEntity ) );
-
+	CBasePlayer *player = GetClientPlayer( pEntity );
 	if ( !player )
 		return;
 
@@ -619,61 +621,40 @@ it gets sent into the rest of the engine.
 */
 void ClientUserInfoChanged( edict_t *pEntity, char *infobuffer )
 {
-	// Is the client spawned yet?
-	if ( !pEntity->pvPrivateData )
+	CBasePlayer *player = GetClientPlayer( pEntity );
+	if ( !player || !infobuffer )
 		return;
 
-	// msg everyone if someone changes their name,  and it isn't the first time (changing no name to current name)
-	if ( pEntity->v.netname && STRING(pEntity->v.netname)[0] != 0 && !FStrEq( STRING(pEntity->v.netname), g_engfuncs.pfnInfoKeyValue( infobuffer, "name" )) )
+	const char *oldName = pEntity->v.netname ? STRING( pEntity->v.netname ) : "";
+	const char *name = g_engfuncs.pfnInfoKeyValue( infobuffer, "name" );
+
+	// Initial name assignment and unrelated userinfo updates are not renames.
+	if ( *oldName && name && !FStrEq( oldName, name ) )
 	{
-		char sName[256];
-		char *pName = g_engfuncs.pfnInfoKeyValue( infobuffer, "name" );
-		strncpy( sName, pName, sizeof(sName) - 1 );
-		sName[ sizeof(sName) - 1 ] = '\0';
+		char newName[256];
+		UTIL_CopyString( newName, name, sizeof( newName ) );
 
-		// First parse the name and remove any %'s
-		for ( char *pApersand = sName; pApersand != NULL && *pApersand != 0; pApersand++ )
+		char text[256];
+		const int length = UTIL_FormatString( text, sizeof( text ), "* %s changed name to %s\n", oldName, newName );
+		if ( length >= (int) sizeof( text ) )
 		{
-			// Replace it with a space
-			if ( *pApersand == '%' )
-				*pApersand = ' ';
+			// Keep the final newline and avoid splitting a UTF-8 character in SayText.
+			size_t end = sizeof( text ) - 2;
+			while ( end && ( (unsigned char) text[end] & 0xC0 ) == 0x80 )
+				--end;
+			text[end] = '\n';
+			text[end + 1] = 0;
 		}
 
-		// Set the name
-		g_engfuncs.pfnSetClientKeyValue( ENTINDEX(pEntity), infobuffer, "name", sName );
+		MESSAGE_BEGIN( MSG_ALL, gmsgSayText );
+			WRITE_BYTE( ENTINDEX( pEntity ) );
+			WRITE_STRING( text );
+		MESSAGE_END();
 
-		if (gpGlobals->maxClients > 1)
-		{
-			char text[256];
-			sprintf( text, "* %s changed name to %s\n", STRING(pEntity->v.netname), g_engfuncs.pfnInfoKeyValue( infobuffer, "name" ) );
-			( *g_engfuncs.pfnMessageBegin )( MSG_ALL, gmsgSayText, NULL, NULL );
-				WRITE_BYTE( ENTINDEX(pEntity) );
-				WRITE_STRING( text );
-			MESSAGE_END();
-		}
-
-		// team match?
-		if ( g_teamplay )
-		{
-			UTIL_LogPrintf( "\"%s<%i><%s><%s>\" changed name to \"%s\"\n", 
-				STRING( pEntity->v.netname ), 
-				GETPLAYERUSERID( pEntity ), 
-				GETPLAYERAUTHID( pEntity ),
-				g_engfuncs.pfnInfoKeyValue( infobuffer, "model" ), 
-				g_engfuncs.pfnInfoKeyValue( infobuffer, "name" ) );
-		}
-		else
-		{
-			UTIL_LogPrintf( "\"%s<%i><%s><%i>\" changed name to \"%s\"\n", 
-				STRING( pEntity->v.netname ), 
-				GETPLAYERUSERID( pEntity ), 
-				GETPLAYERAUTHID( pEntity ),
-				GETPLAYERUSERID( pEntity ), 
-				g_engfuncs.pfnInfoKeyValue( infobuffer, "name" ) );
-		}
+		const char *authId = GETPLAYERAUTHID( pEntity );
+		UTIL_LogPrintf( "\"%s\" changed name to \"%s<%i><%s><team1>\"\n", PlayerLog( pEntity ),
+		                newName, GETPLAYERUSERID( pEntity ), authId ? authId : "" );
 	}
-
-	CBasePlayer *player = (CBasePlayer *) pEntity->pvPrivateData;
 
 	g_pGameRules->ClientUserInfoChanged( player, infobuffer );
 }

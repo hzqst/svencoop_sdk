@@ -212,6 +212,7 @@ CBaseEntity::CBaseEntity()
 	m_pUserData = NULL;
 	m_pSoundReplacementMap = NULL;
 	m_fCustomModel = false;
+	m_iszAuthId = 0;
 	m_uiEntityFlags = 0;
 	m_vecLastOrigin = Vector( 0, 0, 0 );
 	m_vecOriginalRenderColor = Vector( 0, 0, 0 );

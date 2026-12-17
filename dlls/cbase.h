@@ -161,11 +161,18 @@ public:
 	// pointers to engine data
 	entvars_t *pev;		// Don't need to save/restore this pointer, the engine resets it
 
+#ifndef CLIENT_DLL
+	int					m_iExtraSpawnFlags;
+	float				m_flCreationTime;
+#endif
+
 	// path corners
 	CEntityHandle<CBaseEntity> m_hGoalEnt; // path corner we are heading towards
 
 #ifndef CLIENT_DLL
 	EHANDLE				m_pLink;// used for temporary link-list operations.
+	EHANDLE				m_pSightLink;	// Look's list of everything seen, corpses included
+	EHANDLE				m_hHealer;		// medic reserving this entity for healing or revival
 #else
 	CBaseEntity			*m_pLink;// used for temporary link-list operations.
 #endif
@@ -173,30 +180,34 @@ public:
 	CCustomKeyvalues	*m_pCustomKeyvalues;
 
 #ifndef CLIENT_DLL
-	float				m_flCreationTime;
-	int					m_iExtraSpawnFlags;
 	string_t			m_iszOnDestroy;
-	CScriptDictionary	*m_pUserData;
-	CStringMap			*m_pSoundReplacementMap;
-	bool				m_fCustomModel;
-
-	float				m_flMaximumFadeWait;
-	float				m_flMaximumFadeWaitB;
-	bool				m_fCanFadeStart;
-
-	unsigned int		m_uiEntityFlags;
-	Vector				m_vecLastOrigin;
-	unsigned int		m_uiPortalVisibilityGeneration[32 + 1];	// one per client, indexed by entity index
-
-	EHANDLE				m_pSightLink;	// Look's list of everything seen, corpses included
-	EHANDLE				m_hHealer;		// medic reserving this entity for healing or revival
 #endif
 
 	bool				m_fOverrideClass;
 	int					m_iClassSelection;
+
+#ifndef CLIENT_DLL
+	BASEPTR				m_pfnThink;
+	ENTITYFUNCPTR		m_pfnTouch;
+	USEPTR				m_pfnUse;
+	ENTITYFUNCPTR		m_pfnBlocked;
+#endif
+
 	bool				m_fPlayerAlly;
 
+#ifndef CLIENT_DLL
+	float				m_flMaximumFadeWait;
+	float				m_flMaximumFadeWaitB;
+	bool				m_fCanFadeStart;
+	CStringMap			*m_pSoundReplacementMap;
+#endif
+
 	string_t			m_iszSoundList;
+
+#ifndef CLIENT_DLL
+	bool				m_fCustomModel;
+	Vector				m_vecLastOrigin;
+#endif
 
 	int					targetnameOutFilterType;
 	int					classnameOutFilterType;
@@ -212,8 +223,19 @@ public:
 	float				m_flOriginalRenderAmount;
 	Vector				m_vecOriginalRenderColor;
 
+#ifndef CLIENT_DLL
+	CScriptDictionary	*m_pUserData;
+	static constexpr int MAX_PORTAL_CLIENTS = 32;
+	unsigned int		m_uiPortalVisibilityGeneration[MAX_PORTAL_CLIENTS];
+#endif
+
 	int					m_iTopColor;
 	int					m_iBottomColor;
+
+#ifndef CLIENT_DLL
+	string_t			m_iszAuthId;
+	unsigned int		m_uiEntityFlags;
+#endif
 
 	CBaseEntity();
 
@@ -322,11 +344,13 @@ public:
 //	virtual void	SetActivator( CBaseEntity *pActivator ) {}
 	virtual CBaseEntity *GetNextTarget( void );
 	
+#ifdef CLIENT_DLL
 	// fundamental callbacks
 	void (CBaseEntity ::*m_pfnThink)(void);
 	void (CBaseEntity ::*m_pfnTouch)( CBaseEntity *pOther );
 	void (CBaseEntity ::*m_pfnUse)( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value );
 	void (CBaseEntity ::*m_pfnBlocked)( CBaseEntity *pOther );
+#endif
 
 	virtual void Think( void ) { if (m_pfnThink) (this->*m_pfnThink)(); };
 	virtual void Touch( CBaseEntity *pOther ) { if (m_pfnTouch) (this->*m_pfnTouch)( pOther ); };
@@ -512,7 +536,10 @@ public:
 	bool			HasCustomKeyvalue( const char *szKeyName );
 	void			*InitializeCustomKeyvalueWithDefault( const char *szKeyName, entvartype_s &type );
 
-	//We use this variables to store each ammo count.
+	enum EGON_FIRESTATE { FIRE_OFF, FIRE_CHARGE };
+
+#ifdef CLIENT_DLL
+	// Client ammo counts.
 	int ammo_9mm;
 	int ammo_357;
 	int ammo_bolts;
@@ -526,9 +553,8 @@ public:
 	float m_flReleaseThrow;
 	int m_chargeReady;
 	int m_fInAttack;
-
-	enum EGON_FIRESTATE { FIRE_OFF, FIRE_CHARGE };
 	int m_fireState;
+#endif
 
 #ifndef CLIENT_DLL
 private:

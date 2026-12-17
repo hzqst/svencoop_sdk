@@ -1291,8 +1291,12 @@ int AddToFullPack( struct entity_state_s *state, int e, edict_t *ent, edict_t *h
 
 		if ( recipient->MatchesPortalVisibilitySet( pSet ) )
 		{
+			const int clientIndex = ENTINDEX( host );
+			if ( clientIndex < 1 || clientIndex > CBaseEntity::MAX_PORTAL_CLIENTS )
+				return 0;
+
+			const int clientSlot = clientIndex - 1;
 			CBaseEntity *entity = CBaseEntity::Instance( ent );
-			int clientIndex = ENTINDEX( host );
 
 			if ( !( generation & 1 ) )
 			{
@@ -1300,7 +1304,7 @@ int AddToFullPack( struct entity_state_s *state, int e, edict_t *ent, edict_t *h
 					return 0;
 
 				if ( entity && recipient->HasVisiblePortals( true ) )
-					entity->m_uiPortalVisibilityGeneration[clientIndex] = generation + 1;
+					entity->m_uiPortalVisibilityGeneration[clientSlot] = generation + 1;
 			}
 			else
 			{
@@ -1308,7 +1312,7 @@ int AddToFullPack( struct entity_state_s *state, int e, edict_t *ent, edict_t *h
 
 				if ( !visible )
 				{
-					if ( !entity || entity->m_uiPortalVisibilityGeneration[clientIndex] != generation )
+					if ( !entity || entity->m_uiPortalVisibilityGeneration[clientSlot] != generation )
 						return 0;
 
 					visible = true;

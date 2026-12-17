@@ -158,24 +158,31 @@ bool UTIL_SpawnPointFilterPasses( CBaseEntity *point, CBaseEntity *player )
 	if ( !( point->pev->spawnflags & SF_SPAWNPOINT_FILTER_TARGETNAME ) )
 		return true;
 
-	char *filter = (char *) STRING( point->pev->message );
+	if ( !point->pev->message && !player->pev->targetname )
+		return true;
+
+	const char *filter = STRING( point->pev->message );
 	const char *name = STRING( player->pev->targetname );
 
 	if ( !filter[0] && !name[0] )
 		return true;
 
+	const size_t nameLength = strlen( name );
 	bool matches = false;
-	char *token = strtok( filter, ";" );
 
-	while ( token )
+	// The filter belongs to the engine string pool. Leave it intact for later spawns.
+	while ( *filter )
 	{
-		if ( !strcmp( name, token ) )
+		const size_t length = strcspn( filter, ";" );
+		if ( length && length == nameLength && !memcmp( filter, name, length ) )
 		{
 			matches = true;
 			break;
 		}
 
-		token = strtok( NULL, ";" );
+		filter += length;
+		if ( *filter )
+			++filter;
 	}
 
 	if ( point->pev->spawnflags & SF_SPAWNPOINT_INVERT_FILTER )

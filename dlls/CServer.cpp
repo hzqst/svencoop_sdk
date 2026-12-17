@@ -5,6 +5,8 @@
 #include "CServer.h"
 #include "server_commands.h"
 #include "CServerCrypto.h"
+#include "ModelUtils.h"
+#include "iengineserver.h"
 #include "CPlayerDatabase.h"
 #include "CPlayerExtrasList.h"
 #include "server_support.h"
@@ -16,8 +18,6 @@
 #include "CString.h"
 #include <time.h>
 
-#define TE_CUSTOM_GILDED_UZI	3
-#define EXTRAS_GILDED_UZI_LEVEL	2
 #define EXTRAS_AUTH_RETRY_TIME	1.0f
 #define EXTRAS_QUERY_COOLDOWN	10.0f
 #define EXTRAS_QUERY_RETRY_MAX	30.0f
@@ -68,7 +68,6 @@ public:
 	bool BindPlayer( unsigned int slot, CBasePlayer *player );
 	void ResetPlayer( unsigned int slot );
 	void SendIdentity( unsigned int slot );
-	void SendGildedUzis( unsigned int slot );
 	void SendExtras( unsigned int source, unsigned int recipient );
 	void ApplyExtras( unsigned int slot, const extrasinfo_s &info );
 	void FinishQueries();
@@ -191,16 +190,25 @@ void CServerState::SendIdentity( unsigned int slot )
 		return;
 
 	ServerPlayerData &state = players[slot];
-	const char *authId = GETPLAYERAUTHID( player->edict() );
+	state.keyReady = false;
+	const char *id = CVAR_GET_FLOAT( "sv_lan" ) != 0.0f
+	                 ? g_pEngineServer->GetAddressOfPlayer( player->edict(), 0 )
+	                 : GETPLAYERAUTHID( player->edict() );
+	if ( !id || !*id )
+		return;
+
+	// Match the client's ClServerInfo buffer before deriving the key.
+	char identity[EXTRAS_AUTHID_LENGTH];
+	UTIL_CopyString( identity, id, sizeof( identity ) );
 	const char *hostname = CVAR_GET_STRING( "hostname" );
 	const char *map = STRING( gpGlobals->mapname );
 	char plain[2048];
 
-	if ( !authId || !*authId || !hostname || !map || !*map || state.userId < 1 )
+	if ( !hostname || !*hostname || !map || !*map || state.userId < 1 )
 		return;
 
 	snprintf( plain, sizeof( plain ), "%u\n%s\n%u\n%.31s\n%s", slot, hostname,
-	          state.userId, map, authId );
+	          state.userId, map, identity );
 	crypto.Digest( state.key, (const unsigned char *) plain, (unsigned int) strlen( plain ) );
 	state.keyReady = true;
 
@@ -210,20 +218,7 @@ void CServerState::SendIdentity( unsigned int slot )
 	MESSAGE_BEGIN( MSG_ONE, gmsgClServerInfo, NULL, player->edict() );
 	WRITE_BYTE( slot );
 	WRITE_LONG( state.userId );
-	WRITE_STRING( authId );
-	MESSAGE_END();
-}
-
-void CServerState::SendGildedUzis( unsigned int slot )
-{
-	CBasePlayer *player = Player( slot );
-
-	if ( !player || ( player->pev->flags & FL_FAKECLIENT ) )
-		return;
-
-	MESSAGE_BEGIN( MSG_ONE, TE_CUSTOM, NULL, player->edict() );
-	WRITE_BYTE( TE_CUSTOM_GILDED_UZI );
-	WRITE_BYTE( player->m_Extras.iLevel >= EXTRAS_GILDED_UZI_LEVEL );
+	WRITE_STRING( identity );
 	MESSAGE_END();
 }
 
@@ -577,7 +572,6 @@ void CServer::UpdateClientData( CBasePlayer *player, bool initializeHud )
 	if ( sendSnapshot )
 	{
 		m_pState->SendIdentity( slot );
-		m_pState->SendGildedUzis( slot );
 
 		for ( unsigned int i = 1; i < SERVER_PLAYER_SLOTS; i++ )
 			m_pState->SendExtras( i, slot );
@@ -585,9 +579,9 @@ void CServer::UpdateClientData( CBasePlayer *player, bool initializeHud )
 
 	if ( player->m_bPlayerExtrasDirty )
 	{
-		// The initial HUD snapshot already includes this player's own extras.
-		if ( !sendSnapshot )
-			m_pState->SendGildedUzis( slot );
+		// HUD initialization and resets already sent the current Uzi state.
+		if ( !initializeHud )
+			player->SendGildedUzis();
 
 		for ( unsigned int i = 1; i < SERVER_PLAYER_SLOTS; i++ )
 		{

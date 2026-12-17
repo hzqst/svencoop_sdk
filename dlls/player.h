@@ -226,6 +226,7 @@ public:
 	void SendNoCurrentWeapon( void );
 	void ResetHUD( void );
 	void InitHUD( void );
+	void SendGildedUzis( void );
 	void SendActiveFog( void );
 	void OpenVGUIMenu( int iMenu );
 	void SetViewMode( int iMode );

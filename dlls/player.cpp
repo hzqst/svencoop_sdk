@@ -63,14 +63,16 @@
 #include "env_fog.h"
 
 #define TIME_END_UPDATE_DELAY	60.0f
+#define TE_CUSTOM_GILDED_UZI	3
 
 // #define DUCKFIX
 
 extern DLL_GLOBAL ULONG		g_ulModelIndexPlayer;
-extern DLL_GLOBAL BOOL		g_fGameOver;
+extern DLL_GLOBAL bool		g_fGameOver;
 extern DLL_GLOBAL	BOOL	g_fDrawLines;
 bool gEvilImpulse101;
-extern DLL_GLOBAL int		g_iSkillLevel, gDisplayTitle;
+extern DLL_GLOBAL int		g_iSkillLevel;
+extern DLL_GLOBAL bool		gDisplayTitle;
 extern bool PM_HACK_GetBarnacleParalyze( void );
 
 
@@ -5147,6 +5149,18 @@ void CBasePlayer::InitHUD( void )
 	m_flHUDInitTime = gpGlobals->time;
 }
 
+void CBasePlayer::SendGildedUzis( void )
+{
+	if ( pev->flags & FL_FAKECLIENT )
+		return;
+
+	const bool gilded = CanHaveXtra( XTRA_GOLDEN_UZI, this );
+	MESSAGE_BEGIN( MSG_ONE, TE_CUSTOM, NULL, pev );
+		WRITE_BYTE( TE_CUSTOM_GILDED_UZI );
+		WRITE_BYTE( gilded );
+	MESSAGE_END();
+}
+
 void CBasePlayer::SendActiveFog( void )
 {
 	CBaseEntity *fog = NULL;
@@ -5571,6 +5585,8 @@ void CBasePlayer :: UpdateClientData( void )
 				FireTargets( "game_playerjoin", this, this, USE_TOGGLE, 0 );
 			}
 		}
+		else
+			SendGildedUzis();
 
 		SendActiveFog();
 

@@ -62,7 +62,7 @@
 #endif
 
 extern DLL_GLOBAL CGameRules	*g_pGameRules;
-extern DLL_GLOBAL BOOL	g_fGameOver;
+extern DLL_GLOBAL bool	g_fGameOver;
 extern int gmsgDeathMsg;	// client dll messages
 extern int gmsgScoreInfo;
 extern int gmsgMOTD;
@@ -937,7 +937,10 @@ void CHalfLifeMultiplay :: InitHUD( CBasePlayer *pl )
 
 	// Send a score update to enable the HUD scoreboard
 	pl->InitScoreInfo();
+	pl->SendGildedUzis();
+	pl->m_fDonorExtras = false;
 	pl->ResetView();
+	pl->m_flTimeOfLastDeath = 0.0f;
 
 	// loop through all active players and send their score info to the new client
 	for ( int i = 1; i <= gpGlobals->maxClients; i++ )

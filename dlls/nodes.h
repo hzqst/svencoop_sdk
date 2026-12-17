@@ -118,7 +118,7 @@ public:
 
 	CNode	*m_pNodes;// pointer to the memory block that contains all node info
 	CLink	*m_pLinkPool;// big list of all node connections
-	char    *m_pRouteInfo; // compressed routing information the nodes use.
+	char    *m_pRouteInfo; // v16 bytes, or in-memory short rows when m_nRouteInfo is zero.
 
 	int		m_cNodes;// total number of nodes
 	int		m_cLinks;// total number of links
@@ -319,34 +319,6 @@ private:
     } m_queue[ MAX_STACK_NODES ];
 	int m_head;
 	int m_tail;
-};
-
-//=========================================================
-// CQueuePriority - Priority queue (smallest item out first).
-//
-//=========================================================
-class CQueuePriority
-{
-public:
-
-	CQueuePriority( void );// constructor
-	inline int Full ( void ) { return ( m_cSize == MAX_STACK_NODES ); }
-	inline int Empty ( void ) { return ( m_cSize == 0 ); }
-	//inline int Tail ( float & ) { return ( m_queue[ m_tail ].Id ); }
-	inline int Size ( void ) { return ( m_cSize ); }
-	void Insert( int, float );
-	int Remove( float &);
-
-private:
-	int	m_cSize;
-    struct tag_HEAP_NODE
-    {
-        int   Id;
-        float Priority;
-    } m_heap[ MAX_STACK_NODES ];
-	void Heap_SiftDown(int);
-	void Heap_SiftUp(void);
-
 };
 
 //=========================================================

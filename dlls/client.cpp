@@ -173,7 +173,10 @@ void ClientDisconnect( edict_t *pEntity )
 		return;
 
 	CServer::GetInstance()->ClientDisconnected( pEntity );
-	g_pGameRules->ClientDisconnected( pEntity );
+
+	if ( g_pGameRules )
+		g_pGameRules->ClientDisconnected( pEntity );
+
 	g_ClientDisconnectHook.Call( 0, player );
 	CSurvivalMode::GetInstance()->ClientDisconnect();
 	UpdatePlayerCounters( pEntity, USE_OFF );
@@ -761,8 +764,7 @@ Called every frame before physics are run
 */
 void PlayerPreThink( edict_t *pEntity )
 {
-	entvars_t *pev = &pEntity->v;
-	CBasePlayer *pPlayer = (CBasePlayer *)GET_PRIVATE(pEntity);
+	CBasePlayer *pPlayer = pEntity ? static_cast<CBasePlayer *>( CBaseEntity::Instance( pEntity ) ) : NULL;
 
 	if (pPlayer)
 		pPlayer->PreThink( );
@@ -777,8 +779,7 @@ Called every frame after physics are run
 */
 void PlayerPostThink( edict_t *pEntity )
 {
-	entvars_t *pev = &pEntity->v;
-	CBasePlayer *pPlayer = (CBasePlayer *)GET_PRIVATE(pEntity);
+	CBasePlayer *pPlayer = pEntity ? static_cast<CBasePlayer *>( CBaseEntity::Instance( pEntity ) ) : NULL;
 
 	if (pPlayer)
 		pPlayer->PostThink( );
@@ -1056,8 +1057,7 @@ animation right now.
 */
 void PlayerCustomization( edict_t *pEntity, customization_t *pCust )
 {
-	entvars_t *pev = &pEntity->v;
-	CBasePlayer *pPlayer = (CBasePlayer *)GET_PRIVATE(pEntity);
+	CBasePlayer *pPlayer = pEntity ? static_cast<CBasePlayer *>( CBaseEntity::Instance( pEntity ) ) : NULL;
 
 	if (!pPlayer)
 	{
@@ -1096,8 +1096,7 @@ A spectator has joined the game
 */
 void SpectatorConnect( edict_t *pEntity )
 {
-	entvars_t *pev = &pEntity->v;
-	CBaseSpectator *pPlayer = (CBaseSpectator *)GET_PRIVATE(pEntity);
+	CBaseSpectator *pPlayer = pEntity ? static_cast<CBaseSpectator *>( CBaseEntity::Instance( pEntity ) ) : NULL;
 
 	if (pPlayer)
 		pPlayer->SpectatorConnect( );
@@ -1112,8 +1111,7 @@ A spectator has left the game
 */
 void SpectatorDisconnect( edict_t *pEntity )
 {
-	entvars_t *pev = &pEntity->v;
-	CBaseSpectator *pPlayer = (CBaseSpectator *)GET_PRIVATE(pEntity);
+	CBaseSpectator *pPlayer = pEntity ? static_cast<CBaseSpectator *>( CBaseEntity::Instance( pEntity ) ) : NULL;
 
 	if (pPlayer)
 		pPlayer->SpectatorDisconnect( );
@@ -1128,8 +1126,7 @@ A spectator has sent a usercmd
 */
 void SpectatorThink( edict_t *pEntity )
 {
-	entvars_t *pev = &pEntity->v;
-	CBaseSpectator *pPlayer = (CBaseSpectator *)GET_PRIVATE(pEntity);
+	CBaseSpectator *pPlayer = pEntity ? static_cast<CBaseSpectator *>( CBaseEntity::Instance( pEntity ) ) : NULL;
 
 	if (pPlayer)
 		pPlayer->SpectatorThink( );

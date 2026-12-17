@@ -1703,11 +1703,6 @@ void CTestHull :: BuildNodeGraph( void )
 
 				UTIL_SetOrigin ( pev, pSrcNode->m_vecOrigin );// place the hull on the node
 
-				if ( !FBitSet ( pev->flags, FL_ONGROUND ) )
-				{
-					ALERT ( at_aiconsole, "OFFGROUND!\n" );
-				}
-
 				// now build a yaw that points to the dest node, and get the distance.
 				if ( j < 0 )
 				{
@@ -1737,6 +1732,12 @@ void CTestHull :: BuildNodeGraph( void )
 					{
 						pev->flags |= FL_SWIM;
 						MoveMode = WALKMOVE_NORMAL;
+					}
+					else if ( pSrcNode->m_afNodeInfo & bits_NODE_LAND )
+					{
+						// The probe starts NODE_HEIGHT above the floor. WALK_MOVE
+						// requires a grounded walker before it tests the first step.
+						pev->flags |= FL_ONGROUND;
 					}
 
 					flYaw = UTIL_VecToYaw ( pDestNode->m_vecOrigin - pev->origin );

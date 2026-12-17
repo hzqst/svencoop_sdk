@@ -1549,43 +1549,6 @@ char *UTIL_dtos4( int d )
 	return buf;
 }
 
-extern int gmsgShowMenu;
-
-void UTIL_SendTextMenu( entvars_t *const *entityVars, int validSlots, int displayTime,
-	char *text, unsigned int textLength )
-{
-	enum
-	{
-		MAX_TEXT_MENU_FRAGMENT = 507
-	};
-
-	unsigned int remaining = textLength;
-
-	while ( remaining )
-	{
-		unsigned int fragmentLength = remaining > MAX_TEXT_MENU_FRAGMENT ? MAX_TEXT_MENU_FRAGMENT : remaining;
-		char *end = text + fragmentLength;
-		char next = *end;
-
-		remaining -= fragmentLength;
-		*end = 0;
-
-		entvars_t *vars = *entityVars;
-		int messageType = gmsgShowMenu;
-		edict_t *client = vars ? vars->pContainingEntity : NULL;
-
-		MESSAGE_BEGIN( MSG_ONE, messageType, NULL, client );
-		WRITE_SHORT( validSlots );
-		WRITE_CHAR( displayTime );
-		WRITE_BYTE( 128 + ( next != 0 ) );
-		WRITE_STRING( text );
-		MESSAGE_END();
-
-		*end = next;
-		text = end;
-	}
-}
-
 void UTIL_ShowMessage( const char *pString, CBaseEntity *pEntity )
 {
 	if ( !pEntity || !pEntity->IsNetClient() )

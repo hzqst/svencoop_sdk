@@ -22,12 +22,13 @@ void CServerCrypto::Digest( unsigned char output[SERVER_CRYPTO_DIGEST_SIZE], con
 	m_Digester.CalculateDigest( output, data, length );
 }
 
-void CServerCrypto::ClearCryptData( servercryptdata_t &data )
+void servercryptdata_t::Clear()
 {
-	delete[] data.iv;
-	delete[] data.encryptedData;
-	delete[] data.encryptedDigest;
-	memset( &data, 0, sizeof( data ) );
+	delete[] iv;
+	delete[] encryptedData;
+	delete[] encryptedDigest;
+	iv = encryptedData = encryptedDigest = NULL;
+	plainLength = ivLength = encryptedDataLength = 0;
 }
 
 bool CServerCrypto::Encrypt( servercryptdata_t &data, const unsigned char *plain, unsigned int length,

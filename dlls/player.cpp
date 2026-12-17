@@ -4574,6 +4574,7 @@ void CBasePlayer::OnCreate( void )
 
 void CBasePlayer::OnDestroy( void )
 {
+	m_EncryptedExtras.Clear();
 	delete m_pObserver;
 	m_pObserver = NULL;
 
@@ -4583,6 +4584,7 @@ void CBasePlayer::OnDestroy( void )
 void CBasePlayer::OnDisconnect( void )
 {
 	m_fConnected = false;
+	m_EncryptedExtras.Clear();
 
 	if ( m_hTank )
 		m_hTank->Use( this, this, USE_OFF, 0 );
@@ -5519,6 +5521,7 @@ void CBasePlayer::SendAmmoUpdate(void)
 
 void CBasePlayer::ResetPlayerExtras( void )
 {
+	m_EncryptedExtras.Clear();
 	m_bPlayerExtrasDirty = false;
 	m_flNextPlayerExtrasRefresh = -1.0f;
 	m_Extras = {};
@@ -5566,7 +5569,7 @@ reflecting all of the HUD state info.
 
 void CBasePlayer :: UpdateClientData( void )
 {
-	bool initializeExtras = m_fInitHUD != FALSE;
+	CServer::HUDUpdate hud = CServer::HUDUpdate::Regular;
 
 	if ( m_fInitHUD )
 	{
@@ -5574,6 +5577,7 @@ void CBasePlayer :: UpdateClientData( void )
 		gInitHUD = FALSE;
 		m_flHUDInitTime = 0;
 		ResetHUD();
+		hud = CServer::HUDUpdate::Reset;
 
 		if ( !m_fGameHUDInitialized )
 		{
@@ -5582,6 +5586,7 @@ void CBasePlayer :: UpdateClientData( void )
 
 			if ( g_pGameRules->IsMultiplayer() )
 			{
+				hud = CServer::HUDUpdate::MultiplayerInit;
 				FireTargets( "game_playerjoin", this, this, USE_TOGGLE, 0 );
 			}
 		}
@@ -5613,7 +5618,7 @@ void CBasePlayer :: UpdateClientData( void )
 		m_iClientArmor = (int) pev->armorvalue;
 	}
 
-	CServer::GetInstance()->UpdateClientData( this, initializeExtras );
+	CServer::GetInstance()->UpdateClientData( this, hud );
 
 	int hideHUD = GetHideHUD();
 

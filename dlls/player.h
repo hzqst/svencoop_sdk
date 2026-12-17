@@ -24,6 +24,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include "donid.h"
+#include "ServerCryptData.h"
 #include "EntityHandle.h"
 #include "VoteDefs.h"
 
@@ -687,8 +688,7 @@ public:
 	bool m_bPlayerExtrasDirty;
 	float m_flNextPlayerExtrasRefresh;
 	extrasinfo_s m_Extras;
-	// Reserve the retail 24-byte cache slot. CServer encrypts per recipient.
-	unsigned char m_ReservedEncryptedExtras[24]{};
+	servercryptdata_t m_EncryptedExtras;
 	int m_iHideXtra;
 	int m_iAdminLevel;
 	int m_iHideAdmin;

@@ -68,6 +68,7 @@ public:
 	bool BindPlayer( unsigned int slot, CBasePlayer *player );
 	void ResetPlayer( unsigned int slot );
 	void SendIdentity( unsigned int slot );
+	bool CacheExtras( unsigned int slot, CBasePlayer *player );
 	void SendExtras( unsigned int source, unsigned int recipient );
 	void ApplyExtras( unsigned int slot, const extrasinfo_s &info );
 	void FinishQueries();
@@ -190,26 +191,33 @@ void CServerState::SendIdentity( unsigned int slot )
 		return;
 
 	ServerPlayerData &state = players[slot];
-	state.keyReady = false;
 	const char *id = CVAR_GET_FLOAT( "sv_lan" ) != 0.0f
 	                 ? g_pEngineServer->GetAddressOfPlayer( player->edict(), 0 )
 	                 : GETPLAYERAUTHID( player->edict() );
-	if ( !id || !*id )
-		return;
 
 	// Match the client's ClServerInfo buffer before deriving the key.
 	char identity[EXTRAS_AUTHID_LENGTH];
-	UTIL_CopyString( identity, id, sizeof( identity ) );
+	UTIL_CopyString( identity, id ? id : "", sizeof( identity ) );
 	const char *hostname = CVAR_GET_STRING( "hostname" );
 	const char *map = STRING( gpGlobals->mapname );
 	char plain[2048];
 
-	if ( !hostname || !*hostname || !map || !*map || state.userId < 1 )
+	if ( !identity[0] || !hostname || !*hostname || !map || !*map || state.userId < 1 )
+	{
+		state.keyReady = false;
+		player->m_EncryptedExtras.Clear();
 		return;
+	}
 
 	snprintf( plain, sizeof( plain ), "%u\n%s\n%u\n%.31s\n%s", slot, hostname,
 	          state.userId, map, identity );
-	crypto.Digest( state.key, (const unsigned char *) plain, (unsigned int) strlen( plain ) );
+	unsigned char key[SERVER_CRYPTO_DIGEST_SIZE];
+	crypto.Digest( key, (const unsigned char *) plain, (unsigned int) strlen( plain ) );
+	if ( !state.keyReady || memcmp( key, state.key, sizeof( key ) ) )
+	{
+		player->m_EncryptedExtras.Clear();
+		memcpy( state.key, key, sizeof( key ) );
+	}
 	state.keyReady = true;
 
 	MESSAGE_BEGIN( MSG_ONE, gmsgServerName, NULL, player->edict() );
@@ -222,31 +230,57 @@ void CServerState::SendIdentity( unsigned int slot )
 	MESSAGE_END();
 }
 
+static bool EncryptExtras( CServerCrypto &crypto, unsigned int slot, const extrasinfo_s &info,
+                           const ServerPlayerData &state, servercryptdata_t &data )
+{
+	if ( !state.keyReady || info.iLevel < EXTRAS_BANNED || !info.szAuthId[0]
+	     || !strcmp( info.szAuthId, "VALVE_ID_PENDING" ) )
+		return false;
+
+	char plain[220];
+	snprintf( plain, sizeof( plain ), "%u\n%s\n\"%s\"\n\"%s\"\n%d", slot, info.szAuthId,
+	          info.szName[0] ? info.szName : "Player",
+	          info.szDescription[0] ? info.szDescription : "-", info.iLevel );
+
+	return crypto.Encrypt( data, (const unsigned char *) plain, (unsigned int) strlen( plain ), state.key, sizeof( state.key ) );
+}
+
+bool CServerState::CacheExtras( unsigned int slot, CBasePlayer *player )
+{
+	return player->m_EncryptedExtras.encryptedData
+	       || EncryptExtras( crypto, slot, player->m_Extras, players[slot], player->m_EncryptedExtras );
+}
+
 void CServerState::SendExtras( unsigned int source, unsigned int recipient )
 {
 	CBasePlayer *sender = Player( source );
 	CBasePlayer *target = Player( recipient );
-
-	if ( !sender || !target || ( target->pev->flags & FL_FAKECLIENT ) )
+	if ( !sender || !target || ( target->pev->flags & FL_FAKECLIENT ) || !players[recipient].keyReady )
 		return;
 
-	const extrasinfo_s &info = sender->m_Extras;
 	const ServerPlayerData &receiver = players[recipient];
+	servercryptdata_t data;
+	// Bots never receive ClServerInfo and have no key of their own.
+	if ( sender->pev->flags & FL_FAKECLIENT )
+	{
+		if ( EncryptExtras( crypto, source, sender->m_Extras, receiver, data ) )
+			crypto.SendCryptData( data, gmsgClExtrasInfo, target->edict() );
+		return;
+	}
 
-	if ( !receiver.keyReady || info.iLevel < EXTRAS_BANNED || !info.szAuthId[0] )
+	if ( !CacheExtras( source, sender ) )
 		return;
 
-	char plain[220];
-	servercryptdata_t data = { 0 };
+	const servercryptdata_t &cached = sender->m_EncryptedExtras;
+	if ( source == recipient )
+	{
+		crypto.SendCryptData( cached, gmsgClExtrasInfo, target->edict() );
+		return;
+	}
 
-	snprintf( plain, sizeof( plain ), "%u\n%s\n\"%s\"\n\"%s\"\n%d", source, info.szAuthId,
-	          info.szName[0] ? info.szName : "Player",
-	          info.szDescription[0] ? info.szDescription : "-", info.iLevel );
-
-	if ( crypto.Encrypt( data, (const unsigned char *) plain, (unsigned int) strlen( plain ), receiver.key, sizeof( receiver.key ) ) )
+	const ServerPlayerData &owner = players[source];
+	if ( crypto.Recrypt( cached, owner.key, sizeof( owner.key ), data, receiver.key, sizeof( receiver.key ) ) )
 		crypto.SendCryptData( data, gmsgClExtrasInfo, target->edict() );
-
-	crypto.ClearCryptData( data );
 }
 
 void CServerState::ApplyExtras( unsigned int slot, const extrasinfo_s &info )
@@ -257,6 +291,8 @@ void CServerState::ApplyExtras( unsigned int slot, const extrasinfo_s &info )
 		return;
 
 	player->m_Extras = info;
+	player->m_EncryptedExtras.Clear();
+	CacheExtras( slot, player );
 	player->m_flNextPlayerExtrasRefresh = gpGlobals->time + RANDOM_FLOAT( EXTRAS_REFRESH_MIN_TIME, EXTRAS_REFRESH_MAX_TIME );
 	player->m_bPlayerExtrasDirty = true;
 
@@ -355,7 +391,11 @@ void CServer::MapEnd()
 		query->database.Cancel();
 
 	for ( unsigned int i = 1; i < SERVER_PLAYER_SLOTS; i++ )
+	{
+		if ( CBasePlayer *player = m_pState->Player( i ) )
+			player->ResetPlayerExtras();
 		m_pState->ResetPlayer( i );
+	}
 }
 
 bool CServer::ClientConnected( edict_s *client, const char *name, const char *address, char *rejectReason )
@@ -404,17 +444,27 @@ void CServer::ClientPutInServer( CBasePlayer *player )
 	m_pState->SendIdentity( slot );
 }
 
-bool CServer::ConsumePlayerJoin( CBasePlayer *player )
+bool CServer::BeginPlayerHUD( CBasePlayer *player )
 {
 	const unsigned int slot = PlayerSlotIndex( player );
 	if ( !player || m_pState->Player( slot ) != player )
 		return false;
 
 	// Restoring a save can bind a slot without a new ClientPutInServer.
+	UpdatePlayerExtras( player );
+	m_pState->SendIdentity( slot );
 	ServerPlayerData &state = m_pState->players[slot];
 	const bool pending = state.joinPending;
 	state.joinPending = false;
 	return pending;
+}
+
+void CServer::SendPlayerExtras( CBasePlayer *player, CBasePlayer *recipient )
+{
+	if ( !player || !recipient || ( player == recipient && !player->m_bPlayerExtrasDirty ) )
+		return;
+
+	m_pState->SendExtras( PlayerSlotIndex( player ), PlayerSlotIndex( recipient ) );
 }
 
 void CServer::ClientDisconnected( edict_t *client )
@@ -552,7 +602,7 @@ const extrasinfo_s *CServer::GetPlayerExtras( const CBasePlayer *player ) const
 	return player && m_pState->Player( slot ) == player ? &player->m_Extras : NULL;
 }
 
-void CServer::UpdateClientData( CBasePlayer *player, bool initializeHud )
+void CServer::UpdateClientData( CBasePlayer *player, HUDUpdate hud )
 {
 	const unsigned int slot = PlayerSlotIndex( player );
 
@@ -561,27 +611,31 @@ void CServer::UpdateClientData( CBasePlayer *player, bool initializeHud )
 
 	ServerPlayerData &state = m_pState->players[slot];
 
-	if ( initializeHud || ( player->m_flNextPlayerExtrasRefresh >= 0.0f && gpGlobals->time >= player->m_flNextPlayerExtrasRefresh ) )
+	if ( hud == HUDUpdate::Reset || ( player->m_flNextPlayerExtrasRefresh >= 0.0f && gpGlobals->time >= player->m_flNextPlayerExtrasRefresh ) )
 		UpdatePlayerExtras( player, false );
 
-	const bool sendSnapshot = ( !state.keyReady || initializeHud ) && !( player->pev->flags & FL_FAKECLIENT );
+	// Multiplayer InitHUD already interleaved Extras with the score and spectator messages.
+	const bool bot = ( player->pev->flags & FL_FAKECLIENT ) != 0;
+	const bool sendSnapshot = !bot && ( hud == HUDUpdate::Reset || ( !state.keyReady && hud == HUDUpdate::Regular ) );
 	if ( sendSnapshot )
 	{
 		m_pState->SendIdentity( slot );
+		if ( !state.keyReady )
+			return;
 
 		for ( unsigned int i = 1; i < SERVER_PLAYER_SLOTS; i++ )
 			m_pState->SendExtras( i, slot );
 	}
 
-	if ( player->m_bPlayerExtrasDirty )
+	if ( player->m_bPlayerExtrasDirty && ( bot || m_pState->CacheExtras( slot, player ) ) )
 	{
 		// HUD initialization and resets already sent the current Uzi state.
-		if ( !initializeHud )
+		if ( !bot && hud == HUDUpdate::Regular )
 			player->SendGildedUzis();
 
 		for ( unsigned int i = 1; i < SERVER_PLAYER_SLOTS; i++ )
 		{
-			if ( !sendSnapshot || i != slot )
+			if ( i != slot || ( !sendSnapshot && hud == HUDUpdate::Regular ) )
 				m_pState->SendExtras( slot, i );
 		}
 

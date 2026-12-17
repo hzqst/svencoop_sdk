@@ -92,7 +92,11 @@ struct PlayerSlot;
 #define	SOUND_FLASHLIGHT_ON		"items/flashlight1.wav"
 #define	SOUND_FLASHLIGHT_OFF	"items/flashlight1.wav"
 
+#ifdef CLIENT_DLL
 #define TEAM_NAME_LENGTH	16
+#else
+#define TEAM_NAME_LENGTH	64
+#endif
 #define OVERRIDDEN_PLAYER_MODEL_LENGTH	64
 
 typedef enum
@@ -143,17 +147,9 @@ private:
 	typedef std::unordered_map<EHANDLE, int, HideHUDHandleHash, HideHUDHandleEqual> HideHUDMap;
 	typedef std::unordered_map<EntityHandle<CBaseEntity>, EntityHandle<CEnvRenderIndividual>,
 	                           EntityHandle<CBaseEntity>::Hash, EntityHandle<CBaseEntity>::Equal> EntityRenderOverrideMap;
-	HideHUDMap m_ActorHideHUD;
 
 	typedef std::unordered_set<EntityHandle<CPortal>, EntityHandle<CPortal>::Hash, EntityHandle<CPortal>::Equal> PortalSourceSet;
 	typedef std::unordered_set<EntityHandle<CBaseEntity>, EntityHandle<CBaseEntity>::Hash, EntityHandle<CBaseEntity>::Equal> PortalEntitySet;
-
-	// Portal visibility caches
-	PortalSourceSet	m_VisiblePortalSources;
-	PortalEntitySet	m_VisiblePortalEntities;
-	unsigned char	*m_pPortalVisibilitySet;
-	bool			m_bPortalVisibilityCached;
-	unsigned int	m_uiPortalVisibilityGeneration;
 
 	int GetHideHUD( void );
 #endif
@@ -183,22 +179,6 @@ public:
 	void EndRepelDown( void );
 	void RepelDownThink( void );
 
-	float                     m_flRespawnDelayTime;
-	float                     m_flTimeOfLastDeath;
-	float                     m_flLastMove;
-	EHANDLE                   m_hSpawnPoint;
-	bool                      m_bDeadItemsPacked;
-	bool                      m_bRespawnMessageShown;
-
-	bool	m_bBarnacleMouth;
-	EHANDLE	m_hBarnacle;
-
-	float                     m_flLastClientPutInServerTime;
-	Vector                    m_vecRepelStart;
-	float                     m_flRepelSpeed;
-	CEntityHandle<CBaseEntity> m_hRepelBeam;
-	bool                      m_fRepelling;
-
 	void Teleport( Vector vecOrigin, Vector vecAngles );
 	void ClearVisiblePortalSources( void );
 	const PortalSourceSet &GetVisiblePortals( void ) const;
@@ -219,8 +199,6 @@ public:
 	bool HasEntityRenderOverride( edict_t *entity );
 	CEnvRenderIndividual *GetEntityRenderOverride( EntityHandle<CBaseEntity> entity );
 	CEnvRenderIndividual *GetEntityRenderOverride( edict_t *entity );
-
-	CObserver *m_pObserver;
 
 	int GetCheats( void );
 	void KeyValue( KeyValueData *data );
@@ -269,21 +247,6 @@ public:
 	void BeginFrame( void ) { NextPortalVisibilityGeneration(); }
 	int GetFrame( void ) const { return GetPortalVisibilityGeneration(); }
 
-	float     m_flNextMiscCommandTime;
-	float     m_flNextNpcCommandTime;
-	bool      m_fDonorExtras;
-	float     m_flNextVoteTime;
-	VOTEINPUT m_iLastVoteInput;
-	bool      m_bHasVoted;
-
-	// Cheat bits maintained by key-value updates
-	int		m_iKeyValueCheats;
-	int		m_iCheats;
-	float	m_flMaxSpeed;
-	float	m_flMaxSpeedOverride;
-	float	m_flNextClientCommandTime;
-	bool	m_fWeaponsBlocked;
-
 #else
 	virtual float GetLogFrequency( void );
 	virtual bool CanStartNextVote( VOTETYPE type );
@@ -292,18 +255,13 @@ public:
 	virtual float TimeToStartNextVote();
 
 	CToPlayerCollisions	m_PlayerCollisions;
+	bool	m_fGrappleFired;
 #endif
 
 	virtual float GetPointsForDamage( float flDamage );
 	virtual bool IsMoving( void );
 
-	// Grapple firing, rappel preference, and release state
-	bool	m_fGrappleFired;
-
 #ifndef CLIENT_DLL
-	bool	m_fGrappleRappelMode;
-	bool	m_fGrappleActive;
-
 	static float PlCountBalanceCalc( void );
 	float GetLogFrequency( void );
 	void LogPlayerStats( void );
@@ -311,9 +269,6 @@ public:
 	void SendScoreInfo( edict_t *recipient );
 	void SendScoreInfoToOtherPlayer( edict_t *recipient, int playerIndex, const char *classificationTag );
 
-	int	m_iHideXtra;
-	int	m_iAdminLevel;
-	int	m_iHideAdmin;
 #endif
 
 	
@@ -328,10 +283,34 @@ public:
 	float	m_flNextObserverInput;
 	int		m_iObserverWeapon;	// weapon of current tracked target
 	int		m_iObserverLastMode;// last used observer mode
+#else
+	// Server player state follows the Win32 member order in Build 10257.
+	bool         m_bTextMenuInputReceived;
+	int          m_iTextMenuId;
+	unsigned int m_uiTextMenuPage;
+	float        m_flTextMenuExpireTime;
+	int          m_iTextMenuValidSlots;
 #endif
 	virtual int IsObserver( void ) { return pev->iuser1 != 0; }
 
 	int					random_seed;    // See that is shared between client & server for shared weapons code
+
+#ifndef CLIENT_DLL
+	bool    m_bRespawnMessageShown;
+	float   m_flLastHUDMessageTime;
+	float   m_flNextSBarUpdateTime;
+	float   m_flNextClientCommandTime;
+	float   m_flNextMiscCommandTime;
+	float   m_flTimeOfLastDeath;
+	float   m_flRespawnDelayTime;
+	EHANDLE m_hSpawnPoint;
+	bool    m_bDeadItemsPacked;
+	bool    m_fDonorExtras;
+	EHANDLE m_hChumtoad;
+	float   m_flLastMove;
+	float   m_flNextNpcCommandTime;
+	float   m_flNextChatTime;
+#endif
 
 	int					m_iPlayerSound;// the index of the sound list slot reserved for this player
 	int					m_iTargetVolume;// ideal sound volume. 
@@ -347,14 +326,22 @@ public:
 	int					m_afButtonPressed;
 	int					m_afButtonReleased;
 	
-	edict_t			   *m_pentSndLast;			// last sound entity to modify player room type
+#ifdef CLIENT_DLL
+	edict_t			   *m_pentSndLast;
+#else
+	CEntityHandle<CBaseEntity> m_pentSndLast{};
+#endif
 	float				m_flSndRoomtype;		// last roomtype set by sound entity
 	float				m_flSndRange;			// dist from player to sound entity
 
 	float				m_flFallVelocity;
 	
 	int					m_rgItems[MAX_ITEMS];
-	int					m_fKnownItem;		// True when a new item needs to be added
+#ifdef CLIENT_DLL
+	int					m_fKnownItem;
+#else
+	bool				m_fKnownItem;
+#endif
 	int					m_fNewAmmo;			// True when a new item has been added
 
 	unsigned int		m_afPhysicsFlags;	// physics flags - set when 'normal' physics should be revisited or overriden
@@ -367,6 +354,10 @@ public:
 	float				m_flSwimTime;		// how long player has been underwater
 	float				m_flDuckTime;		// how long we've been ducking
 	float				m_flWallJumpTime;	// how long until next walljump
+#ifndef CLIENT_DLL
+	float				m_flMaxSpeed;
+	float				m_flMaxSpeedOverride;
+#endif
 
 	float				m_flSuitUpdate;					// when to play next suit update
 	int					m_rgSuitPlayList[CSUITPLAYLIST];// next sentencenum to play for suit update
@@ -384,41 +375,50 @@ public:
 	int					m_iStepLeft;			// alternate left/right foot stepping sound
 	char				m_szTextureName[CBTEXTURENAMEMAX];	// current texture name we're standing on
 	char				m_chTextureType;		// current texture type
+#else
+	// The player has separate step state from CBaseMonster.
+	int  m_iPlayerStepLeft;
+	char m_szPlayerTextureName[16];
+	char m_chPlayerTextureType;
 #endif
 
 	int					m_idrowndmg;			// track drowning damage taken
 	int					m_idrownrestored;		// track drowning damage restored
 
-#ifndef CLIENT_DLL
-	int					m_bitsLastDamageType = 0;
-#endif
 	int					m_bitsHUDDamage;		// Damage bits for the current fame. These get sent to 
 												// the hude via the DAMAGE message
 	bool				m_fInitHUD;				// True when deferred HUD restart msg needs to be sent
+#ifdef CLIENT_DLL
 	BOOL				m_fGameHUDInitialized;
 	float				m_flNextTimeEndUpdate;
 	int					m_iTrain;				// Train control position
 	BOOL				m_fWeapon;				// Set this to FALSE to force a reset of the current weapon HUD info
 
-	CEntityHandle<CBaseEntity> m_hTank; // the tank which the player is currently controlling,  NULL if no tank
-#ifndef CLIENT_DLL
+#else
+	bool  m_fGameHUDInitialized;
+	float m_flHUDInitTime = 0;
+	int   m_iTrain;
+	bool  m_fWeapon;
+
 	CEntityHandle<CBaseEntity> m_hVehicle;
-	EHANDLE                    m_hChumtoad;
 	PlayerSlot                *m_pVehicleSlot;
 #endif
+	CEntityHandle<CBaseEntity> m_hTank;
 
 	float				m_fDeadTime;			// the time at which the player died  (used in PlayerDeathThink())
 
-	BOOL			m_fNoPlayerSound;	// a debugging feature. Player makes no sound if this is true. 
 #ifdef CLIENT_DLL
+	BOOL			m_fNoPlayerSound;
 	BOOL			m_fLongJump; // does this player have the longjump module?
 #else
+	bool			m_fNoPlayerSound;
 	bool			m_fLongJump;
 #endif
 
 	float       m_tSneaking;
 	int			m_iUpdateTime;		// stores the number of frame ticks before sending HUD update messages
 	int			m_iClientHealth;	// the health currently known by the client.  If this changes, send a new
+#ifdef CLIENT_DLL
 	int			m_iClientBattery;	// the Battery currently known by the client.  If this changes, send a new
 	int			m_iClientFrags;		// frags and armor last put on the scoreboard
 	int			m_iClientArmor;
@@ -426,6 +426,23 @@ public:
 	int			m_iClientHideHUD;
 	int			m_iFOV;			// field of view
 	int			m_iClientFOV;	// client's known FOV
+#else
+	int m_iClientArmor;
+	int m_iClientBattery;
+	int m_iFOV;
+	int m_iClientFOV;
+	int m_iClientFrags;
+	int m_iKeyValueCheats;
+	int m_iCheats;
+
+private:
+	HideHUDMap m_ActorHideHUD;
+
+public:
+	int  m_iHideHUD;
+	int  m_iClientHideHUD;
+	bool m_bHideAllHUD = false;
+#endif
 
 	// usable player items
 	CEntityHandle<CBasePlayerItem> m_rgpPlayerItems[MAX_ITEM_TYPES]{};
@@ -433,18 +450,21 @@ public:
 	CEntityHandle<CBasePlayerItem> m_pClientActiveItem{};
 	CEntityHandle<CBasePlayerItem> m_pLastItem{};
 
-#ifndef CLIENT_DLL
-	float m_flNextWeaponPickup[MAX_WEAPONS];	// Per-weapon pickup deadline
-#endif
-
+#ifdef CLIENT_DLL
 	bool			m_fConnected;		// set when the client is put in the server
+#endif
 	// shared ammo slots
 	int	m_rgAmmo[MAX_AMMO_SLOTS];
 	int	m_rgAmmoLast[MAX_AMMO_SLOTS];
+#ifdef CLIENT_DLL
 	int	m_rgMaxAmmo[MAX_AMMO_SLOTS];
 
 	Vector				m_vecAutoAim;
 	BOOL				m_fOnTarget;
+#else
+	Vector				m_vecAutoAim;
+	bool				m_fOnTarget;
+#endif
 	int					m_iDeaths;
 #ifdef CLIENT_DLL
 	float				m_iRespawnFrames;
@@ -454,6 +474,9 @@ public:
 
 	int m_nCustomSprayFrames;// Custom clan logo frames for this player
 	float	m_flNextDecalTime;// next time this player can spray a decal
+#ifndef CLIENT_DLL
+	float	m_flNextTimeEndUpdate;
+#endif
 
 	char m_szTeamName[TEAM_NAME_LENGTH];
 
@@ -532,7 +555,9 @@ public:
 	int Classify ( void );
 	void SetAnimation( PLAYER_ANIM playerAnim, int iParam = 0 );
 	void SetWeaponAnimType( const char *szExtention );
+#ifdef CLIENT_DLL
 	char m_szAnimExtention[32];
+#endif
 
 	// custom player functions
 	virtual void ImpulseCommands( void );
@@ -626,33 +651,15 @@ public:
 	
 	//Player ID
 	int   m_izSBarState[ SBAR_END ];
-#endif
 	float m_flNextSBarUpdateTime;
-#ifdef CLIENT_DLL
 	float m_flStatusBarDisappearDelay;
 	char  m_SbarString0[ SBAR_STRING_SIZE ];
 	char  m_SbarString1[ SBAR_STRING_SIZE ];
-#endif
-	
 	float m_flNextChatTime;
-
-#ifndef CLIENT_DLL
-	bool	m_fOverridePlayerModel;
-	bool	m_fOverridePlayerModelAcknowledged;
-	char	m_szOverriddenPlayerModel[OVERRIDDEN_PLAYER_MODEL_LENGTH];
-
-private:
-	EntityRenderOverrideMap m_EntityRenderOverrides;
-
-public:
+#else
 	virtual bool IsValidInfoEntity( CBaseEntity *entity );
 	void UpdateMonsterInfo( void );
 	bool IsImpostor( const char *name );
-
-	bool m_fIsImpostor;
-
-	CEntityHandle<CTriggerCamera> m_hCamera;
-	bool                         m_bCameraMousePanelOpen;
 
 	void SetVModelPos( const Vector &position );
 	void ResetVModelPos( void );
@@ -661,7 +668,48 @@ public:
 	bool IntervalHUDMessage( int destination, const char *message );
 	void ShowMenu( int validSlots, int displayTime, bool needMore, char *text );
 	void ShowMenu( int validSlots, int displayTime, char *text, int menuId, unsigned int page );
+	void SetItemPickupTimes( float time );
+	void ResetPlayerExtras( void );
 
+	// Connection state, excluded from save games.
+	bool m_bPlayerExtrasDirty;
+	float m_flNextPlayerExtrasRefresh;
+	extrasinfo_s m_Extras;
+	// Reserve the retail 24-byte cache slot. CServer encrypts per recipient.
+	unsigned char m_ReservedEncryptedExtras[24]{};
+	int m_iHideXtra;
+	int m_iAdminLevel;
+	int m_iHideAdmin;
+	int m_iWeaponAutoSwitch;
+
+	bool    m_bBarnacleMouth;
+	EHANDLE m_hBarnacle;
+	bool    m_fWeaponsBlocked;
+	bool    m_fOverridePlayerModel;
+	bool    m_fOverridePlayerModelAcknowledged;
+	char    m_szOverriddenPlayerModel[OVERRIDDEN_PLAYER_MODEL_LENGTH];
+
+	Vector                    m_vecRepelStart;
+	float                     m_flRepelSpeed;
+	CEntityHandle<CBaseEntity> m_hRepelBeam;
+	bool                      m_fRepelling;
+	int                       m_bitsLastDamageType = 0;
+	bool                      m_fConnected;
+	char                      m_szAnimExtention[32];
+	CObserver                *m_pObserver;
+	unsigned char             m_UnknownD24 = 0;
+	float                     m_flNextWeaponPickup[MAX_WEAPONS];
+
+	float     m_flNextVoteTime;
+	VOTEINPUT m_iLastVoteInput;
+	bool      m_bHasVoted;
+	float     m_flNextLogTime;
+	CToPlayerCollisions m_PlayerCollisions;
+	float m_flVoiceEnabled = 0;
+	bool m_fGrappleFired;
+	bool m_fGrappleRappelMode;
+	bool m_fGrappleActive;
+	bool m_fIsImpostor;
 	int m_iPlayerClass;
 
 	Vector m_vecViewModelPos;
@@ -669,26 +717,25 @@ public:
 	bool   m_bViewModelPos;
 	bool   m_bClientViewModelPos;
 
-	float m_flLastHUDMessageTime;
+	int m_rgMaxAmmo[MAX_AMMO_SLOTS];
 
-	bool         m_bTextMenuInputReceived;
-	int          m_iTextMenuId;
-	unsigned int m_uiTextMenuPage;
-	float        m_flTextMenuExpireTime;
-	int          m_iTextMenuValidSlots;
+private:
+	// Portal visibility caches
+	PortalSourceSet	m_VisiblePortalSources;
+	PortalEntitySet	m_VisiblePortalEntities;
+	unsigned char	*m_pPortalVisibilitySet;
+	bool			m_bPortalVisibilityCached;
+	unsigned int	m_uiPortalVisibilityGeneration;
 
-	void SetItemPickupTimes( float time );
+public:
+	float m_flLastClientPutInServerTime;
 
-	int m_iWeaponAutoSwitch;
-	float m_flNextLogTime;
-	CToPlayerCollisions m_PlayerCollisions;
+private:
+	EntityRenderOverrideMap m_EntityRenderOverrides;
 
-	// Connection state, excluded from save games.
-	bool m_bPlayerExtrasDirty;
-	float m_flNextPlayerExtrasRefresh;
-	extrasinfo_s m_Extras;
-
-	void ResetPlayerExtras( void );
+public:
+	CEntityHandle<CTriggerCamera> m_hCamera;
+	bool                         m_bCameraMousePanelOpen;
 #endif
 };
 

@@ -244,11 +244,7 @@ void CServerState::SendExtras( unsigned int source, unsigned int recipient )
 	          info.szDescription[0] ? info.szDescription : "-", info.iLevel );
 
 	if ( crypto.Encrypt( data, (const unsigned char *) plain, (unsigned int) strlen( plain ), receiver.key, sizeof( receiver.key ) ) )
-	{
-		MESSAGE_BEGIN( MSG_ONE, gmsgClExtrasInfo, NULL, target->edict() );
-		crypto.WriteCryptData( data );
-		MESSAGE_END();
-	}
+		crypto.SendCryptData( data, gmsgClExtrasInfo, target->edict() );
 
 	crypto.ClearCryptData( data );
 }

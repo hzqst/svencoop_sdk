@@ -34,9 +34,10 @@ public:
 	enum class HUDUpdate { Regular, Reset, MultiplayerInit };
 	void UpdateClientData( CBasePlayer *player, HUDUpdate hud );
 	bool BanPlayer( CBasePlayer *player, const char *authId, float minutes );
+	bool ApplyVoteBan( CBasePlayer *player, const char *authId, float minutes );
 
 private:
-	bool KickBanPlayer( CBasePlayer *player, const char *authId, float minutes );
+	bool KickBanPlayer( CBasePlayer *player, const char *authId, float minutes, bool fromVote = false );
 	friend class CClassicMode;
 
 	CServer();

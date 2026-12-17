@@ -11,94 +11,54 @@
 #include "server_sound.h"
 #include "server_commands.h"
 
-struct playerban_t
-{
-	const char  *authId;
-	float        expires;
-	playerban_t *next;
-};
+#include "player_bans.h"
+#include <chrono>
 
-static playerban_t g_PlayerBanList;
+static CPlayerBanList g_PlayerBanList;
 static bool g_bCustomServerCommandsRegistered;
 
-bool AddPlayerBan( const char *authId, float seconds )
+// Retained bans outlive the current map and its gpGlobals->time.
+static double BanTime()
 {
-	ALERT( at_console, "Banning Player: %s\n", authId );
+	return std::chrono::duration<double>( std::chrono::steady_clock::now().time_since_epoch() ).count();
+}
 
-	if ( !authId )
+bool AddPlayerBan( const char *authId, float seconds, bool fromVote )
+{
+	if ( !g_PlayerBanList.Add( authId, seconds, fromVote, BanTime() ) )
 		return false;
 
-	playerban_t *last = &g_PlayerBanList;
-
-	while ( last->next )
-		last = last->next;
-
-	playerban_t *ban = new playerban_t;
-
-	ban->authId = authId;
-	ban->expires = gpGlobals->time + seconds;
-	ban->next = NULL;
-	last->next = ban;
+	ALERT( at_console, "Banning Player: %s\n", authId );
 	return true;
+}
+
+static void RemoveBanId( const char *authId )
+{
+	SERVER_COMMAND( UTIL_VarArgs( "removeid %s\n", authId ) );
 }
 
 bool RemovePlayerBan( const char *authId )
 {
-	SERVER_COMMAND( UTIL_VarArgs( "removeid %s\n", authId ) );
-
-	playerban_t *previous = &g_PlayerBanList;
-	playerban_t *ban = previous->next;
-
-	while ( ban )
-	{
-		if ( !strcmp( ban->authId, authId ) )
-		{
-			previous->next = ban->next;
-			delete ban;
-			break;
-		}
-
-		previous = ban;
-		ban = ban->next;
-	}
-
+	RemoveBanId( authId );
+	g_PlayerBanList.Remove( authId );
 	return true;
 }
 
 void RemoveAllBans()
 {
-	playerban_t *ban = g_PlayerBanList.next;
+	for ( const auto &ban : g_PlayerBanList.Entries() )
+		RemoveBanId( ban.authId.c_str() );
+	g_PlayerBanList.Clear();
+}
 
-	while ( ban )
-	{
-		playerban_t *next = ban->next;
-
-		SERVER_COMMAND( UTIL_VarArgs( "removeid %s\n", ban->authId ) );
-		delete ban;
-		ban = next;
-	}
-
-	g_PlayerBanList.next = NULL;
+void RemoveTemporaryVoteBans()
+{
+	g_PlayerBanList.RemoveTemporaryVotes( BanTime(), RemoveBanId );
 }
 
 bool IsPlayerBanned( const char *authId )
 {
-	if ( !authId )
-		return false;
-
-	for ( playerban_t *ban = g_PlayerBanList.next; ban; ban = ban->next )
-	{
-		if ( strcmp( ban->authId, authId ) )
-			continue;
-
-		if ( ban->expires > gpGlobals->time )
-			return true;
-
-		RemovePlayerBan( ban->authId );
-		break;
-	}
-
-	return false;
+	return authId && g_PlayerBanList.IsBanned( authId, BanTime() );
 }
 
 void ServerCommand_RemoveAllBans()
@@ -121,10 +81,14 @@ void ServerCommand_ShowBans()
 {
 	ALERT( at_console, "WON/STEAM Ban Statistics:\n" );
 
-	for ( playerban_t *ban = g_PlayerBanList.next; ban; ban = ban->next )
+	const double now = BanTime();
+	for ( const auto &ban : g_PlayerBanList.Entries() )
 	{
-		ALERT( at_console, "WonID/STEAMID (%s) | Timeleft: %0.1f Minutes\n",
-		       ban->authId, ( ban->expires - gpGlobals->time ) / 60.0f );
+		if ( ban.IsPermanent() )
+			ALERT( at_console, "WonID/STEAMID (%s) | Timeleft: Permanent\n", ban.authId.c_str() );
+		else
+			ALERT( at_console, "WonID/STEAMID (%s) | Timeleft: %0.1f Minutes\n",
+			       ban.authId.c_str(), ( ban.expires - now ) / 60.0 );
 	}
 }
 

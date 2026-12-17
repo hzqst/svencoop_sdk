@@ -25,6 +25,7 @@
 
 #include "extdll.h"
 #include "SvenVersion.h"
+#include "server_commands.h"
 #include "server_sound.h"
 #include "server_support.h"
 #include "ServerDLL.h"
@@ -100,6 +101,20 @@ void set_suicide_frame(entvars_t* pev)
 }
 
 
+static void UpdatePlayerCounters( edict_t *pEntity, USE_TYPE useType )
+{
+	CBaseEntity *counter = NULL;
+
+	while ( ( counter = UTIL_FindEntityByClassname( counter, "game_player_counter" ) ) != NULL )
+	{
+		if ( counter->pev->message &&
+		     ( !pEntity->v.targetname || strcmp( STRING( pEntity->v.targetname ), STRING( counter->pev->message ) ) ) )
+			continue;
+
+		counter->Use( NULL, NULL, useType, 0 );
+	}
+}
+
 /*
 ===========
 ClientConnect
@@ -118,17 +133,7 @@ BOOL ClientConnect( edict_t *pEntity, const char *pszName, const char *pszAddres
 		return FALSE;
 	}
 
-	CBaseEntity *counter = NULL;
-
-	while ( ( counter = UTIL_FindEntityByClassname( counter, "game_player_counter" ) ) != NULL )
-	{
-		if ( counter->pev->message &&
-		     ( !pEntity->v.targetname || strcmp( STRING( pEntity->v.targetname ), STRING( counter->pev->message ) ) ) )
-			continue;
-
-		counter->Use( NULL, NULL, USE_ON, 0 );
-	}
-
+	UpdatePlayerCounters( pEntity, USE_ON );
 	return allowed;
 }
 
@@ -158,6 +163,7 @@ void ClientDisconnect( edict_t *pEntity )
 	g_pGameRules->ClientDisconnected( pEntity );
 	g_ClientDisconnectHook.Call( 0, player );
 	CSurvivalMode::GetInstance()->ClientDisconnect();
+	UpdatePlayerCounters( pEntity, USE_OFF );
 
 	char text[256] = "" ;
 	if ( pEntity->v.netname )
@@ -179,6 +185,7 @@ void ClientDisconnect( edict_t *pEntity )
 	}
 
 // since the edict doesn't get deleted, fix it so it doesn't interfere.
+	pEntity->v.flags = FL_NOTARGET;
 	pEntity->v.takedamage = DAMAGE_NO;// don't attract autoaim
 	pEntity->v.solid = SOLID_NOT;// nonsolid
 	UTIL_SetOrigin ( &pEntity->v, pEntity->v.origin );
@@ -221,12 +228,12 @@ void ClientKill( edict_t *pEntity )
 {
 	CBasePlayer *pl = dynamic_cast<CBasePlayer *>( CBaseEntity::Instance( pEntity ) );
 
-	if ( !pl || !pl->TryStartSuicideCooldown() )
+	if ( !pl || pl->IsObserver() || !pl->IsAlive() || !pl->TryStartSuicideCooldown() )
 		return;
 
-	// have the player kill themself
+	constexpr float SUICIDE_OVERKILL = 10.0f;
 	entvars_t *pev = &pEntity->v;
-	pev->health = 0;
+	pev->health -= pev->health + SUICIDE_OVERKILL;
 	pl->Killed( pev, GIB_NEVER );
 
 //	pev->modelindex = g_ulModelIndexPlayer;
@@ -698,6 +705,7 @@ void ServerDeactivate( void )
 
 	g_bServerActive = false;
 
+	RemoveTemporaryVoteBans();
 	delete g_pGameRules;
 	g_pGameRules = NULL;
 	g_fGameOver = TRUE;
@@ -1882,7 +1890,7 @@ void UpdateClientData( const edict_t *ent, int sendweapons, struct clientdata_s 
 	cd->flSwimTime		= pev->flSwimTime;
 	cd->waterjumptime	= pev->teleport_time;
 
-	strcpy( cd->physinfo, ENGINE_GETPHYSINFO( ent ) );
+	UTIL_CopyString( cd->physinfo, ENGINE_GETPHYSINFO( ent ), sizeof( cd->physinfo ) );
 
 	cd->maxspeed		= pev->maxspeed;
 	cd->fov				= pev->fov;
@@ -2070,13 +2078,16 @@ One of the ENGINE_FORCE_UNMODIFIED files failed the consistency check for the sp
 */
 int	InconsistentFile( const edict_t *player, const char *filename, char *disconnect_message )
 {
+	// Size of the engine's pfnInconsistentFile disconnect message buffer.
+	constexpr unsigned int DISCONNECT_MESSAGE_SIZE = 256;
+
 	// The client DLL itself is always enforced
 	if ( !stricmp( filename, "cl_dlls/client.dll" ) )
 	{
 		if ( player )
-			ALERT( at_console, "Dropped %s: Incorrect game version.\n", STRING( player->v.netname ) );
+			UTIL_LogPrintf( "Dropped %s: Incorrect game version.\n", GETPLAYERAUTHID( const_cast<edict_t *>( player ) ) );
 
-		sprintf( disconnect_message, "Server is running a different game version (%s) than you.\n", SVEN_GAME_VERSION_STRING );
+		UTIL_FormatString( disconnect_message, DISCONNECT_MESSAGE_SIZE, "Server is running a different game version (%s) than you.\n", SVEN_GAME_VERSION_STRING );
 		return 1;
 	}
 
@@ -2085,7 +2096,7 @@ int	InconsistentFile( const edict_t *player, const char *filename, char *disconn
 		return 0;
 
 	// Default behavior is to kick the player
-	sprintf( disconnect_message, "Server is enforcing file consistency for %s\n", filename );
+	UTIL_FormatString( disconnect_message, DISCONNECT_MESSAGE_SIZE, "Server is enforcing file consistency for \"%s\".\n", filename );
 
 	// Kick now with specified disconnect message.
 	return 1;

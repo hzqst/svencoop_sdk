@@ -4592,6 +4592,9 @@ void CBasePlayer::OnDisconnect( void )
 	if ( m_hVehicle )
 		( (CAdvFuncVehicle *) (CBaseEntity *) m_hVehicle )->PlayerExit( this, true );
 
+	if ( m_hCamera )
+		m_hCamera->Use( this, this, USE_OFF, 0 );
+
 	Inventory_RemoveAllFromHolder( this, false, false, false );
 }
 

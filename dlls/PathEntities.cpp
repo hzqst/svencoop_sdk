@@ -258,18 +258,26 @@ void CBaseMonster::EvaluatePaths( void )
 	m_flNextPathEvaluation = gpGlobals->time + 1.0;
 }
 
+static bool GetTaskWaypoint( CBaseMonster *monster, CPathWaypoint *&waypoint )
+{
+	waypoint = monster->m_hPathWaypoint;
+
+	if ( waypoint )
+		return true;
+
+	monster->TaskFail();
+	return false;
+}
+
 bool CBaseMonster::StartPathWaypointTask( Task_t *pTask )
 {
 	if ( pTask->iTask < TASK_PATH_WAYPOINT_INITIALIZE || pTask->iTask > TASK_PATH_WAYPOINT_DEPARTURE )
 		return false;
 
-	CPathWaypoint *waypoint = m_hPathWaypoint;
+	CPathWaypoint *waypoint;
 
-	if ( !waypoint )
-	{
-		TaskFail();
+	if ( !GetTaskWaypoint( this, waypoint ) )
 		return true;
-	}
 
 	switch ( pTask->iTask )
 	{
@@ -302,6 +310,9 @@ bool CBaseMonster::StartPathWaypointTask( Task_t *pTask )
 
 					m_movementActivity = activity;
 
+					if ( !GetTaskWaypoint( this, waypoint ) )
+						break;
+
 					if ( !MoveToLocation( activity, 0, waypoint->pev->origin, (float) waypoint->m_iRadius ) )
 						TaskFail();
 				}
@@ -333,6 +344,10 @@ bool CBaseMonster::StartPathWaypointTask( Task_t *pTask )
 			}
 
 			Stop();
+
+			if ( !GetTaskWaypoint( this, waypoint ) )
+				break;
+
 			pev->ideal_yaw = UTIL_AngleMod( waypoint->pev->angles.y );
 			SetTurnActivity();
 			break;
@@ -351,10 +366,16 @@ bool CBaseMonster::StartPathWaypointTask( Task_t *pTask )
 
 			Stop();
 
+			if ( !GetTaskWaypoint( this, waypoint ) )
+				break;
+
 			int sequence = LookupSequence( STRING( waypoint->m_iszArrivalAnimation ) );
 
 			if ( sequence == ACTIVITY_NOT_AVAILABLE )
 			{
+				if ( !GetTaskWaypoint( this, waypoint ) )
+					break;
+
 				ALERT( at_error, "%s: unknown sequence \"%s\"\n", STRING( waypoint->pev->targetname ), STRING( waypoint->m_iszArrivalAnimation ) );
 				TaskComplete();
 				break;
@@ -376,8 +397,15 @@ bool CBaseMonster::StartPathWaypointTask( Task_t *pTask )
 			}
 
 			Stop();
+
+			if ( !GetTaskWaypoint( this, waypoint ) )
+				break;
+
 			m_flWaitFinished = gpGlobals->time + waypoint->m_iWaitTime;
 			ALERT( at_aiconsole, "Waiting for \"%d\" seconds.\n", waypoint->m_iWaitTime );
+
+			if ( !GetTaskWaypoint( this, waypoint ) )
+				break;
 
 			if ( waypoint->m_iWaitActivity == 0 && !FStringNull( waypoint->m_iszWaitAnimation ) )
 			{
@@ -396,6 +424,9 @@ bool CBaseMonster::StartPathWaypointTask( Task_t *pTask )
 				}
 				else
 				{
+					if ( !GetTaskWaypoint( this, waypoint ) )
+						break;
+
 					ALERT( at_aiconsole, "%s has no sequence named: %s\n", STRING( pev->classname ), STRING( waypoint->m_iszWaitAnimation ) );
 					pev->sequence = 0;
 				}
@@ -422,6 +453,9 @@ bool CBaseMonster::StartPathWaypointTask( Task_t *pTask )
 
 			if ( sequence == ACTIVITY_NOT_AVAILABLE )
 			{
+				if ( !GetTaskWaypoint( this, waypoint ) )
+					break;
+
 				ALERT( at_error, "%s: unknown sequence \"%s\"\n", STRING( waypoint->pev->targetname ), STRING( waypoint->m_iszDepartureAnimation ) );
 				break;
 			}
@@ -443,13 +477,10 @@ bool CBaseMonster::RunPathWaypointTask( Task_t *pTask )
 	if ( pTask->iTask < TASK_PATH_WAYPOINT_INITIALIZE || pTask->iTask > TASK_PATH_WAYPOINT_DEPARTURE )
 		return false;
 
-	CPathWaypoint *waypoint = m_hPathWaypoint;
+	CPathWaypoint *waypoint;
 
-	if ( !waypoint )
-	{
-		TaskFail();
+	if ( !GetTaskWaypoint( this, waypoint ) )
 		return true;
-	}
 
 	switch ( pTask->iTask )
 	{
@@ -490,11 +521,15 @@ bool CBaseMonster::RunPathWaypointTask( Task_t *pTask )
 			{
 				case 0:
 				case 1:
-					m_movementActivity = waypoint->m_iMovementType == 0 ? ACT_WALK : ACT_RUN;
+				{
+					Activity activity = waypoint->m_iMovementType == 0 ? ACT_WALK : ACT_RUN;
 
-					if ( LookupActivity( m_movementActivity ) == ACTIVITY_NOT_AVAILABLE )
-						m_movementActivity = m_movementActivity == ACT_WALK ? ACT_RUN : ACT_WALK;
-					break;
+					if ( LookupActivity( activity ) == ACTIVITY_NOT_AVAILABLE )
+						activity = activity == ACT_WALK ? ACT_RUN : ACT_WALK;
+
+					m_movementActivity = activity;
+				}
+				break;
 
 				case 2:
 					UTIL_SetOrigin( pev, waypoint->pev->origin );
@@ -540,13 +575,19 @@ bool CBaseMonster::RunPathWaypointTask( Task_t *pTask )
 			break;
 
 		case TASK_PATH_WAYPOINT_WAIT:
+		{
 			if ( gpGlobals->time >= m_flWaitFinished && ( FStringNull( waypoint->m_iszWaitMaster ) || UTIL_IsMasterTriggered( waypoint->m_iszWaitMaster, this ) ) )
 			{
 				TaskComplete();
 				break;
 			}
 
-			if ( waypoint->m_iWaitActivity == 1 )
+			if ( !GetTaskWaypoint( this, waypoint ) )
+				break;
+
+			int waitActivity = waypoint->m_iWaitActivity;
+
+			if ( waitActivity == 1 )
 			{
 				pev->ideal_yaw = UTIL_AngleMod( UTIL_AngleMod( pev->angles.y ) + RANDOM_LONG( -180, 180 ) );
 				ChangeYaw( pev->yaw_speed );
@@ -562,6 +603,9 @@ bool CBaseMonster::RunPathWaypointTask( Task_t *pTask )
 					SetBoneController( 0, pev->ideal_yaw );
 				}
 
+				if ( !GetTaskWaypoint( this, waypoint ) )
+					break;
+
 				if ( FStringNull( waypoint->m_iszWaitAnimation ) )
 				{
 					m_IdealActivity = ACT_IDLE;
@@ -569,7 +613,7 @@ bool CBaseMonster::RunPathWaypointTask( Task_t *pTask )
 					break;
 				}
 			}
-			else if ( waypoint->m_iWaitActivity != 0 )
+			else if ( waitActivity != 0 )
 				break;
 
 			if ( !FStringNull( waypoint->m_iszWaitAnimation ) && m_fSequenceFinished )
@@ -579,10 +623,11 @@ bool CBaseMonster::RunPathWaypointTask( Task_t *pTask )
 					pev->frame = 0;
 					ResetSequenceInfo();
 				}
-				else if ( waypoint->m_iWaitActivity == 0 )
+				else if ( waitActivity == 0 )
 					m_IdealActivity = ACT_IDLE;
 			}
 			break;
+		}
 
 		case TASK_PATH_WAYPOINT_DEPARTURE:
 			if ( FStringNull( waypoint->m_iszDepartureAnimation ) || m_fSequenceFinished )

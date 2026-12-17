@@ -253,6 +253,7 @@ public:
 	void OpenVGUIMenu( int iMenu );
 	void SetViewMode( int iMode );
 	void ShowForcedRespawnMessage( int iSeconds );
+	bool TryStartSuicideCooldown( void );
 	virtual void VoteStarted( VOTETYPE type );
 	virtual bool CanStartNextVote( VOTETYPE type );
 	virtual void Vote( VOTEINPUT input, const char *text );
@@ -262,17 +263,13 @@ public:
 	virtual void InitVote();
 	virtual float TimeToStartNextVote();
 
-	void CachePVS( unsigned char *pvs ) { m_pCachedPVS = pvs; }
-	bool IsPVS( unsigned char *pvs ) const { return pvs && m_pCachedPVS == pvs; }
-	void BeginFrame( void ) { ++m_iFrame; }
-	int GetFrame( void ) const { return m_iFrame; }
-
-	unsigned char *m_pCachedPVS;
-	int       m_iFrame;
+	void CachePVS( unsigned char *pvs ) { SetPortalVisibilitySet( pvs ); }
+	bool IsPVS( unsigned char *pvs ) const { return MatchesPortalVisibilitySet( pvs ); }
+	void BeginFrame( void ) { NextPortalVisibilityGeneration(); }
+	int GetFrame( void ) const { return GetPortalVisibilityGeneration(); }
 
 	float     m_flNextMiscCommandTime;
 	float     m_flNextNpcCommandTime;
-	float     m_flNextStuckKillTime;
 	bool      m_fDonorExtras;
 	float     m_flNextVoteTime;
 	VOTEINPUT m_iLastVoteInput;
@@ -325,10 +322,12 @@ public:
 	void	Observer_SetMode( int iMode );
 	void	Observer_CheckTarget();
 	void	Observer_CheckProperties();
+#ifdef CLIENT_DLL
 	EHANDLE	m_hObserverTarget;
 	float	m_flNextObserverInput;
 	int		m_iObserverWeapon;	// weapon of current tracked target
 	int		m_iObserverLastMode;// last used observer mode
+#endif
 	virtual int IsObserver( void ) { return pev->iuser1 != 0; }
 
 	int					random_seed;    // See that is shared between client & server for shared weapons code
@@ -446,7 +445,9 @@ public:
 	Vector				m_vecAutoAim;
 	BOOL				m_fOnTarget;
 	int					m_iDeaths;
-	float				m_iRespawnFrames;	// used in PlayerDeathThink() to make sure players can always respawn
+#ifdef CLIENT_DLL
+	float				m_iRespawnFrames;
+#endif
 
 	int m_lastx, m_lasty;  // These are the previous update's crosshair angles, DON"T SAVE/RESTORE
 
@@ -616,6 +617,7 @@ public:
 	void SetCustomDecalFrames( int nFrames );
 	int GetCustomDecalFrames( void );
 
+#ifdef CLIENT_DLL
 	float m_flStartCharge;
 	float m_flAmmoStartCharge;
 	float m_flPlayAftershock;
@@ -623,10 +625,13 @@ public:
 	
 	//Player ID
 	int   m_izSBarState[ SBAR_END ];
+#endif
 	float m_flNextSBarUpdateTime;
+#ifdef CLIENT_DLL
 	float m_flStatusBarDisappearDelay;
 	char  m_SbarString0[ SBAR_STRING_SIZE ];
 	char  m_SbarString1[ SBAR_STRING_SIZE ];
+#endif
 	
 	float m_flNextChatTime;
 

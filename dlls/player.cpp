@@ -794,6 +794,17 @@ void CBasePlayer::RemoveAllItems( bool removeSuit, bool removeLongJump )
 	UpdateClientData();
 }
 
+bool CBasePlayer::TryStartSuicideCooldown( void )
+{
+	constexpr float SUICIDE_COOLDOWN = 1.0f;
+
+	if ( m_fNextSuicideTime > gpGlobals->time )
+		return false;
+
+	m_fNextSuicideTime = gpGlobals->time + SUICIDE_COOLDOWN;
+	return true;
+}
+
 /*
  * GLOBALS ASSUMED SET:  g_ulModelIndexPlayer
  *
@@ -858,8 +869,6 @@ void CBasePlayer::Killed( entvars_t *pevAttacker, int iGib )
 	pev->button &= ~IN_DUCK;
 	UTIL_SetSize( pev, VEC_HULL_MIN, VEC_HULL_MAX );
 	SetAnimation( PLAYER_DIE );
-	
-	m_iRespawnFrames = 0;
 
 	pev->modelindex = g_ulModelIndexPlayer;    // don't use eyes
 
@@ -5513,9 +5522,7 @@ void CBasePlayer :: UpdateClientData( void )
 		{
 			InitHUD();
 			m_fGameHUDInitialized = TRUE;
-			
-			m_iObserverLastMode = OBS_ROAMING;
-			
+
 			if ( g_pGameRules->IsMultiplayer() )
 			{
 				FireTargets( "game_playerjoin", this, this, USE_TOGGLE, 0 );

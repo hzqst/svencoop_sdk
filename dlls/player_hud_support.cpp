@@ -39,7 +39,7 @@ bool CBasePlayer::ShowOverheadSprite( const char *spriteName, float zOffset, flo
 	{
 		int model = PrecacheModel_Intercept( NULL, spriteName );
 
-		MESSAGE_BEGIN( MSG_PVS, SVC_TEMPENTITY, pev->origin );
+		MESSAGE_BEGIN( MSG_PAS, SVC_TEMPENTITY, pev->origin );
 			WRITE_BYTE( TE_PLAYERATTACHMENT );
 			WRITE_BYTE( entindex() & 0xff );
 			WRITE_COORD( zOffset );

@@ -14,14 +14,15 @@
 // mp_allowplayerinfo and mp_allowmonsterinfo
 #define INFO_ALLIES_ONLY		2
 
-int CountCharacters( const char *text, char character )
+int UTIL_NumChars( const char *text, char character )
 {
 	if ( !text )
 		return 0;
 
 	int count = 0;
+	const size_t length = strlen( text );
 
-	for ( unsigned int index = 0; index < strlen( text ); index++ )
+	for ( size_t index = 0; index < length; index++ )
 	{
 		if ( text[index] == character )
 			count++;
@@ -212,7 +213,7 @@ void CBasePlayer::UpdateMonsterInfo( void )
 	else
 		UTIL_FormatString( text, sizeof( text ), "%s\nStrength:  %d\n", name, health );
 
-	int lines = CountCharacters( text, '\n' );
+	int lines = UTIL_NumChars( text, '\n' );
 	hudtextparms_t parameters = {};
 
 	parameters.x = 0.04f;

@@ -241,7 +241,7 @@ void as_generate_includes_Callback( const CCommand &command )
 
 	const char *moduleName = command.Arg( 1 );
 	ModuleType::Type moduleType;
-	char buffer[256];
+	char buffer[256] = { 0 };
 
 	if ( !stricmp( moduleName, "plugin" ) )
 		moduleType = ModuleType::PLUGIN;
@@ -258,6 +258,7 @@ void as_generate_includes_Callback( const CCommand &command )
 
 	if ( !info )
 	{
+		UTIL_FormatString( buffer, sizeof( buffer ), "as_generate_includes: module information unavailable for \"%s\"!\n", moduleName );
 		CLIENT_PRINTF( recipient, print_console, buffer );
 		return;
 	}

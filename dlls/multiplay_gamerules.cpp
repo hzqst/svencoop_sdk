@@ -937,6 +937,7 @@ void CHalfLifeMultiplay :: InitHUD( CBasePlayer *pl )
 
 	// Send a score update to enable the HUD scoreboard
 	pl->InitScoreInfo();
+	pl->ResetView();
 
 	// loop through all active players and send their score info to the new client
 	for ( int i = 1; i <= gpGlobals->maxClients; i++ )
@@ -1040,6 +1041,7 @@ void CHalfLifeMultiplay :: ClientDisconnected( edict_t *pClient )
 		if ( pPlayer )
 		{
 			FireTargets( "game_playerleave", pPlayer, pPlayer, USE_TOGGLE, 0 );
+			pPlayer->ResetView();
 
 			// team match?
 			if ( g_teamplay )

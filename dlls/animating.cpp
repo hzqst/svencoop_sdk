@@ -30,11 +30,11 @@
 
 TYPEDESCRIPTION	CBaseAnimating::m_SaveData[] = 
 {
-	DEFINE_FIELD( CBaseMonster, m_flFrameRate, FIELD_FLOAT ),
-	DEFINE_FIELD( CBaseMonster, m_flGroundSpeed, FIELD_FLOAT ),
-	DEFINE_FIELD( CBaseMonster, m_flLastEventCheck, FIELD_TIME ),
-	DEFINE_FIELD( CBaseMonster, m_fSequenceFinished, FIELD_BOOLEAN ),
-	DEFINE_FIELD( CBaseMonster, m_fSequenceLoops, FIELD_BOOLEAN ),
+	DEFINE_FIELD( CBaseAnimating, m_flFrameRate, FIELD_FLOAT ),
+	DEFINE_FIELD( CBaseAnimating, m_flGroundSpeed, FIELD_FLOAT ),
+	DEFINE_FIELD( CBaseAnimating, m_flLastEventCheck, FIELD_TIME ),
+	DEFINE_FIELD( CBaseAnimating, m_fSequenceFinished, FIELD_BOOLEAN ),
+	DEFINE_FIELD( CBaseAnimating, m_fSequenceLoops, FIELD_BOOLEAN ),
 };
 
 IMPLEMENT_SAVERESTORE( CBaseAnimating, CBaseDelay );
@@ -143,6 +143,12 @@ void CBaseAnimating :: ResetSequenceInfo ( )
 int CBaseAnimating :: GetSequenceActivityName( int iSequence )
 {
 	return ::GetSequenceActivityName( GET_MODEL_PTR( ENT( pev ) ), iSequence );
+}
+
+int CBaseAnimating :: GetSequenceEventFrame( void * /*pmodel*/, int sequence, int eventNumber )
+{
+	// The retail server looks up the entity's current model again.
+	return ::GetSequenceEventFrame( GET_MODEL_PTR( ENT( pev ) ), sequence, eventNumber );
 }
 
 // Update gait speed and reset the animation clock in fuser2
@@ -294,21 +300,17 @@ void CBaseAnimating :: GetAutomovement( Vector &origin, Vector &angles, float fl
 
 void CBaseAnimating :: SetBodygroup( int iGroup, int iValue )
 {
-	void *pmodel = GET_MODEL_PTR( ENT(pev) );
-
-	pev->body = SetBodygroupInt( pmodel, pev->body, iGroup, iValue );
+	::SetBodygroup( GET_MODEL_PTR( ENT( pev ) ), pev, iGroup, iValue );
 }
 
 int CBaseAnimating::GetBodygroupSubmodelCount( int iGroup )
 {
-	return GetBodygroupSubmodelCountInt( GET_MODEL_PTR( ENT( pev ) ), iGroup );
+	return ::GetBodygroupSubmodelCount( GET_MODEL_PTR( ENT( pev ) ), pev, iGroup );
 }
 
 int CBaseAnimating :: GetBodygroup( int iGroup )
 {
-	void *pmodel = GET_MODEL_PTR( ENT(pev) );
-
-	return GetBodygroupInt( pmodel, pev->body, iGroup );
+	return ::GetBodygroup( GET_MODEL_PTR( ENT( pev ) ), pev, iGroup );
 }
 
 
@@ -322,7 +324,7 @@ int CBaseAnimating :: ExtractBbox( int sequence, float *mins, float *maxs )
 
 void CBaseAnimating :: SetSequenceBox( void )
 {
-	Vector mins, maxs;
+	Vector mins( 0, 0, 0 ), maxs( 0, 0, 0 );
 
 	// Get sequence bbox
 	if ( ExtractBbox( pev->sequence, mins, maxs ) )

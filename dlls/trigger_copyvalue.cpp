@@ -6,7 +6,6 @@
 #include "server_entvars.h"
 #include "server_support.h"
 #include "CCustomKeyvalues.h"
-#include <float.h>
 #include <limits.h>
 
 #define SF_COPYVALUE_CONSTANT 8
@@ -397,8 +396,8 @@ void CTriggerCopyValue::SpecialValueFloat( float *value, float source )
 			*value -= source;
 			break;
 		case VALUE_OP_DIVIDE:
-			if ( fabs( source ) == 0 )
-				*value = ( *value < 0 ? -1.0 : 0.0 ) * FLT_MAX * ( source < 0 ? -1.0 : 0.0 );
+			if ( source == 0.0f )
+				*value = *value < 0 ? -0.0f : 0.0f;
 			else
 				*value /= source;
 			break;
@@ -439,7 +438,7 @@ void CTriggerCopyValue::SpecialValueFloat( float *value, float source )
 			else if ( *value < 0 )
 				*value = (float) pow( (double) *value, (double) (int) floor( (double) source + 0.5 ) );
 			else
-				*value = fabs( source ) == 0 ? 1.0f : 0.0f;
+				*value = source == 0.0f ? 1.0f : 0.0f;
 			break;
 		default:
 			if ( pev->spawnflags & SF_VALUE_INVERT_TARGET )
@@ -616,9 +615,8 @@ void CTriggerCopyValue::CopyValue( void )
 				{
 					if ( m_iszValueType == VALUE_OP_DIR_TO_ANGLES )
 					{
-						Vector angles;
+						Vector angles = UTIL_VecToAngles( *(Vector *) m_pSrcValue );
 
-						VEC_TO_ANGLES( *(Vector *) m_pSrcValue, angles );
 						for ( int index = 0; index < 3; index++ )
 							if ( !( pev->spawnflags & ( 1 << index ) ) )
 								( (float *) m_pDstValue )[index] = angles[index];

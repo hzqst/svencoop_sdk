@@ -289,7 +289,8 @@ unsigned char *CHud::GetCryptKey(unsigned int index, bool force)
 	if (!buffer[0])
 		return NULL;
 
-	m_pCryptKeys[index] = new unsigned char[m_Crypto.DigesterSize()];
+	if (!m_pCryptKeys[index])
+		m_pCryptKeys[index] = new unsigned char[m_Crypto.DigesterSize()];
 	m_Crypto.Digest(&m_pCryptKeys[index], (const unsigned char *)buffer, strlen(buffer));
 	return m_pCryptKeys[index];
 }
@@ -356,13 +357,14 @@ int CHud::MsgFunc_ClExtrasInfo(const char *pszName, int iSize, void *pbuf)
 			&player, authID, name, description, &level) == 5, "Segments mismatch.");
 		CryptCheck((unsigned int)(player - 1) <= 31, "Player invalid.");
 		CryptCheck((unsigned int)(level + 1) <= 7, "Level invalid.");
-		g_PlayerExtraInfo[player].adminlevel = (short)level;
+		g_PlayerExtraInfo[player].extraslevel = (short)level;
 		result = true;
 	}
 	catch (const std::exception &)
 	{
 	}
 
+	m_Crypto.ClearCryptData(&data);
 	delete[] plain;
 	delete[] message;
 	return result;

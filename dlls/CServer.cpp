@@ -196,15 +196,19 @@ void CServerState::SendIdentity( unsigned int slot )
 	                 ? g_pEngineServer->GetAddressOfPlayer( player->edict(), 0 )
 	                 : GETPLAYERAUTHID( player->edict() );
 
-	// Match the client's ClServerInfo buffer before deriving the key.
+	// Derive the key from the same bounded strings the client reads from ClServerInfo and ServerName.
 	char identity[EXTRAS_AUTHID_LENGTH];
 	UTIL_CopyString( identity, id ? id : "", sizeof( identity ) );
-	const char *hostname = CVAR_GET_STRING( "hostname" );
+	char hostname[MAX_SERVERNAME_LENGTH] = {};
+	UTIL_CopyString( hostname, CVAR_GET_STRING( "hostname" ), sizeof( hostname ) );
 	const char *map = STRING( gpGlobals->mapname );
 	char plain[2048];
 
-	if ( !identity[0] || !hostname || !*hostname || !map || !*map || state.userId < 1 )
+	if ( !identity[0] || !hostname[0] || !map || !*map || state.userId < 1 )
 	{
+		// Players joining while this key is unavailable miss the cached Extras in their initial snapshot.
+		if ( player->m_EncryptedExtras.encryptedData )
+			player->m_bPlayerExtrasDirty = true;
 		state.keyReady = false;
 		player->m_EncryptedExtras.Clear();
 		return;

@@ -2,6 +2,7 @@
 #ifndef TEAMFORTRESSVIEWPORT_H
 #define TEAMFORTRESSVIEWPORT_H
 
+#include "../dlls/cdll_dll.h"
 #include<VGUI_Panel.h>
 #include<VGUI_Frame.h>
 #include<VGUI_TextPanel.h>
@@ -83,7 +84,6 @@ extern int iTeamColors[6][3];
 extern int iNumberOfTeamColors;
 extern TeamFortressViewport *gViewPort;
 
-#define MAX_SERVERNAME_LENGTH	128
 #define MAX_TEAMNAME_SIZE 64
 
 // Command Menu positions 

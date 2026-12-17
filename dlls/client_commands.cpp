@@ -296,7 +296,7 @@ CBaseEntity *ClientCreateEntityByClassname( CBasePlayer *player, const char *cla
 	return entity;
 }
 
-#define PLAYER_COMMAND_TRACE_RANGE 8192
+#define PLAYER_COMMAND_TRACE_RANGE 12048
 #define PLAYER_COMMAND_FOLLOWERS   256
 #define PLAYER_COMMAND_WAIT        4.0f
 #define MEDIC_CALL_RANGE           512
@@ -316,12 +316,14 @@ void TracePlayerHullAt( edict_t *entity, const Vector &origin, TraceResult *trac
 	bool ducking = ( entity->v.flags & FL_DUCKING ) != 0;
 	Vector end( 16, 16, ducking ? 36 : 72 );
 
+	trace->vecEndPos = Vector( 0, 0, 0 );
+	trace->vecPlaneNormal = Vector( 0, 0, 0 );
 	UTIL_TraceHull( origin, end, dont_ignore_monsters, ducking ? head_hull : human_hull, entity, trace );
 }
 
 bool FixPlayerStuck( edict_t *entity )
 {
-	if ( !entity || entity->free )
+	if ( !entity || entity->free || FNullEnt( entity ) )
 		return false;
 
 	if ( strcmp( STRING( entity->v.classname ), "player" ) )
@@ -796,7 +798,7 @@ void CommandDropItem( CBasePlayer *player )
 	if ( CMD_ARGC() < 2 )
 	{
 		ClientPrint( to, HUD_PRINTCONSOLE,
-		             "You need to specify an item name, item index (i.e. #100), or use * to throw away everything.\n"
+		             "You need to specify an item name, item index (i.e. #100), or use * to throw away all items.\n"
 		             "Command \"inventorylist\" shows your inventory contents.\n" );
 		return;
 	}
@@ -846,7 +848,7 @@ static Schedule_t slPlayerMoveAndGuard[] = {
 
 bool IsPlayerFollower( CBaseEntity *entity, CBasePlayer *player )
 {
-	CBaseMonster *monster = entity->MyMonsterPointer();
+	CBaseMonster *monster = entity ? entity->MyMonsterPointer() : NULL;
 
 	return monster && monster->IRelationship( player ) <= R_NO && (CBaseEntity *) monster->m_hTargetEnt == player;
 }
@@ -854,10 +856,11 @@ bool IsPlayerFollower( CBaseEntity *entity, CBasePlayer *player )
 void CommandNpcOrder( CBasePlayer *player, const char *order )
 {
 	CBaseEntity *monsters[PLAYER_COMMAND_FOLLOWERS];
-	int count = player->FindMonstersInWorld( monsters, PLAYER_COMMAND_FOLLOWERS, FL_MONSTER );
 
 	if ( !stricmp( order, "npc_return" ) )
 	{
+		int count = player->FindMonstersInWorld( monsters, PLAYER_COMMAND_FOLLOWERS, FL_MONSTER );
+
 		for ( int index = 0; index < count; index++ )
 		{
 			if ( !IsPlayerFollower( monsters[index], player ) )
@@ -871,6 +874,8 @@ void CommandNpcOrder( CBasePlayer *player, const char *order )
 	}
 	else if ( !stricmp( order, "npc_findcover" ) )
 	{
+		int count = player->FindMonstersInWorld( monsters, PLAYER_COMMAND_FOLLOWERS, FL_MONSTER );
+
 		for ( int index = 0; index < count; index++ )
 		{
 			if ( !IsPlayerFollower( monsters[index], player ) )
@@ -885,13 +890,15 @@ void CommandNpcOrder( CBasePlayer *player, const char *order )
 	else if ( !stricmp( order, "npc_attackmytarget" ) )
 	{
 		CBaseEntity *target = FindEntityForward( player, PLAYER_COMMAND_TRACE_RANGE );
+		CBaseMonster *enemy = target && ( target->pev->flags & FL_MONSTER ) ? target->MyMonsterPointer() : NULL;
 
-		if ( target && ( target->pev->flags & FL_MONSTER ) && target->MyMonsterPointer()
-		     && target->MyMonsterPointer()->IRelationship( player ) >= R_NO )
+		if ( enemy && enemy->IRelationship( player ) >= R_NO )
 		{
+			int count = player->FindMonstersInWorld( monsters, PLAYER_COMMAND_FOLLOWERS, FL_MONSTER );
+
 			for ( int index = 0; index < count; index++ )
 			{
-				CBaseMonster *monster = monsters[index]->MyMonsterPointer();
+				CBaseMonster *monster = monsters[index] ? monsters[index]->MyMonsterPointer() : NULL;
 
 				if ( !monster || monster->IRelationship( player ) > R_NO || target->Classify() == CLASS_PLAYER_ALLY
 				     || (CBaseEntity *) monster->m_hTargetEnt != player )
@@ -909,8 +916,12 @@ void CommandNpcOrder( CBasePlayer *player, const char *order )
 		TraceResult trace;
 		Vector eyes = player->pev->origin + player->pev->view_ofs;
 
+		trace.vecEndPos = Vector( 0, 0, 0 );
+		trace.vecPlaneNormal = Vector( 0, 0, 0 );
 		UTIL_MakeVectors( player->pev->v_angle );
 		UTIL_TraceLine( eyes, eyes + gpGlobals->v_forward * 2048, dont_ignore_monsters, player->edict(), &trace );
+
+		int count = player->FindMonstersInWorld( monsters, PLAYER_COMMAND_FOLLOWERS, FL_MONSTER );
 
 		for ( int index = 0; index < count; index++ )
 		{
@@ -1081,7 +1092,7 @@ void CommandMedic( CBasePlayer *player )
 		if ( strcmp( STRING( entity->pev->classname ), "monster_human_medic_ally" ) )
 			continue;
 
-		CSquadMonster *medic = entity->MySquadMonsterPointer();
+		CSquadMonster *medic = dynamic_cast<CSquadMonster *>( entity );
 
 		if ( medic && medic->HealMePlayer( player ) )
 			break;
@@ -1202,7 +1213,7 @@ void CommandPlayerInfo( CBasePlayer *player )
 	else if ( atoi( CMD_ARGV( 1 ) ) < 1 )
 		target = UTIL_PlayerBySteamId( CMD_ARGV( 1 ) );
 	else
-		target = UTIL_GetActivePlayer( atoi( CMD_ARGV( 1 ) ) );
+		target = UTIL_PlayerByIndex( atoi( CMD_ARGV( 1 ) ) );
 
 	if ( !target )
 	{
@@ -1251,7 +1262,7 @@ void CommandTrigger( CBasePlayer *player )
 	int valueArgument = 3;
 	const char *type = CMD_ARGV( 2 );
 
-	for ( int index = 0; index < ARRAYSIZE( names ); index++ )
+	for ( int index = 0; type && index < ARRAYSIZE( names ); index++ )
 	{
 		if ( !stricmp( type, names[index] ) )
 		{
@@ -1261,7 +1272,8 @@ void CommandTrigger( CBasePlayer *player )
 		}
 	}
 
-	FireTargets( CMD_ARGV( 1 ), player, player, useType, (float) atof( CMD_ARGV( valueArgument ) ) );
+	const char *value = CMD_ARGV( valueArgument );
+	FireTargets( CMD_ARGV( 1 ), player, player, useType, value ? (float) atof( value ) : 0.0f );
 }
 
 void CommandGhost( CBasePlayer *player )
@@ -1399,17 +1411,24 @@ void CommandRemove( void )
 
 	const char *name = CMD_ARGV( 1 );
 
-	if ( !*name )
+	if ( !name || !*name )
 	{
 		ALERT( at_console, "Invalid targetname\n" );
 		return;
 	}
 
-	CBaseEntity *entity = NULL;
+	edict_t *edict = NULL;
 	int removed = 0;
 
-	while ( ( entity = UTIL_FindEntityByTargetname( entity, name ) ) != NULL )
+	while ( ( edict = FIND_ENTITY_BY_TARGETNAME( edict, name ) ) != NULL )
 	{
+		if ( edict->free || FNullEnt( edict ) )
+			break;
+
+		CBaseEntity *entity = CBaseEntity::Instance( edict );
+		if ( !entity )
+			continue;
+
 		UTIL_Remove( entity );
 		removed++;
 	}

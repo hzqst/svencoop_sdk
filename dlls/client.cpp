@@ -1476,16 +1476,47 @@ void CreateBaseline( int player, int eindex, struct entity_state_s *baseline, st
 {
 	baseline->origin		= entity->v.origin;
 	baseline->angles		= entity->v.angles;
+	baseline->velocity		= entity->v.velocity;
+	baseline->basevelocity	= entity->v.basevelocity;
 	baseline->frame			= entity->v.frame;
 	baseline->skin			= (short)entity->v.skin;
+	baseline->animtime		= (int) ( 1000.0 * entity->v.animtime ) / 1000.0;
+	baseline->effects		= entity->v.effects;
+	baseline->sequence		= entity->v.sequence;
+	baseline->body			= entity->v.body;
+	baseline->scale			= entity->v.scale;
+	baseline->gravity		= entity->v.gravity;
+	baseline->fov			= entity->v.fov;
+
+	memcpy( baseline->controller, entity->v.controller, sizeof( entity->v.controller ) );
+	memcpy( baseline->blending, entity->v.blending, sizeof( entity->v.blending ) );
+
+	baseline->aiment = entity->v.aiment ? ENTINDEX( entity->v.aiment ) : 0;
+	if ( entity->v.owner )
+	{
+		const int owner = ENTINDEX( entity->v.owner );
+		if ( owner >= 1 && owner <= gpGlobals->maxClients )
+			baseline->owner = owner;
+	}
+	else
+		baseline->owner = 0;
+
+	baseline->playerclass	= entity->v.playerclass;
+	baseline->gaitsequence	= entity->v.gaitsequence;
+	baseline->iuser1		= entity->v.iuser1;
+	baseline->fuser1		= entity->v.fuser1;
+	baseline->fuser2		= entity->v.fuser2;
 
 	// render information
 	baseline->rendermode	= (byte)entity->v.rendermode;
-	baseline->renderamt		= (byte)entity->v.renderamt;
-	baseline->rendercolor.r	= (byte)entity->v.rendercolor.x;
-	baseline->rendercolor.g	= (byte)entity->v.rendercolor.y;
-	baseline->rendercolor.b	= (byte)entity->v.rendercolor.z;
+	baseline->renderamt		= (byte) (int) entity->v.renderamt;
+	baseline->rendercolor.r	= (byte) (int) entity->v.rendercolor.x;
+	baseline->rendercolor.g	= (byte) (int) entity->v.rendercolor.y;
+	baseline->rendercolor.b	= (byte) (int) entity->v.rendercolor.z;
 	baseline->renderfx		= (byte)entity->v.renderfx;
+
+	// The original server stores the raw weapon model string offset in weaponanim.
+	baseline->weaponanim = entity->v.weaponmodel;
 
 	if ( player )
 	{
@@ -1494,14 +1525,16 @@ void CreateBaseline( int player, int eindex, struct entity_state_s *baseline, st
 
 		baseline->colormap		= eindex;
 		baseline->modelindex	= playermodelindex;
-		baseline->friction		= 1.0;
+		baseline->friction		= entity->v.friction;
 		baseline->movetype		= MOVETYPE_WALK;
-
-		baseline->scale			= entity->v.scale;
 		baseline->solid			= SOLID_SLIDEBOX;
 		baseline->framerate		= 1.0;
-		baseline->gravity		= 1.0;
 
+		baseline->weaponmodel	= ModelIndex_Intercept( STRING( entity->v.weaponmodel ) );
+		baseline->spectator		= entity->v.flags & FL_SPECTATOR;
+		baseline->usehull		= ( entity->v.flags & FL_DUCKING ) ? 1 : 0;
+		baseline->health		= (int) entity->v.health;
+		baseline->fuser4		= entity->v.fuser4;
 	}
 	else
 	{
@@ -1509,13 +1542,14 @@ void CreateBaseline( int player, int eindex, struct entity_state_s *baseline, st
 		baseline->maxs			= entity->v.maxs;
 
 		baseline->colormap		= 0;
-		baseline->modelindex	= entity->v.modelindex;//SV_ModelIndex(pr_strings + entity->v.model);
+		baseline->modelindex	= entity->v.modelindex;
+		baseline->friction		= 1.0;
 		baseline->movetype		= entity->v.movetype;
-
-		baseline->scale			= entity->v.scale;
 		baseline->solid			= entity->v.solid;
 		baseline->framerate		= entity->v.framerate;
-		baseline->gravity		= entity->v.gravity;
+
+		baseline->weaponmodel	= entity->v.weaponmodel;
+		baseline->spectator		= 1;
 	}
 }
 

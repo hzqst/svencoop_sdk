@@ -1396,30 +1396,25 @@ int AddToFullPack( struct entity_state_s *state, int e, edict_t *ent, edict_t *h
 		state->blending[i]   = ent->v.blending[i];
 	}
 
-	state->rendermode    = ent->v.rendermode;
-	state->renderamt     = ent->v.renderamt; 
-	state->renderfx      = ent->v.renderfx;
-	state->rendercolor.r = ent->v.rendercolor.x;
-	state->rendercolor.g = ent->v.rendercolor.y;
-	state->rendercolor.b = ent->v.rendercolor.z;
+	CEnvRenderIndividual *renderer = recipient ? recipient->GetEntityRenderOverride( ent ) : NULL;
 
-	if ( recipient )
+	if ( renderer )
 	{
-		CEnvRenderIndividual *renderer = recipient->GetEntityRenderOverride( ent );
-
-		if ( renderer )
-		{
-			state->rendermode = renderer->GetRenderMode( ent->v.rendermode );
-			state->renderamt = renderer->GetRenderAmt( (int) ent->v.renderamt );
-			state->renderfx = renderer->GetRenderFx( ent->v.renderfx );
-
-			const Vector &color = renderer->GetRenderColor( ent->v.rendercolor );
-
-			state->rendercolor.r = (unsigned char) (int) color.x;
-			state->rendercolor.g = (unsigned char) (int) color.y;
-			state->rendercolor.b = (unsigned char) (int) color.z;
-		}
+		state->rendermode = renderer->GetRenderMode( ent->v.rendermode );
+		state->renderamt = renderer->GetRenderAmt( (int) ent->v.renderamt );
+		state->renderfx = renderer->GetRenderFx( ent->v.renderfx );
 	}
+	else
+	{
+		state->rendermode = ent->v.rendermode;
+		state->renderamt = (int) ent->v.renderamt;
+		state->renderfx = ent->v.renderfx;
+	}
+
+	const Vector &color = renderer ? renderer->GetRenderColor( ent->v.rendercolor ) : ent->v.rendercolor;
+	state->rendercolor.r = (byte) (int) color.x;
+	state->rendercolor.g = (byte) (int) color.y;
+	state->rendercolor.b = (byte) (int) color.z;
 
 	state->aiment = 0;
 	if ( ent->v.aiment )
@@ -1439,29 +1434,30 @@ int AddToFullPack( struct entity_state_s *state, int e, edict_t *ent, edict_t *h
 		}
 	}
 
-	// HACK:  Somewhat...
-	// Class is overridden for non-players to signify a breakable glass object ( sort of a class? )
-	if ( !player )
-	{
-		state->playerclass  = ent->v.playerclass;
-	}
+	state->playerclass = ent->v.playerclass;
+	// Monsters also use these fields for gait animation.
+	state->gaitsequence = ent->v.gaitsequence;
+	state->iuser1 = ent->v.iuser1;
+	state->fuser1 = ent->v.fuser1;
+	state->fuser2 = ent->v.fuser2;
 
-	// Special stuff for players only
 	if ( player )
 	{
-		memcpy( state->basevelocity, ent->v.basevelocity, 3 * sizeof( float ) );
-
-		state->weaponmodel  = ModelIndex_Intercept( STRING( ent->v.weaponmodel ) );
-		state->gaitsequence = ent->v.gaitsequence;
+		state->basevelocity = ent->v.basevelocity;
+		state->weaponmodel = ModelIndex_Intercept( STRING( ent->v.weaponmodel ) );
 		state->spectator = ent->v.flags & FL_SPECTATOR;
-		state->friction     = ent->v.friction;
+		state->friction = ent->v.friction;
+		state->gravity = ent->v.gravity;
+		state->usehull = ( ent->v.flags & FL_DUCKING ) ? 1 : 0;
+		state->health = (int) ent->v.health;
+		state->iuser4 = ent->v.iuser4;
+		state->fuser4 = ent->v.fuser4;
 
-		state->gravity      = ent->v.gravity;
-//		state->team			= ent->v.team;
-//		
-		state->usehull      = ( ent->v.flags & FL_DUCKING ) ? 1 : 0;
-		state->health		= ent->v.health;
+		if ( ent->v.groundentity )
+			state->onground = ENTINDEX( ent->v.groundentity );
 	}
+	else
+		state->spectator = 1;
 
 	return 1;
 }

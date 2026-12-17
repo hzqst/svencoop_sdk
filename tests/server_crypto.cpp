@@ -7,6 +7,13 @@
 #include "../dlls/CServerCrypto.h"
 #include <cassert>
 #include <cstring>
+#include <type_traits>
+
+static_assert( !std::is_copy_constructible<servercryptdata_t>::value, "Cache buffers must have one owner" );
+static_assert( !std::is_copy_assignable<servercryptdata_t>::value, "Cache buffers must have one owner" );
+#ifdef _M_IX86
+static_assert( sizeof( servercryptdata_t ) == 24, "Win32 player cache layout" );
+#endif
 
 enginefuncs_t g_engfuncs = {};
 static int messages;
@@ -46,6 +53,17 @@ int main()
 	const int message = 1;
 
 	assert( crypto.Encrypt( source, payload, sizeof( payload ), sender, sizeof( sender ) ) );
+	// Releasing a temporary recipient message must leave the player's ciphertext intact.
+	{
+		servercryptdata_t temporary;
+		assert( IsEmpty( temporary ) );
+		assert( crypto.Recrypt( source, sender, sizeof( sender ), temporary, receiver, sizeof( receiver ) ) );
+		assert( source.iv != temporary.iv && source.encryptedData != temporary.encryptedData
+		        && source.encryptedDigest != temporary.encryptedDigest );
+	}
+	assert( crypto.Decrypt( source, plain, sender, sizeof( sender ) ) );
+	assert( plain.size() == sizeof( payload ) && !memcmp( plain.data(), payload, sizeof( payload ) ) );
+
 	assert( crypto.Recrypt( source, sender, sizeof( sender ), output, receiver, sizeof( receiver ) ) );
 	assert( crypto.Decrypt( output, plain, receiver, sizeof( receiver ) ) );
 	assert( plain.size() == sizeof( payload ) && !memcmp( plain.data(), payload, sizeof( payload ) ) );
@@ -75,5 +93,6 @@ int main()
 	crypto.Digest( source.encryptedDigest, source.encryptedData, source.encryptedDataLength );
 	assert( !crypto.Decrypt( source, plain, sender, sizeof( sender ) ) && plain.size() == 0 );
 	crypto.ClearCryptData( source );
-	crypto.ClearCryptData( output );
+	source.Clear();
+	assert( IsEmpty( source ) );
 }

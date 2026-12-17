@@ -26,11 +26,13 @@ public:
 	void KillPlayer( CBasePlayer *player, float respawnDelay = -1.0f );
 	bool KickPlayer( CBasePlayer *player, const char *authId = NULL, float minutes = -1.0f );
 	void ClientPutInServer( CBasePlayer *player );
-	bool ConsumePlayerJoin( CBasePlayer *player );
+	bool BeginPlayerHUD( CBasePlayer *player );
+	void SendPlayerExtras( CBasePlayer *player, CBasePlayer *recipient );
 	void ClientDisconnected( edict_s *client );
 	int UpdatePlayerExtras( CBasePlayer *player, bool force = false );
 	const extrasinfo_s *GetPlayerExtras( const CBasePlayer *player ) const;
-	void UpdateClientData( CBasePlayer *player, bool initializeHud = false );
+	enum class HUDUpdate { Regular, Reset, MultiplayerInit };
+	void UpdateClientData( CBasePlayer *player, HUDUpdate hud );
 	bool BanPlayer( CBasePlayer *player, const char *authId, float minutes );
 
 private:

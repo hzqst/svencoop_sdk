@@ -929,7 +929,8 @@ static void AnnouncePlayerJoin( CBasePlayer *pl )
 
 void CHalfLifeMultiplay :: InitHUD( CBasePlayer *pl )
 {
-	const bool joining = CServer::GetInstance()->ConsumePlayerJoin( pl );
+	CServer *server = CServer::GetInstance();
+	const bool joining = server->BeginPlayerHUD( pl );
 	if ( joining )
 		AnnouncePlayerJoin( pl );
 
@@ -951,6 +952,7 @@ void CHalfLifeMultiplay :: InitHUD( CBasePlayer *pl )
 		if ( plr )
 		{
 			plr->SendScoreInfo( pl->edict() );
+			server->SendPlayerExtras( plr, pl );
 
 			MESSAGE_BEGIN( MSG_ONE, gmsgSpectator, NULL, pl->edict() );
 				WRITE_BYTE( i );
@@ -962,7 +964,7 @@ void CHalfLifeMultiplay :: InitHUD( CBasePlayer *pl )
 	// Spawn clears m_flNextWeaponPickup for a new player. Restored players keep their saved delays.
 	pl->ReapplyOverriddenPlayerModel();
 
-	CVoteManager &votes = CServer::GetInstance()->GetVoteManager();
+	CVoteManager &votes = server->GetVoteManager();
 
 	SendMapInfo( pl, votes.GetMapInVoteList( 0 ) ? "votemaplist"
 	                                          : CVAR_GET_STRING( "mapcyclefile" ) );

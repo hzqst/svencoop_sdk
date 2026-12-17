@@ -1,6 +1,7 @@
 #ifndef CSERVERCRYPTO_H
 #define CSERVERCRYPTO_H
 
+#include "ServerCryptData.h"
 #include "../external/cryptopp/gcm.h"
 #include "../external/cryptopp/aes.h"
 #include "../external/cryptopp/sha.h"
@@ -15,16 +16,6 @@ enum
 	SERVER_CRYPTO_TAG_SIZE = 12
 };
 
-struct servercryptdata_t
-{
-	unsigned int   plainLength;
-	unsigned char  *iv;
-	unsigned int   ivLength;
-	unsigned char  *encryptedData;
-	unsigned int   encryptedDataLength;
-	unsigned char  *encryptedDigest;
-};
-
 class CServerCrypto
 {
 public:
@@ -35,7 +26,7 @@ public:
 	              const unsigned char *key, unsigned int keyLength );
 	bool Recrypt( const servercryptdata_t &input, const unsigned char *keyIn, unsigned int keyInLength,
 	              servercryptdata_t &output, const unsigned char *keyOut, unsigned int keyOutLength );
-	void ClearCryptData( servercryptdata_t &data );
+	void ClearCryptData( servercryptdata_t &data ) { data.Clear(); }
 	bool SendCryptData( const servercryptdata_t &data, int message, edict_s *recipient );
 
 private:

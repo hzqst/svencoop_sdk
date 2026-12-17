@@ -115,6 +115,21 @@ static void UpdatePlayerCounters( edict_t *pEntity, USE_TYPE useType )
 	}
 }
 
+static void AnnouncePlayerConnection( edict_t *entity, bool joining )
+{
+	char message[128];
+	const char *name = STRING( entity->v.netname );
+	UTIL_FormatString( message, sizeof( message ), joining ? "- %s has joined the game.\n" : "- %s has left the game.\n",
+	                   *name ? name : "unconnected" );
+
+	MESSAGE_BEGIN( MSG_BROADCAST, gmsgSayText );
+		WRITE_BYTE( ENTINDEX( entity ) );
+		WRITE_STRING( message );
+	MESSAGE_END();
+
+	UTIL_LogPrintf( joining ? "\"%s\" has entered the game\n" : "\"%s\" disconnected\n", PlayerLog( entity ) );
+}
+
 /*
 ===========
 ClientConnect
@@ -164,15 +179,7 @@ void ClientDisconnect( edict_t *pEntity )
 	g_ClientDisconnectHook.Call( 0, player );
 	CSurvivalMode::GetInstance()->ClientDisconnect();
 	UpdatePlayerCounters( pEntity, USE_OFF );
-
-	char text[256] = "" ;
-	if ( pEntity->v.netname )
-		_snprintf( text, sizeof(text), "- %s has left the game\n", STRING(pEntity->v.netname) );
-	text[ sizeof(text) - 1 ] = 0;
-	( *g_engfuncs.pfnMessageBegin )( MSG_ALL, gmsgSayText, NULL, NULL );
-		WRITE_BYTE( ENTINDEX(pEntity) );
-		WRITE_STRING( text );
-	MESSAGE_END();
+	AnnouncePlayerConnection( pEntity, false );
 
 	CSound *pSound;
 	pSound = CSoundEnt::SoundPointerForIndex( CSoundEnt::ClientSoundIndex( pEntity ) );
@@ -241,40 +248,95 @@ void ClientKill( edict_t *pEntity )
 //	respawn( pev );
 }
 
-/*
-===========
-ClientPutInServer
+static void ResetJoiningPlayerInventory( CBasePlayer *player )
+{
+	// A joining player can still be non-solid, so normal holder cleanup may have skipped it.
+	while ( player->m_pInventory )
+	{
+		CInventoryItemNode *node = player->m_pInventory;
+		player->m_pInventory = node->m_pNext;
+		edict_t *entry = node->m_hItem.Get();
+		delete node;
 
-called each time a player is spawned
-============
-*/
+		if ( entry && !entry->free )
+		{
+			CItemInventory *item = dynamic_cast<CItemInventory *>( CBaseEntity::Instance( entry ) );
+			if ( item && item->m_hHolder.Get() == player->edict() )
+				item->Return( true );
+		}
+	}
+
+	MESSAGE_BEGIN( MSG_ONE, gmsgInvRemove, NULL, player->edict() );
+		WRITE_LONG( 0 );
+		WRITE_BYTE( 0 );
+	MESSAGE_END();
+}
+
 void ClientPutInServer( edict_t *pEntity )
 {
-	CBasePlayer *pPlayer;
-
 	entvars_t *pev = &pEntity->v;
+	CBasePlayer *pPlayer = GetClassPtr( (CBasePlayer *) pev );
 
-	pPlayer = GetClassPtr((CBasePlayer *)pev);
-	pPlayer->SetCustomDecalFrames(-1); // Assume none;
-
-	// Allocate a CBasePlayer for pev, and call spawn
+	pPlayer->SetCustomDecalFrames( -1 );
 	pPlayer->m_fConnected = true;
 	pPlayer->ResetOverriddenPlayerModel( true, true );
 
 	CServer::GetInstance()->ClientPutInServer( pPlayer );
-	g_pGameRules->ClientPutIntoServer( pPlayer );
+
+	if ( g_pGameRules )
+		g_pGameRules->ClientPutIntoServer( pPlayer );
+
+	const char *contact = CVAR_GET_STRING( "sv_contact" );
+	if ( contact && *contact )
+		ClientPrint( pev, HUD_PRINTCONSOLE, "Administrative contact for this server is: %s\n", contact );
+
+	if ( !IS_DEDICATED_SERVER() )
+	{
+		CBasePlayer *host = (CBasePlayer *) UTIL_PlayerByIndex( 1 );
+		if ( host )
+		{
+			const char *authId = GETPLAYERAUTHID( host->edict() );
+			ClientPrint( pev, HUD_PRINTCONSOLE, "Host player for this game is: \"%s\" <%s>\n",
+			             STRING( host->pev->netname ), authId ? authId : "" );
+		}
+	}
 
 	pPlayer->m_iAdminLevel = ADMIN_INIT;
+	pPlayer->m_iHideAdmin = 0;
+	pPlayer->m_iHideXtra = 0;
+	pPlayer->m_iWeaponAutoSwitch = 1;
+	ResetJoiningPlayerInventory( pPlayer );
 
-	// Allocate a CBasePlayer for pev, and call spawn
-	pPlayer->Spawn() ;
+	MESSAGE_BEGIN( MSG_ALL, gmsgSpectator );
+		WRITE_BYTE( pPlayer->entindex() );
+		WRITE_BYTE( 0 );
+	MESSAGE_END();
 
-	// Reset interpolation during first frame
-	pPlayer->pev->effects |= EF_NOINTERP;
+	pPlayer->ResetEffects();
+	pPlayer->ApplyEffects();
+	AnnouncePlayerConnection( pEntity, true );
 
-	pPlayer->pev->iuser1 = 0;	// disable any spec modes
-	pPlayer->pev->iuser2 = 0; 
+	if ( pPlayer->CanSpawn() )
+		pPlayer->Spawn();
+	else
+	{
+		CObserver *observer = pPlayer->GetObserver();
+		CBaseEntity *point = observer->FindObserverStartPoint();
 
+		if ( observer->CanUseObserver() )
+		{
+			// Spawn hooks can remove the selected start point.
+			CEntityHandle<CBaseEntity> startPoint;
+			startPoint = point;
+			pPlayer->Spawn();
+			entvars_t *start = startPoint ? startPoint->pev : pev;
+			observer->StartObserver( start->origin, start->angles, false );
+		}
+		else
+			pPlayer->SpawnDead( point );
+	}
+
+	pev->effects |= EF_NOINTERP;
 	g_ClientPutInServerHook.Call( 0, pPlayer );
 	CSurvivalMode::GetInstance()->ClientPutInServer();
 	pPlayer->m_flLastClientPutInServerTime = gpGlobals->time;

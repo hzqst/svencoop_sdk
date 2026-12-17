@@ -4783,13 +4783,13 @@ void CBasePlayer::ForcedRespawnThink( void )
 
 void CBasePlayer::SpawnDead( CBaseEntity *point )
 {
-	if ( !point )
-		point = CBaseEntity::Instance( INDEXENT( 0 ) );
+	CEntityHandle<CBaseEntity> startPoint;
+	startPoint = point ? point : CBaseEntity::Instance( INDEXENT( 0 ) );
 
 	Spawn();
 	RemoveAllItems( false, false );
-	if ( point )
-		Teleport( point->pev->origin, point->pev->angles );
+	if ( startPoint )
+		Teleport( startPoint->pev->origin, startPoint->pev->angles );
 	Killed( pev, GIB_ALWAYS );
 }
 

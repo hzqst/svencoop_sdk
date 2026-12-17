@@ -1473,7 +1473,12 @@ void CommandGetExtras( CBasePlayer *player )
 	             "(Wait until the query finishes.)\n" );
 
 	if ( level != EXTRAS_INIT && level != EXTRAS_ERROR )
-		ClientPrint( player->pev, HUD_PRINTCONSOLE, UTIL_VarArgs( "[Extras] Current level is %d, but this may change in a moment.\n", level ) );
+	{
+		char text[COMMAND_TEXT_LENGTH + 1];
+
+		UTIL_FormatString( text, sizeof( text ), "[Extras] Current level is %d, but this may change in a moment.\n", level );
+		ClientPrint( player->pev, HUD_PRINTCONSOLE, text );
+	}
 }
 
 void CommandHudReset( CBasePlayer *player )

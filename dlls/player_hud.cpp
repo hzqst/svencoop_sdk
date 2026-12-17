@@ -3,28 +3,12 @@
 #include "cbase.h"
 #include "player.h"
 #include "player_hud.h"
+#include "server_support.h"
 #include "user_messages.h"
 #include <float.h>
 
-#define HUD_CHANNELS_PER_GROUP	16
+#define HUD_INVALID_CHANNEL		0xff
 #define HUD_MAX_RECT_SIZE		512
-
-int HudChannel( int group, unsigned char channel )
-{
-	if ( (unsigned int) group > 1 )
-	{
-		ALERT( at_warning, "HUD: Invalid channel group #%d", group );
-		return -1;
-	}
-
-	if ( channel >= HUD_CHANNELS_PER_GROUP )
-	{
-		ALERT( at_warning, "HUD: Invalid channel #%d", channel );
-		return -1;
-	}
-
-	return group * HUD_CHANNELS_PER_GROUP + channel;
-}
 
 void HudWriteFloat( float value )
 {
@@ -37,38 +21,20 @@ void HudWriteFloat( float value )
 	WRITE_BYTE( bits >> 24 );
 }
 
-void HudWriteFloat( float value, float minimum, float maximum )
-{
-	float result = value < minimum ? minimum : value;
-
-	if ( value > maximum )
-		result = maximum;
-
-	HudWriteFloat( result );
-}
-
-void HudWriteColor( const RGBA &color )
-{
-	WRITE_BYTE( color.r );
-	WRITE_BYTE( color.g );
-	WRITE_BYTE( color.b );
-	WRITE_BYTE( color.a );
-}
-
 void HudWriteRectangle( unsigned char left, unsigned char top, short width, short height )
 {
 	WRITE_BYTE( left );
 	WRITE_BYTE( top );
-	WRITE_SHORT( width < 0 ? 0 : width > HUD_MAX_RECT_SIZE ? HUD_MAX_RECT_SIZE : width );
-	WRITE_SHORT( height < 0 ? 0 : height > HUD_MAX_RECT_SIZE ? HUD_MAX_RECT_SIZE : height );
+	WRITE_CLAMP_SHORT( width, 0, HUD_MAX_RECT_SIZE );
+	WRITE_CLAMP_SHORT( height, 0, HUD_MAX_RECT_SIZE );
 }
 
 void HudWriteEffect( float fadein, float fadeout, float hold, float effectTime, unsigned char effect )
 {
-	HudWriteFloat( fadein, 0, FLT_MAX );
-	HudWriteFloat( fadeout, 0, FLT_MAX );
-	HudWriteFloat( hold, -1, FLT_MAX );
-	HudWriteFloat( effectTime, 0, FLT_MAX );
+	WRITE_CLAMP_FLOAT( fadein, 0, FLT_MAX );
+	WRITE_CLAMP_FLOAT( fadeout, 0, FLT_MAX );
+	WRITE_CLAMP_FLOAT( hold, -1, FLT_MAX );
+	WRITE_CLAMP_FLOAT( effectTime, 0, FLT_MAX );
 	WRITE_BYTE( effect );
 }
 
@@ -123,12 +89,12 @@ void UTIL_HudToggleElement( CBaseEntity *entity, int group, unsigned char channe
 	if ( entity && !entity->IsNetClient() )
 		return;
 
-	int wireChannel = HudChannel( group, channel );
+	const byte wireChannel = UTIL_TranslateChannel( channel, group );
 
-	if ( wireChannel < 0 )
+	if ( wireChannel == HUD_INVALID_CHANNEL )
 		return;
 
-	MESSAGE_BEGIN( entity ? MSG_ONE : MSG_ALL, gmsgToggleElem, NULL, entity ? entity->edict() : NULL );
+	MESSAGE_BEGIN_AUTO( entity, gmsgToggleElem );
 	WRITE_BYTE( wireChannel );
 	WRITE_BYTE( visible );
 	MESSAGE_END();
@@ -139,23 +105,23 @@ void UTIL_HudCustomSprite( CBaseEntity *entity, int group, const hudspriteparams
 	if ( entity && !entity->IsNetClient() )
 		return;
 
-	int channel = HudChannel( group, params.channel );
+	const byte channel = UTIL_TranslateChannel( params.channel, group );
 
-	if ( channel < 0 )
+	if ( channel == HUD_INVALID_CHANNEL )
 		return;
 
-	MESSAGE_BEGIN( entity ? MSG_ONE : MSG_ALL, gmsgCustomSprite, NULL, entity ? entity->edict() : NULL );
+	MESSAGE_BEGIN_AUTO( entity, gmsgCustomSprite );
 	WRITE_BYTE( channel );
 	WRITE_LONG( params.flags );
 	WRITE_STRING( STRING( params.spritename ) );
 	HudWriteRectangle( params.left, params.top, params.width, params.height );
 	HudWriteFloat( params.x );
 	HudWriteFloat( params.y );
-	HudWriteColor( params.color1 );
-	HudWriteColor( params.color2 );
+	WRITE_RGBA( params.color1 );
+	WRITE_RGBA( params.color2 );
 	WRITE_BYTE( params.frame );
 	WRITE_BYTE( params.numframes );
-	HudWriteFloat( params.framerate, 0, FLT_MAX );
+	WRITE_CLAMP_FLOAT( params.framerate, 0, FLT_MAX );
 	HudWriteEffect( params.fadeinTime, params.fadeoutTime, params.holdTime, params.fxTime, params.effect );
 	MESSAGE_END();
 }
@@ -165,13 +131,12 @@ void HudNumberDisplay( CBaseEntity *entity, int group, const hudnumdisplayparams
 	if ( entity && !entity->IsNetClient() )
 		return;
 
-	int channel = HudChannel( group, params.channel );
+	const byte channel = UTIL_TranslateChannel( params.channel, group );
 
-	if ( channel < 0 )
+	if ( channel == HUD_INVALID_CHANNEL )
 		return;
 
-	MESSAGE_BEGIN( entity ? MSG_ONE : MSG_ALL, timeDisplay ? gmsgTimeDisplay : gmsgNumDisplay,
-	               NULL, entity ? entity->edict() : NULL );
+	MESSAGE_BEGIN_AUTO( entity, timeDisplay ? gmsgTimeDisplay : gmsgNumDisplay );
 	WRITE_BYTE( channel );
 	WRITE_LONG( params.flags );
 
@@ -188,8 +153,8 @@ void HudNumberDisplay( CBaseEntity *entity, int group, const hudnumdisplayparams
 
 	HudWriteFloat( params.x );
 	HudWriteFloat( params.y );
-	HudWriteColor( params.color1 );
-	HudWriteColor( params.color2 );
+	WRITE_RGBA( params.color1 );
+	WRITE_RGBA( params.color2 );
 	WRITE_STRING( STRING( params.spritename ) );
 	HudWriteRectangle( params.left, params.top, params.width, params.height );
 	HudWriteEffect( params.fadeinTime, params.fadeoutTime, params.holdTime, params.fxTime, params.effect );
@@ -211,13 +176,12 @@ void HudUpdateValue( CBaseEntity *entity, int group, unsigned char channel, floa
 	if ( entity && !entity->IsNetClient() )
 		return;
 
-	int wireChannel = HudChannel( group, channel );
+	const byte wireChannel = UTIL_TranslateChannel( channel, group );
 
-	if ( wireChannel < 0 )
+	if ( wireChannel == HUD_INVALID_CHANNEL )
 		return;
 
-	MESSAGE_BEGIN( entity ? MSG_ONE : MSG_ALL, timeDisplay ? gmsgUpdateTime : gmsgUpdateNum,
-	               NULL, entity ? entity->edict() : NULL );
+	MESSAGE_BEGIN_AUTO( entity, timeDisplay ? gmsgUpdateTime : gmsgUpdateNum );
 	WRITE_BYTE( wireChannel );
 
 	if ( timeDisplay )

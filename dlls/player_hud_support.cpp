@@ -7,6 +7,7 @@
 #include "user_messages.h"
 
 #define MENU_FROM_ANGELSCRIPT 0x80 // ShowMenu "need more" byte
+#define MAX_TEXT_MENU_FRAGMENT 507 // Reserve four header bytes and the string terminator.
 
 void CBasePlayer::SetVModelPos( const Vector &position )
 {
@@ -93,12 +94,23 @@ void CBasePlayer::ShowMenu( int validSlots, int displayTime, char *text, int men
 	if ( !text || !*text )
 		return;
 
-	unsigned int textLength = strlen( text );
+	size_t remaining = strlen( text );
 
 	m_iTextMenuValidSlots = validSlots;
 	m_iTextMenuId = menuId;
 	m_uiTextMenuPage = page;
 	m_flTextMenuExpireTime = displayTime <= 0 ? -1.0f : (float) displayTime + gpGlobals->time;
 
-	UTIL_SendTextMenu( &pev, validSlots, displayTime, text, textLength );
+	while ( remaining > MAX_TEXT_MENU_FRAGMENT )
+	{
+		const char next = text[MAX_TEXT_MENU_FRAGMENT];
+		text[MAX_TEXT_MENU_FRAGMENT] = '\0';
+		ShowMenu( validSlots, displayTime, true, text );
+		text[MAX_TEXT_MENU_FRAGMENT] = next;
+
+		text += MAX_TEXT_MENU_FRAGMENT;
+		remaining -= MAX_TEXT_MENU_FRAGMENT;
+	}
+
+	ShowMenu( validSlots, displayTime, false, text );
 }

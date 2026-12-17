@@ -33,8 +33,9 @@ TYPEDESCRIPTION	CBaseAnimating::m_SaveData[] =
 	DEFINE_FIELD( CBaseAnimating, m_flFrameRate, FIELD_FLOAT ),
 	DEFINE_FIELD( CBaseAnimating, m_flGroundSpeed, FIELD_FLOAT ),
 	DEFINE_FIELD( CBaseAnimating, m_flLastEventCheck, FIELD_TIME ),
-	DEFINE_FIELD( CBaseAnimating, m_fSequenceFinished, FIELD_BOOLEAN ),
-	DEFINE_FIELD( CBaseAnimating, m_fSequenceLoops, FIELD_BOOLEAN ),
+	// FIELD_BOOLEAN reads and writes an int, which would overlap adjacent flags.
+	DEFINE_FIELD( CBaseAnimating, m_fSequenceFinished, FIELD_CHARACTER ),
+	DEFINE_FIELD( CBaseAnimating, m_fSequenceLoops, FIELD_CHARACTER ),
 };
 
 IMPLEMENT_SAVERESTORE( CBaseAnimating, CBaseDelay );
@@ -67,7 +68,7 @@ float CBaseAnimating :: StudioFrameAdvance ( float flInterval )
 			pev->frame -= (int)(pev->frame / 256.0) * 256.0;
 		else
 			pev->frame = (pev->frame < 0.0) ? 0 : 255;
-		m_fSequenceFinished = TRUE;	// just in case it wasn't caught in GetEvents
+		m_fSequenceFinished = true;	// just in case it wasn't caught in GetEvents
 	}
 
 	return flInterval;
@@ -133,7 +134,7 @@ void CBaseAnimating :: ResetSequenceInfo ( )
 
 	m_fSequenceLoops = ((GetSequenceFlags() & STUDIO_LOOPING) != 0);
 	pev->animtime = gpGlobals->time;
-	m_fSequenceFinished = FALSE;
+	m_fSequenceFinished = false;
 	m_flLastEventCheck = gpGlobals->time;
 
 	if ( !FClassnameIs( pev, "monster_furniture" ) )
@@ -210,9 +211,9 @@ void CBaseAnimating :: DispatchAnimEvents ( float flInterval )
 	float flEnd = pev->frame + flInterval * m_flFrameRate * pev->framerate;
 	m_flLastEventCheck = pev->animtime + flInterval;
 
-	m_fSequenceFinished = FALSE;
+	m_fSequenceFinished = false;
 	if (flEnd >= 256 || flEnd <= 0.0) 
-		m_fSequenceFinished = TRUE;
+		m_fSequenceFinished = true;
 
 	int index = 0;
 

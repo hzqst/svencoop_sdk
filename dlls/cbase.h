@@ -949,6 +949,9 @@ public:
 	void ResetSequenceInfo ( );
 	void ResetGaitSequenceInfo( void );
 	int GetSequenceActivityName( int iSequence );
+#ifndef CLIENT_DLL
+	int GetSequenceEventFrame( void *pmodel, int sequence, int eventNumber );
+#endif
 	void DispatchAnimEvents ( float flFutureInterval = 0.1 ); // Handle events that have happend since last time called up until X seconds into the future
 	virtual void HandleAnimEvent( MonsterEvent_t *pEvent ) { return; };
 	float SetBoneController ( int iController, float flValue );

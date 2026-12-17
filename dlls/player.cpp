@@ -3060,6 +3060,7 @@ void CBasePlayer::SpecialSpawn( void )
 	m_afPhysicsFlags = 0;
 	m_fWeaponsBlocked = false;
 	m_hBarnacle = NULL;
+	m_UnknownD24 = 0;
 	m_iKeyValueCheats = 0;
 	m_iCheats = 0;
 	m_fLongJump = false;
@@ -3078,6 +3079,7 @@ void CBasePlayer::SpecialSpawn( void )
 	m_iClientFOV = -1;
 	m_flNextDecalTime = 0;
 	m_flTimeStepSound = 0;
+	m_iPlayerStepLeft = 0;
 	m_flFieldOfView = 0.5f;
 	m_flgeigerDelay = gpGlobals->time + 2.0;
 	m_flNextAttack = UTIL_WeaponTimeBase();
@@ -3187,6 +3189,7 @@ void CBasePlayer::Spawn( void )
 
 	ResetAllMaxAmmoToDefault();
 	memset( m_flNextWeaponPickup, 0, sizeof( m_flNextWeaponPickup ) );
+	m_UnknownD24 = 0;
 
 	m_fLongJump			= FALSE;// no longjump module. 
 
@@ -3210,7 +3213,7 @@ void CBasePlayer::Spawn( void )
 												// are recieved by all clients
 	
 	m_flTimeStepSound	= 0;
-	m_iStepLeft = 0;
+	m_iPlayerStepLeft = 0;
 	m_flFieldOfView		= 0.5;// some monsters use this to determine whether or not the player is looking at them.
 
 	m_bloodColor	= BLOOD_COLOR_RED;
@@ -3295,6 +3298,10 @@ void CBasePlayer::Spawn( void )
 	pev->origin.z += CVAR_GET_FLOAT( "mp_startoffset" );
 
 	SET_VIEW( edict(), edict() );
+
+	char *info = g_engfuncs.pfnGetInfoKeyBuffer( edict() );
+	m_flVoiceEnabled = (float) atoi( g_engfuncs.pfnInfoKeyValue( info, "voice_enable" ) );
+	m_flVoiceEnabled += (float) atoi( g_engfuncs.pfnInfoKeyValue( info, "voice_modenable" ) );
 
 	m_iAdminLevel = AdminLevel( this );
 	m_iHideAdmin = atoi( g_engfuncs.pfnInfoKeyValue( g_engfuncs.pfnGetInfoKeyBuffer( edict() ), "cl_hideadmin" ) );
@@ -3885,6 +3892,10 @@ void CBasePlayer::ImpulseCommands( )
 	int iImpulse = (int)pev->impulse;
 	switch (iImpulse)
 	{
+	case 50:
+		m_bHideAllHUD = !m_bHideAllHUD;
+		break;
+
 	case 99:
 		{
 
@@ -4349,6 +4360,9 @@ int CBasePlayer::GetHideHUD( void )
 
 	if ( CVAR_GET_FLOAT( "mp_suitpower" ) == 0 )
 		flags |= HIDEHUD_ARMOR;
+
+	if ( m_bHideAllHUD )
+		flags |= HIDEHUD_ALL;
 
 	if ( ( m_afPhysicsFlags & PFLAG_CAMERA ) && m_hCamera )
 		flags |= m_hCamera->GetHideHUD();
@@ -5116,6 +5130,7 @@ void CBasePlayer::InitHUD( void )
 	MESSAGE_END();
 
 	g_pGameRules->InitHUD( this );
+	m_flHUDInitTime = gpGlobals->time;
 }
 
 void CBasePlayer::SendActiveFog( void )
@@ -5529,6 +5544,7 @@ void CBasePlayer :: UpdateClientData( void )
 	{
 		m_fInitHUD = FALSE;
 		gInitHUD = FALSE;
+		m_flHUDInitTime = 0;
 		ResetHUD();
 
 		if ( !m_fGameHUDInitialized )
@@ -5897,7 +5913,7 @@ Vector CBasePlayer :: GetAutoaimVector( float flDelta )
 		// flDelta *= 0.5;
 	}
 
-	BOOL m_fOldTargeting = m_fOnTarget;
+	const bool m_fOldTargeting = m_fOnTarget;
 	Vector angles = AutoaimDeflection(vecSrc, flDist, flDelta );
 
 	// update ontarget if changed

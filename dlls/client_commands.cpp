@@ -655,20 +655,20 @@ void PrintPlayerInfo( CBaseEntity *viewer, CBasePlayer *player )
 	ClientPrint( to, HUD_PRINTCONSOLE, "Armor        : %s (%s max)\n", first, second );
 }
 
-void CommandInventoryList( CBasePlayer *player )
+PlayerCommandResult CommandInventoryList( CBasePlayer *player )
 {
 	entvars_t *to = player->pev;
 
 	if ( !player->IsAlive() )
 	{
 		ClientPrint( to, HUD_PRINTCENTER, "Can't check inventory while dead.\n" );
-		return;
+		return PLAYER_COMMAND_RETURN;
 	}
 
 	if ( !player->m_pInventory || !Inventory_Count( player ) )
 	{
 		ClientPrint( to, HUD_PRINTCONSOLE, "You're not holding any inventory.\n" );
-		return;
+		return PLAYER_COMMAND_RETURN;
 	}
 
 	float weight = 0;
@@ -703,6 +703,8 @@ void CommandInventoryList( CBasePlayer *player )
 	ClientPrint( to, HUD_PRINTCONSOLE, "%s\n", text );
 	ClientPrint( to, HUD_PRINTCONSOLE, "Use the 'dropitem' command to throw away an item.\n" );
 	ClientPrint( to, HUD_PRINTCONSOLE, ">>>>>>>> INVENTORY END <<<<<<<<\n\n" );
+
+	return PLAYER_COMMAND_HANDLED;
 }
 
 bool InventoryItemMatches( CItemInventory *item, const char *name )
@@ -728,26 +730,26 @@ void PrintInventoryAction( CBasePlayer *player, const char *action, CItemInvento
 	ClientPrint( player->pev, HUD_PRINTCONSOLE, "%s\n", text );
 }
 
-void CommandActivateItem( CBasePlayer *player )
+PlayerCommandResult CommandActivateItem( CBasePlayer *player )
 {
 	entvars_t *to = player->pev;
 
 	if ( !player->IsAlive() )
 	{
 		ClientPrint( to, HUD_PRINTCONSOLE, "Can't activate inventory while dead.\n" );
-		return;
+		return PLAYER_COMMAND_RETURN;
 	}
 
 	if ( player->pev->flags & FL_FROZEN )
 	{
 		ClientPrint( to, HUD_PRINTCONSOLE, "Can't activate inventory while frozen.\n" );
-		return;
+		return PLAYER_COMMAND_RETURN;
 	}
 
 	if ( !player->m_pInventory || !Inventory_Count( player ) )
 	{
 		ClientPrint( to, HUD_PRINTCONSOLE, "You're not holding any inventory.\n" );
-		return;
+		return PLAYER_COMMAND_RETURN;
 	}
 
 	if ( CMD_ARGC() < 2 )
@@ -755,7 +757,7 @@ void CommandActivateItem( CBasePlayer *player )
 		ClientPrint( to, HUD_PRINTCONSOLE,
 		             "You need to specify an item name or item index (i.e. #100).\n"
 		             "Command \"inventorylist\" shows your inventory contents.\n" );
-		return;
+		return PLAYER_COMMAND_RETURN;
 	}
 
 	const char *name = CMD_ARGV( 1 );
@@ -768,31 +770,33 @@ void CommandActivateItem( CBasePlayer *player )
 		{
 			PrintInventoryAction( player, "Activating item", item );
 			item->Activate( false );
-			return;
+			break;
 		}
 	}
+
+	return PLAYER_COMMAND_HANDLED;
 }
 
-void CommandDropItem( CBasePlayer *player )
+PlayerCommandResult CommandDropItem( CBasePlayer *player )
 {
 	entvars_t *to = player->pev;
 
 	if ( !player->IsAlive() )
 	{
 		ClientPrint( to, HUD_PRINTCONSOLE, "Can't drop inventory while dead.\n" );
-		return;
+		return PLAYER_COMMAND_RETURN;
 	}
 
 	if ( player->pev->flags & FL_FROZEN )
 	{
 		ClientPrint( to, HUD_PRINTCONSOLE, "Can't drop inventory while frozen.\n" );
-		return;
+		return PLAYER_COMMAND_RETURN;
 	}
 
 	if ( !player->m_pInventory || !Inventory_Count( player ) )
 	{
 		ClientPrint( to, HUD_PRINTCONSOLE, "You're not holding any inventory.\n" );
-		return;
+		return PLAYER_COMMAND_RETURN;
 	}
 
 	if ( CMD_ARGC() < 2 )
@@ -800,7 +804,7 @@ void CommandDropItem( CBasePlayer *player )
 		ClientPrint( to, HUD_PRINTCONSOLE,
 		             "You need to specify an item name, item index (i.e. #100), or use * to throw away all items.\n"
 		             "Command \"inventorylist\" shows your inventory contents.\n" );
-		return;
+		return PLAYER_COMMAND_RETURN;
 	}
 
 	const char *name = CMD_ARGV( 1 );
@@ -820,6 +824,8 @@ void CommandDropItem( CBasePlayer *player )
 
 		node = next;
 	}
+
+	return PLAYER_COMMAND_HANDLED;
 }
 
 static Task_t tlPlayerMoveAndHold[] = {
@@ -1062,16 +1068,16 @@ void PrintCommandWait( CBasePlayer *player, float nextTime, const char *format )
 	CLIENT_PRINTF( player->edict(), print_center, UTIL_VarArgs( format, nextTime - gpGlobals->time ) );
 }
 
-void CommandMedic( CBasePlayer *player )
+PlayerCommandResult CommandMedic( CBasePlayer *player )
 {
 	if ( player->m_flNextMiscCommandTime > gpGlobals->time )
-		return;
+		return PLAYER_COMMAND_RETURN;
 
 	if ( !player->IsAlive() && ( player->pev->effects & EF_NODRAW ) && !player->IsObserver() )
-		return;
+		return PLAYER_COMMAND_RETURN;
 
 	if ( player->pev->flags & FL_FROZEN )
-		return;
+		return PLAYER_COMMAND_RETURN;
 
 	CBaseEntity *caller = player;
 
@@ -1080,7 +1086,7 @@ void CommandMedic( CBasePlayer *player )
 		caller = player->GetObserver()->GetDeadBody();
 
 		if ( !caller )
-			return;
+			return PLAYER_COMMAND_RETURN;
 	}
 
 	player->ShowOverheadSprite( "sprites/saveme.spr", CALL_SPRITE_OFFSET, CALL_SPRITE_LIFETIME );
@@ -1102,34 +1108,38 @@ void CommandMedic( CBasePlayer *player )
 
 	EMIT_SOUND( caller->edict(), CHAN_VOICE, sound, 1, ATTN_NORM );
 	player->m_flNextMiscCommandTime = gpGlobals->time + PLAYER_COMMAND_WAIT;
+
+	return PLAYER_COMMAND_HANDLED;
 }
 
-void CommandGrenade( CBasePlayer *player )
+PlayerCommandResult CommandGrenade( CBasePlayer *player )
 {
 	if ( player->m_flNextMiscCommandTime > gpGlobals->time || !player->IsAlive() )
-		return;
+		return PLAYER_COMMAND_RETURN;
 
 	if ( ( player->pev->flags & FL_FROZEN ) || ( player->m_afPhysicsFlags & PFLAG_ONBARNACLE ) )
-		return;
+		return PLAYER_COMMAND_RETURN;
 
 	player->ShowOverheadSprite( "sprites/grenade.spr", CALL_SPRITE_OFFSET, CALL_SPRITE_LIFETIME );
 	CLIENT_COMMAND( player->edict(), "npc_findcover\n" );
 	EMIT_SOUND( player->edict(), CHAN_VOICE, "speech/grenade1.wav", 1, ATTN_NORM );
 	player->m_flNextMiscCommandTime = gpGlobals->time + PLAYER_COMMAND_WAIT;
+
+	return PLAYER_COMMAND_HANDLED;
 }
 
-void CommandStuck( CBasePlayer *player )
+PlayerCommandResult CommandStuck( CBasePlayer *player )
 {
 	if ( !player->IsAlive() || ( player->pev->flags & FL_FROZEN ) || player->pev->movetype != MOVETYPE_WALK )
-		return;
+		return PLAYER_COMMAND_RETURN;
 
 	if ( player->m_afPhysicsFlags & PFLAG_ONBARNACLE )
-		return;
+		return PLAYER_COMMAND_RETURN;
 
 	if ( player->m_flNextMiscCommandTime > gpGlobals->time )
 	{
 		PrintCommandWait( player, player->m_flNextMiscCommandTime, "You must wait %.1f seconds before\nyou can unstick yourself.\n" );
-		return;
+		return PLAYER_COMMAND_RETURN;
 	}
 
 	TraceResult trace;
@@ -1139,13 +1149,15 @@ void CommandStuck( CBasePlayer *player )
 	if ( !trace.fStartSolid )
 	{
 		ClientPrint( player->pev, HUD_PRINTCENTER, "You don't appear to be stuck.\nIf you really are, suicide instead.\n" );
-		return;
+		return PLAYER_COMMAND_RETURN;
 	}
 
 	if ( !FixPlayerStuck( player->edict() ) )
 		ClientPrint( player->pev, HUD_PRINTCENTER, "No open space close enough.\nYou must suicide instead.\n" );
 
 	player->m_flNextMiscCommandTime = gpGlobals->time + PLAYER_COMMAND_WAIT;
+
+	return PLAYER_COMMAND_HANDLED;
 }
 
 void CommandEntityInfo( CBasePlayer *player )
@@ -1248,12 +1260,12 @@ void CommandTimeLeft( CBasePlayer *player )
 	ClientPrint( player->pev, HUD_PRINTCONSOLE, text );
 }
 
-void CommandTrigger( CBasePlayer *player )
+PlayerCommandResult CommandTrigger( CBasePlayer *player )
 {
 	if ( CMD_ARGC() < 2 )
 	{
 		ClientPrint( player->pev, HUD_PRINTCONSOLE, "No target specified.\n" );
-		return;
+		return PLAYER_COMMAND_RETURN;
 	}
 
 	static const char *const names[] = { "off", "on", "set", "toggle", "kill" };
@@ -1274,6 +1286,8 @@ void CommandTrigger( CBasePlayer *player )
 
 	const char *value = CMD_ARGV( valueArgument );
 	FireTargets( CMD_ARGV( 1 ), player, player, useType, value ? (float) atof( value ) : 0.0f );
+
+	return PLAYER_COMMAND_HANDLED;
 }
 
 void CommandGhost( CBasePlayer *player )
@@ -1336,38 +1350,40 @@ void CommandTeleport( CBasePlayer *player )
 	EMIT_SOUND_DYN( player->edict(), CHAN_ITEM, "misc/r_tele3.wav", 1, ATTN_NONE, SND_CHANGE_PITCH, PITCH_NORM );
 }
 
-void CommandToggleLongJump( CBasePlayer *player )
+PlayerCommandResult CommandToggleLongJump( CBasePlayer *player )
 {
 	if ( !player->m_fLongJump )
 	{
 		ClientPrint( player->pev, HUD_PRINTCENTER, "Long jump module not present\n" );
-		return;
+		return PLAYER_COMMAND_RETURN;
 	}
 
 	bool disabled = atoi( g_engfuncs.pfnGetPhysicsKeyValue( player->edict(), "nolj" ) ) != 0;
 
 	g_engfuncs.pfnSetPhysicsKeyValue( player->edict(), "nolj", disabled ? "0" : "1" );
 	ClientPrint( player->pev, HUD_PRINTCENTER, disabled ? "Long jump module ON\n" : "Long jump module OFF\n" );
+
+	return PLAYER_COMMAND_HANDLED;
 }
 
-void CommandSubmitId( CBasePlayer *player )
+PlayerCommandResult CommandSubmitId( CBasePlayer *player )
 {
 	if ( !CanHaveXtra( XTRA_SUBMIT_ID, player ) )
 	{
 		ClientPrint( player->pev, HUD_PRINTCONSOLE, "We don't know you sorry, or you're playing in a LAN game.\n" );
-		return;
+		return PLAYER_COMMAND_HANDLED;
 	}
 
 	if ( player->m_flNextMiscCommandTime > gpGlobals->time )
 	{
 		PrintCommandWait( player, player->m_flNextMiscCommandTime, "You must wait %.1f seconds before\nyou can submit your ID again.\n" );
-		return;
+		return PLAYER_COMMAND_RETURN;
 	}
 
 	const extrasinfo_s *extras = CServer::GetInstance()->GetPlayerExtras( player );
 
 	if ( !extras || !*extras->szName || !*extras->szDescription )
-		return;
+		return PLAYER_COMMAND_HANDLED;
 
 	hudtextparms_t params = { 0 };
 	char text[COMMAND_TEXT_LENGTH + 1];
@@ -1388,6 +1404,8 @@ void CommandSubmitId( CBasePlayer *player )
 	UTIL_HudMessageAll( params, text );
 
 	player->m_flNextMiscCommandTime = gpGlobals->time + 5.0f;
+
+	return PLAYER_COMMAND_HANDLED;
 }
 
 void CommandNodePath( void )
@@ -1401,12 +1419,12 @@ void CommandNodePath( void )
 	ALERT( at_console, found ? "Success: start %d, end %d\n" : "Failure: start %d, end %d\n", start, end );
 }
 
-void CommandRemove( void )
+PlayerCommandResult CommandRemove( CBasePlayer *player )
 {
 	if ( CMD_ARGC() < 2 )
 	{
-		ALERT( at_console, "No target specified.\n" );
-		return;
+		ClientPrint( player->pev, HUD_PRINTCONSOLE, "No target specified.\n" );
+		return PLAYER_COMMAND_RETURN;
 	}
 
 	const char *name = CMD_ARGV( 1 );
@@ -1414,7 +1432,7 @@ void CommandRemove( void )
 	if ( !name || !*name )
 	{
 		ALERT( at_console, "Invalid targetname\n" );
-		return;
+		return PLAYER_COMMAND_RETURN;
 	}
 
 	edict_t *edict = NULL;
@@ -1437,6 +1455,8 @@ void CommandRemove( void )
 		ALERT( at_console, "Removed %d %s\n", removed, removed == 1 ? "entity" : "entities" );
 	else
 		ALERT( at_console, "'%s' not found\n", name );
+
+	return PLAYER_COMMAND_HANDLED;
 }
 
 void CommandShowExtras( CBasePlayer *player )
@@ -1457,12 +1477,12 @@ void CommandShowExtras( CBasePlayer *player )
 	ClientPrint( to, HUD_PRINTCONSOLE, UTIL_VarArgs( "Last queried: %.3f (time now is %.3f)\n", extras->flLastQuery, gpGlobals->time ) );
 }
 
-void CommandGetExtras( CBasePlayer *player )
+PlayerCommandResult CommandGetExtras( CBasePlayer *player )
 {
 	if ( player->m_flNextMiscCommandTime > gpGlobals->time )
 	{
 		PrintCommandWait( player, player->m_flNextMiscCommandTime, "You must wait %.1f seconds before\nyou can use 'getextras' again.\n" );
-		return;
+		return PLAYER_COMMAND_RETURN;
 	}
 
 	int level = XtraLevel( player, false );
@@ -1479,60 +1499,59 @@ void CommandGetExtras( CBasePlayer *player )
 		UTIL_FormatString( text, sizeof( text ), "[Extras] Current level is %d, but this may change in a moment.\n", level );
 		ClientPrint( player->pev, HUD_PRINTCONSOLE, text );
 	}
+
+	return PLAYER_COMMAND_HANDLED;
 }
 
-void CommandHudReset( CBasePlayer *player )
+PlayerCommandResult CommandHudReset( CBasePlayer *player )
 {
 	// Let the first scheduled HUD update finish the join before accepting resets.
 	if ( !player->m_fGameHUDInitialized )
-		return;
+		return PLAYER_COMMAND_RETURN;
 
 	if ( player->m_flNextMiscCommandTime > gpGlobals->time )
 	{
 		PrintCommandWait( player, player->m_flNextMiscCommandTime, "You must wait %.1f seconds before\nyou can use 'hud_reset' again.\n" );
-		return;
+		return PLAYER_COMMAND_RETURN;
 	}
 
 	player->ResetHUD();
 	player->InitHUD();
 	player->SendActiveFog();
+
+	return PLAYER_COMMAND_HANDLED;
 }
 
-// Returns false when the command isn't one of these. A command refused for
-// cheats clears logCommand, as it never took effect
-bool PerformPlayerCommands( CBasePlayer *player, const char *command, bool &logCommand )
+PlayerCommandResult PerformPlayerCommands( CBasePlayer *player, const char *command )
 {
 #define PLAYER_CHEAT_COMMAND( label, requireAlive ) \
 	if ( !CheatsAllowed( player, label, requireAlive, false ) ) \
-	{ \
-		logCommand = false; \
-		return true; \
-	}
+		return PLAYER_COMMAND_NO_LOG
 
 	entvars_t *pev = player->pev;
 
 	if ( !stricmp( command, "medic" ) || !stricmp( command, "heal" ) )
-		CommandMedic( player );
+		return CommandMedic( player );
 	else if ( !stricmp( command, "grenade" ) || !stricmp( command, "takecover" ) )
-		CommandGrenade( player );
+		return CommandGrenade( player );
 	else if ( !stricmp( command, "gibme" ) )
 	{
 		if ( player->IsAlive() )
 			player->TakeDamage( pev, pev, 5000, DMG_ALWAYSGIB );
 	}
 	else if ( !stricmp( command, "stuck" ) || !stricmp( command, "unstuck" ) || !stricmp( command, "unstick" ) )
-		CommandStuck( player );
+		return CommandStuck( player );
 	else if ( !stricmp( command, "inventorylist" ) )
-		CommandInventoryList( player );
+		return CommandInventoryList( player );
 	else if ( !stricmp( command, "activateitem" ) )
-		CommandActivateItem( player );
+		return CommandActivateItem( player );
 	else if ( !stricmp( command, "dropitem" ) )
-		CommandDropItem( player );
+		return CommandDropItem( player );
 	else if ( !stricmp( command, "npc_return" ) || !stricmp( command, "npc_findcover" )
 	          || !stricmp( command, "npc_attackmytarget" ) || !stricmp( command, "npc_moveto" ) )
 	{
 		if ( !player->IsAlive() )
-			return true;
+			return PLAYER_COMMAND_RETURN;
 
 		if ( gpGlobals->time >= player->m_flNextNpcCommandTime )
 			CommandNpcOrder( player, command );
@@ -1610,7 +1629,7 @@ bool PerformPlayerCommands( CBasePlayer *player, const char *command, bool &logC
 		if ( CMD_ARGC() < 2 )
 		{
 			ClientPrint( pev, HUD_PRINTCONSOLE, "Empty points value.\n" );
-			return true;
+			return PLAYER_COMMAND_RETURN;
 		}
 
 		float points = (float) atof( CMD_ARGV( 1 ) );
@@ -1618,7 +1637,7 @@ bool PerformPlayerCommands( CBasePlayer *player, const char *command, bool &logC
 		if ( points == 0 )
 		{
 			ClientPrint( pev, HUD_PRINTCONSOLE, "Invalid points value '%s'.\n", CMD_ARGV( 1 ) );
-			return true;
+			return PLAYER_COMMAND_RETURN;
 		}
 
 		pev->frags += points;
@@ -1627,7 +1646,7 @@ bool PerformPlayerCommands( CBasePlayer *player, const char *command, bool &logC
 	else if ( !stricmp( command, "trigger" ) )
 	{
 		PLAYER_CHEAT_COMMAND( "Trigger", false );
-		CommandTrigger( player );
+		return CommandTrigger( player );
 	}
 	else if ( !stricmp( command, "ent_trigger_ahead" ) )
 	{
@@ -1649,7 +1668,7 @@ bool PerformPlayerCommands( CBasePlayer *player, const char *command, bool &logC
 		if ( !entity )
 		{
 			CLIENT_PRINTF( player->edict(), print_center, "Entity name ahead: No entity found\n" );
-			return true;
+			return PLAYER_COMMAND_HANDLED;
 		}
 
 		const char *text = UTIL_VarArgs( "Entity class name is: %s\nTarget name is: %s\nModel is: %s\n", STRING( entity->pev->classname ),
@@ -1740,7 +1759,7 @@ bool PerformPlayerCommands( CBasePlayer *player, const char *command, bool &logC
 		ClientPrint( pev, HUD_PRINTCENTER, player->m_fDonorExtras ? "Donor extras ON\n" : "Donor extras OFF\n" );
 	}
 	else if ( !stricmp( command, "togglelongjump" ) )
-		CommandToggleLongJump( player );
+		return CommandToggleLongJump( player );
 	else if ( !stricmp( command, "fov" ) )
 	{
 		if ( CheatsAllowed( player, "fov", false, false ) && CMD_ARGC() > 1 )
@@ -1758,18 +1777,14 @@ bool PerformPlayerCommands( CBasePlayer *player, const char *command, bool &logC
 		// Navigation map generation is not available
 	}
 	else if ( !stricmp( command, "submitid" ) )
-		CommandSubmitId( player );
+		return CommandSubmitId( player );
 	else if ( !stricmp( command, "stuck_kill" ) )
 	{
 		if ( !player->IsAlive() )
-			return true;
+			return PLAYER_COMMAND_HANDLED;
 
 		if ( !player->TryStartSuicideCooldown() )
-		{
-			logCommand = false;
-			return true;
-		}
-
+			return PLAYER_COMMAND_RETURN;
 		pev->health = 0;
 		player->Killed( pev, GIB_NOPENALTY );
 	}
@@ -1778,17 +1793,17 @@ bool PerformPlayerCommands( CBasePlayer *player, const char *command, bool &logC
 	else if ( !stricmp( command, "remove" ) )
 	{
 		PLAYER_CHEAT_COMMAND( "Remove", false );
-		CommandRemove();
+		return CommandRemove( player );
 	}
 	else if ( !stricmp( command, "concuss" ) )
 	{
 		if ( !CheatsAllowed( player, "Concuss", false, false ) )
-			return true;
+			return PLAYER_COMMAND_HANDLED;
 
 		if ( CMD_ARGC() >= 2 && !strcmp( CMD_ARGV( 1 ), "?" ) )
 		{
 			ALERT( at_console, "Usage: concuss [amplitude (50.0 - default)] [frequency (1.0 - default)] [fadeTime (1.0 - default)]\n" );
-			return true;
+			return PLAYER_COMMAND_HANDLED;
 		}
 
 		float amplitude = CMD_ARGC() > 1 ? (float) atof( CMD_ARGV( 1 ) ) : 50.0f;
@@ -1800,22 +1815,22 @@ bool PerformPlayerCommands( CBasePlayer *player, const char *command, bool &logC
 	else if ( !stricmp( command, "showextras" ) )
 		CommandShowExtras( player );
 	else if ( !stricmp( command, "getextras" ) )
-		CommandGetExtras( player );
+		return CommandGetExtras( player );
 	else if ( !stricmp( command, "hud_reset" ) )
-		CommandHudReset( player );
+		return CommandHudReset( player );
 	else
-		return false;
+		return PLAYER_COMMAND_UNKNOWN;
 
 #undef PLAYER_CHEAT_COMMAND
 
-	return true;
+	return PLAYER_COMMAND_HANDLED;
 }
 
 void LogClientCommand( CBasePlayer *player, const char *command )
 {
 	cvar_t *logging = CVAR_GET_POINTER( "sv_log_client_commands" );
 
-	if ( !logging || logging->value < 1 || !*command )
+	if ( !logging || !( logging->value >= 1 ) || !*command )
 		return;
 
 	char text[COMMAND_TEXT_LENGTH + 1] = { 0 };

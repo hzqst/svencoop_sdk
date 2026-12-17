@@ -15,7 +15,7 @@ LINK_ENTITY_TO_CLASS( path_condition_controller, CPathConditionController );
 
 void CPathCondition::KeyValue( KeyValueData *data )
 {
-	if ( FStrEq( data->szKeyName, "conditions_reference" ) )
+	if ( !stricmp( data->szKeyName, "conditions_reference" ) )
 	{
 		m_pConditions = CASWaypointManager::GetInstance()->GetConditions( data->szValue );
 		data->fHandled = TRUE;

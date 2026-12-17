@@ -2989,9 +2989,14 @@ ReturnSpot:
 	return pSpot->edict();
 }
 
-bool CBasePlayer::IsMoving( void )
+int CBasePlayer::IsMoving( void ) const
 {
 	return pev->velocity != g_vecZero;
+}
+
+void CBasePlayer::Touch( CBaseEntity *other )
+{
+	// Players skip the monster riding and ally push logic.
 }
 
 bool CBasePlayer::IsRevivable( void )
@@ -5112,6 +5117,15 @@ void CBasePlayer::SendNoCurrentWeapon( void )
 	SendCurrentWeapon( 0, WEAPON_NONE_SELECTED, 0, 0 );
 }
 
+void CBasePlayer::LevelEnd( void )
+{
+}
+
+void CBasePlayer::ResetView( void )
+{
+	SET_VIEW( edict(), edict() );
+}
+
 void CBasePlayer::ResetHUD( void )
 {
 	MESSAGE_BEGIN( MSG_ONE, gmsgResetHUD, NULL, pev );
@@ -6720,16 +6734,17 @@ float CBasePlayer::GetLogFrequency( void )
 	return frequency > 1.0f ? frequency : 1.0f;
 }
 
-void CBasePlayer::LogPlayerStats( void )
+bool CBasePlayer::LogPlayerStats( void )
 {
 	if ( !IsConnected() || !( CVAR_GET_FLOAT( "sv_log_player_frequency" ) > 0.0f ) )
-		return;
+		return true;
 
 	const int health = IsAlive() ? (int) pev->health : -1;
 	const int armor = HasSuit() ? (int) pev->armorvalue : -1;
 
 	UTIL_LogPrintf( "\"%s\" stats: frags=\"%.2f\" deaths=\"%d\" health=\"%d\" armor=\"%d\" \n",
 		PlayerLog( edict() ), pev->frags, m_iDeaths, health, armor );
+	return true;
 }
 
 float CBasePlayer::PlCountBalanceCalc( void )

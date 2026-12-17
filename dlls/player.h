@@ -165,8 +165,6 @@ public:
 	void OnDestroy( void );
 	void OnDisconnect( void );
 	void EXPORT ObserverThink( void );
-	virtual void EnteredObserver( void );
-	virtual void LeftObserver( void );
 	bool DropPlayerWeapon( void );
 	bool CanSpawn( void );
 	void EXPORT ForcedRespawnThink( void );
@@ -233,14 +231,6 @@ public:
 	void SetViewMode( int iMode );
 	void ShowForcedRespawnMessage( int iSeconds );
 	bool TryStartSuicideCooldown( void );
-	virtual void VoteStarted( VOTETYPE type );
-	virtual bool CanStartNextVote( VOTETYPE type );
-	virtual void Vote( VOTEINPUT input, const char *text );
-	virtual bool HasVoted();
-	virtual void ResetVote();
-	virtual VOTEINPUT LastVoteInput();
-	virtual void InitVote();
-	virtual float TimeToStartNextVote();
 
 	void CachePVS( unsigned char *pvs ) { SetPortalVisibilitySet( pvs ); }
 	bool IsPVS( unsigned char *pvs ) const { return MatchesPortalVisibilitySet( pvs ); }
@@ -259,16 +249,16 @@ public:
 #endif
 
 	virtual float GetPointsForDamage( float flDamage );
+#ifdef CLIENT_DLL
 	virtual bool IsMoving( void );
+#else
+	int IsMoving( void ) const override;
+	void Touch( CBaseEntity *other ) override;
 
-#ifndef CLIENT_DLL
 	static float PlCountBalanceCalc( void );
-	float GetLogFrequency( void );
-	void LogPlayerStats( void );
 	void InitScoreInfo( void );
 	void SendScoreInfo( edict_t *recipient );
 	void SendScoreInfoToOtherPlayer( edict_t *recipient, int playerIndex, const char *classificationTag );
-
 #endif
 
 	
@@ -283,6 +273,7 @@ public:
 	float	m_flNextObserverInput;
 	int		m_iObserverWeapon;	// weapon of current tracked target
 	int		m_iObserverLastMode;// last used observer mode
+	virtual int IsObserver( void ) { return pev->iuser1 != 0; }
 #else
 	// Server player state follows the Win32 member order in Build 10257.
 	bool         m_bTextMenuInputReceived;
@@ -291,7 +282,6 @@ public:
 	float        m_flTextMenuExpireTime;
 	int          m_iTextMenuValidSlots;
 #endif
-	virtual int IsObserver( void ) { return pev->iuser1 != 0; }
 
 	int					random_seed;    // See that is shared between client & server for shared weapons code
 
@@ -491,6 +481,12 @@ public:
 	virtual void Duck( void );
 	virtual void PreThink( void );
 	virtual void PostThink( void );
+#ifndef CLIENT_DLL
+	virtual void EnteredObserver( void );
+	virtual void LeftObserver( void );
+	virtual bool IsObserver( void ) const { return pev->iuser1 != 0; }
+	virtual bool IsConnected( void ) const { return m_fConnected; }
+#endif
 	virtual Vector GetGunPosition( void );
 	virtual bool TakeHealth( float flHealth, int bitsDamageType, int health_cap = 0 );
 #ifndef CLIENT_DLL
@@ -514,7 +510,9 @@ public:
 	virtual void StopSneaking( void ) { m_tSneaking = gpGlobals->time + 30; }
 	virtual BOOL IsSneaking( void ) { return m_tSneaking <= gpGlobals->time; }
 	virtual BOOL IsAlive( void ) { return (pev->deadflag == DEAD_NO) && pev->health > 0 && IsConnected(); }
+#ifdef CLIENT_DLL
 	virtual bool IsConnected( void ) { return m_fConnected; }
+#endif
 
 	void DeployWeapon( void );
 	void HolsterWeapon( void );
@@ -658,6 +656,19 @@ public:
 	float m_flNextChatTime;
 #else
 	virtual bool IsValidInfoEntity( CBaseEntity *entity );
+	virtual void LevelEnd( void );
+	virtual void VoteStarted( VOTETYPE type );
+	virtual bool CanStartNextVote( VOTETYPE type );
+	virtual void Vote( VOTEINPUT input, const char *text );
+	virtual bool HasVoted();
+	virtual void ResetVote();
+	virtual VOTEINPUT LastVoteInput();
+	virtual void InitVote();
+	virtual float TimeToStartNextVote();
+	virtual void ResetView( void );
+	virtual float GetLogFrequency( void );
+	virtual bool LogPlayerStats( void );
+
 	void UpdateMonsterInfo( void );
 	bool IsImpostor( const char *name );
 

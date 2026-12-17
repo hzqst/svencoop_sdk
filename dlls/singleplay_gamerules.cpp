@@ -23,6 +23,7 @@
 #include	"gamerules.h"
 #include	"skill.h"
 #include	"items.h"
+#include	"item_inventory.h"
 #include "CASServerManager.h"
 #include "CMap.h"
 
@@ -251,6 +252,11 @@ int CHalfLifeRules::ItemShouldRespawn( CItem *pItem )
 float CHalfLifeRules::FlItemRespawnTime( CItem *pItem )
 {
 	return -1;
+}
+
+float CHalfLifeRules::FlInventoryRespawnTime( CItemInventory *item )
+{
+	return gpGlobals->time + item->m_RespawnDelay.GetRespawnTime( DEFAULT_INVENTORY_RESPAWN_TIME, false );
 }
 
 //=========================================================

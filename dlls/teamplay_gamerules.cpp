@@ -34,8 +34,8 @@ extern DLL_GLOBAL BOOL		g_fGameOver;
 
 CHalfLifeTeamplay :: CHalfLifeTeamplay()
 {
-	m_DisableDeathMessages = FALSE;
-	m_DisableDeathPenalty = FALSE;
+	m_DisableDeathMessages = false;
+	m_DisableDeathPenalty = false;
 
 	memset( team_names, 0, sizeof(team_names) );
 	memset( team_scores, 0, sizeof(team_scores) );
@@ -60,10 +60,7 @@ CHalfLifeTeamplay :: CHalfLifeTeamplay()
 		}
 	}
 	// Has the server set teams
-	if ( strlen( m_szTeamList ) )
-		m_teamLimit = TRUE;
-	else
-		m_teamLimit = FALSE;
+	m_teamLimit = m_szTeamList[0] != 0;
 
 	RecountTeams();
 }
@@ -213,7 +210,7 @@ void CHalfLifeTeamplay::InitHUD( CBasePlayer *pPlayer )
 		UTIL_FormatString( text, sizeof( text ), "* assigned to team %s\n", pPlayer->m_szTeamName );
 	}
 
-	ChangePlayerTeam( pPlayer, pPlayer->m_szTeamName, FALSE, FALSE );
+	ChangePlayerTeam( pPlayer, pPlayer->m_szTeamName, false, false );
 	UTIL_SayText( text, pPlayer );
 	RecountTeams();
 	// update this player with all the other players team info
@@ -232,7 +229,7 @@ void CHalfLifeTeamplay::InitHUD( CBasePlayer *pPlayer )
 }
 
 
-void CHalfLifeTeamplay::ChangePlayerTeam( CBasePlayer *pPlayer, const char *pTeamName, BOOL bKill, BOOL bGib )
+void CHalfLifeTeamplay::ChangePlayerTeam( CBasePlayer *pPlayer, const char *pTeamName, bool bKill, bool bGib )
 {
 	int damageFlags = DMG_GENERIC;
 	int clientIndex = pPlayer->entindex();
@@ -249,14 +246,14 @@ void CHalfLifeTeamplay::ChangePlayerTeam( CBasePlayer *pPlayer, const char *pTea
 	if ( bKill )
 	{
 		// kill the player,  remove a death,  and let them start on the new team
-		m_DisableDeathMessages = TRUE;
-		m_DisableDeathPenalty = TRUE;
+		m_DisableDeathMessages = true;
+		m_DisableDeathPenalty = true;
 
 		entvars_t *pevWorld = VARS( INDEXENT(0) );
 		pPlayer->TakeDamage( pevWorld, pevWorld, 900, damageFlags );
 
-		m_DisableDeathMessages = FALSE;
-		m_DisableDeathPenalty = FALSE;
+		m_DisableDeathMessages = false;
+		m_DisableDeathPenalty = false;
 	}
 
 	// copy out the team name from the model
@@ -318,7 +315,7 @@ void CHalfLifeTeamplay::ClientUserInfoChanged( CBasePlayer *pPlayer, char *infob
 		PlayerLog( pPlayer->edict() ),
 		mdls );
 
-	ChangePlayerTeam( pPlayer, mdls, TRUE, TRUE );
+	ChangePlayerTeam( pPlayer, mdls, true, true );
 	// recound stuff
 	RecountTeams();
 }
@@ -548,7 +545,7 @@ void CHalfLifeTeamplay::RecountTeams( void )
 	if ( num_teams < 2 )
 	{
 		num_teams = 0;
-		m_teamLimit = FALSE;
+		m_teamLimit = false;
 	}
 
 	// Sanity check

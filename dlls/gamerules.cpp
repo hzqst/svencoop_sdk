@@ -55,10 +55,10 @@ const char *CGameRules::GetGameDescription( void )
 
 //=========================================================
 //=========================================================
-BOOL CGameRules::CanHaveAmmo( CBasePlayer *pPlayer, const char *pszAmmoName, int iMaxCarry, int *pEffectiveMax )
+bool CGameRules::CanHaveAmmo( CBasePlayer *pPlayer, const char *pszAmmoName, int iMaxCarry, int *pEffectiveMax )
 {
 	if ( !pszAmmoName )
-		return FALSE;
+		return false;
 
 	return CanHaveAmmo( pPlayer, CBasePlayer::GetAmmoIndex( pszAmmoName ), iMaxCarry, pEffectiveMax );
 }
@@ -125,24 +125,24 @@ EntityHandle<CBaseEntity> CGameRules :: GetPlayerSpawnSpot( CBasePlayer *pPlayer
 
 //=========================================================
 //=========================================================
-BOOL CGameRules::CanHavePlayerItem( CBasePlayer *pPlayer, CBasePlayerItem *pWeapon )
+bool CGameRules::CanHavePlayerItem( CBasePlayer *pPlayer, CBasePlayerItem *pWeapon )
 {
 	CBasePlayerItem *owned = pPlayer->FindItem( pWeapon->pev ? STRING( pWeapon->pev->classname ) : "" );
 	const char *ammoName = pWeapon->pszAmmo1();
-	bool canHaveAmmo = ammoName && CanHaveAmmo( pPlayer, CBasePlayer::GetAmmoIndex( ammoName ), pWeapon->iMaxAmmo1(), NULL );
+	bool canHaveAmmo = ammoName && CanHaveAmmo( pPlayer, ammoName, pWeapon->iMaxAmmo1(), NULL );
 
 	if ( owned )
 	{
 		if ( !canHaveAmmo && !owned->CanHaveDuplicates() )
-			return FALSE;
+			return false;
 
 		if ( CVAR_GET_FLOAT( "mp_weaponstay" ) > 0 && !( pWeapon->pev->spawnflags & SF_CREATEDWEAPON ) )
 		{
 			if ( !owned->CanHaveDuplicates() )
-				return FALSE;
+				return false;
 		}
 		else if ( pWeapon->m_bIsNotAmmoItem )
-			return FALSE;
+			return false;
 	}
 
 	if ( ( pWeapon->iFlags() & ITEM_FLAG_EXHAUSTIBLE ) && pWeapon->PrimaryAmmoIndex() > 0 )
@@ -151,7 +151,7 @@ BOOL CGameRules::CanHavePlayerItem( CBasePlayer *pPlayer, CBasePlayerItem *pWeap
 		return pPlayer->m_rgAmmo[pWeapon->PrimaryAmmoIndex()] < maxAmmo;
 	}
 
-	return TRUE;
+	return true;
 }
 
 //=========================================================

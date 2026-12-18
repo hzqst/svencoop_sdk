@@ -78,8 +78,6 @@ extern bool PM_HACK_GetBarnacleParalyze( void );
 
 BOOL gInitHUD = TRUE;
 
-extern void CopyToBodyQue(entvars_t* pev);
-extern void respawn(entvars_t *pev, BOOL fCopyCorpse);
 extern Vector VecBModelOrigin(entvars_t *pevBModel );
 extern edict_t *EntSelectSpawnPoint( CBaseEntity *pPlayer );
 

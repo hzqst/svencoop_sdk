@@ -2230,7 +2230,7 @@ void CHalfLifeMultiplay :: ChangeLevel( void )
 	}
 }
 
-#define MAX_MOTD_CHUNK  60
+#define MAX_MOTD_CHUNK  47   // The stock client reserves one byte for the terminator in its 48-byte buffer.
 #define MAX_MOTD_LENGTH 4096 // Client m_szMOTD capacity, including the terminator.
 
 void CHalfLifeMultiplay :: SendMOTDToClient( edict_t *client )

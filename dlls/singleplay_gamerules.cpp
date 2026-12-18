@@ -24,8 +24,6 @@
 #include	"skill.h"
 #include	"items.h"
 #include	"item_inventory.h"
-#include "CASServerManager.h"
-#include "CMap.h"
 
 extern DLL_GLOBAL CGameRules	*g_pGameRules;
 extern DLL_GLOBAL bool	g_fGameOver;
@@ -38,9 +36,6 @@ extern int gmsgMOTD;
 CHalfLifeRules::CHalfLifeRules( void )
 {
 	RefreshSkillData();
-
-	CASServerManager::GetInstance()->OnMapBegin();
-	CMap::GetInstance()->LoadMapScriptConfigs();
 }
 
 //=========================================================

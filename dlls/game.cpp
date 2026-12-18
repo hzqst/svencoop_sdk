@@ -70,6 +70,7 @@ cvar_t mp_noblastgibs = { "mp_noblastgibs", "0", FCVAR_PROTECTED };
 cvar_t mp_telefrag = { "mp_telefrag", "0", FCVAR_PROTECTED };
 cvar_t mp_item_respawndelay = { "mp_item_respawndelay", "0", FCVAR_PROTECTED };
 cvar_t mp_startoffset = { "mp_startoffset", "0", FCVAR_PROTECTED };
+static cvar_t sv_lagcompensation = { "sv_lagcompensation", "5.0", FCVAR_PROTECTED };
 cvar_t mp_respawndelay = { "mp_respawndelay", "6", FCVAR_PROTECTED | FCVAR_UNLOGGED };
 cvar_t mp_suitpower = { "mp_suitpower", "1", FCVAR_PROTECTED };
 cvar_t mp_weapon_droprules = { "mp_weapon_droprules", "1", FCVAR_PROTECTED };
@@ -107,6 +108,7 @@ cvar_t mapvotecfgfile = { "mapvotecfgfile", "mapvote.cfg", FCVAR_SERVER | FCVAR_
 cvar_t mp_votekill_respawndelay = { "mp_votekill_respawndelay", "15.0", FCVAR_PROTECTED };
 cvar_t mp_playervotedelay = { "mp_playervotedelay", "120.0", FCVAR_PROTECTED };
 cvar_t mp_bantime = { "mp_bantime", "1440", FCVAR_PROTECTED };
+static cvar_t mp_notimelimit = { "mp_notimelimit", "0.0", FCVAR_SERVER };
 cvar_t mp_playerinactive = { "mp_playerinactive", "30.0", FCVAR_PROTECTED };
 cvar_t mp_kickbantime = { "mp_kickbantime", "25", FCVAR_PROTECTED };
 
@@ -133,6 +135,10 @@ cvar_t	timelimit	= {"mp_timelimit","0", FCVAR_SERVER };
 cvar_t	friendlyfire= {"mp_friendlyfire","0", FCVAR_SERVER };
 cvar_t	npckilling = {"mp_npckill", "1", FCVAR_PROTECTED | FCVAR_UNLOGGED };
 cvar_t npc_dropweapons = { "npc_dropweapons", "0", FCVAR_PROTECTED | FCVAR_UNLOGGED };
+static cvar_t showtriggers = { "showtriggers", "0", FCVAR_PROTECTED | FCVAR_UNLOGGED };
+static cvar_t g_pathfinding = { "g_pathfinding", "1", FCVAR_PROTECTED | FCVAR_UNLOGGED };
+static cvar_t g_runai = { "g_runai", "1", FCVAR_PROTECTED | FCVAR_UNLOGGED };
+static cvar_t g_ai_drawpath = { "g_ai_drawpath", "0", FCVAR_PROTECTED | FCVAR_UNLOGGED };
 cvar_t sv_ai_enemy_detection_mode = { "sv_ai_enemy_detection_mode", "0", FCVAR_PROTECTED | FCVAR_UNLOGGED };
 cvar_t sv_report_unknown_entities = { "sv_report_unknown_entities", "0", FCVAR_PROTECTED | FCVAR_UNLOGGED };
 cvar_t sv_log_monster_damage = { "sv_log_monster_damage", "1.0", FCVAR_PROTECTED };
@@ -140,6 +146,7 @@ cvar_t sv_log_monster_monster_kills = { "sv_log_monster_monster_kills", "0.0", F
 cvar_t sv_log_monster_deaths = { "sv_log_monster_deaths", "0.0", FCVAR_PROTECTED };
 cvar_t sv_log_player_deaths = { "sv_log_player_deaths", "1.0", FCVAR_PROTECTED };
 cvar_t sv_log_player_frequency = { "sv_log_player_frequency", "30.0", FCVAR_PROTECTED };
+static cvar_t sv_log_client_commands = { "sv_log_client_commands", "0.0", FCVAR_PROTECTED };
 cvar_t	falldamage	= {"mp_falldamage","0", FCVAR_SERVER };
 cvar_t	weaponstay	= {"mp_weaponstay","0", FCVAR_SERVER };
 cvar_t	forcerespawn= {"mp_forcerespawn","1", FCVAR_SERVER };
@@ -424,6 +431,7 @@ void GameDLLInit( void )
 	CVAR_REGISTER( &mp_telefrag );
 	CVAR_REGISTER( &mp_item_respawndelay );
 	CVAR_REGISTER( &mp_startoffset );
+	CVAR_REGISTER( &sv_lagcompensation );
 	CVAR_REGISTER( &mp_respawndelay );
 	CVAR_REGISTER( &mp_suitpower );
 	CVAR_REGISTER( &mp_weapon_droprules );
@@ -461,6 +469,7 @@ void GameDLLInit( void )
 	CVAR_REGISTER( &mp_votekill_respawndelay );
 	CVAR_REGISTER( &mp_playervotedelay );
 	CVAR_REGISTER( &mp_bantime );
+	CVAR_REGISTER( &mp_notimelimit );
 	CVAR_REGISTER( &mp_playerinactive );
 	CVAR_REGISTER( &mp_kickbantime );
 
@@ -493,6 +502,10 @@ void GameDLLInit( void )
 	CVAR_REGISTER (&friendlyfire);
 	CVAR_REGISTER (&npckilling);
 	CVAR_REGISTER( &npc_dropweapons );
+	CVAR_REGISTER( &showtriggers );
+	CVAR_REGISTER( &g_pathfinding );
+	CVAR_REGISTER( &g_runai );
+	CVAR_REGISTER( &g_ai_drawpath );
 	CVAR_REGISTER( &sv_ai_enemy_detection_mode );
 	CVAR_REGISTER( &sv_report_unknown_entities );
 	CVAR_REGISTER( &sv_log_monster_damage );
@@ -500,6 +513,7 @@ void GameDLLInit( void )
 	CVAR_REGISTER( &sv_log_monster_deaths );
 	CVAR_REGISTER( &sv_log_player_deaths );
 	CVAR_REGISTER( &sv_log_player_frequency );
+	CVAR_REGISTER( &sv_log_client_commands );
 	CVAR_REGISTER (&falldamage);
 	CVAR_REGISTER (&weaponstay);
 	CVAR_REGISTER (&forcerespawn);

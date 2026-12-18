@@ -137,13 +137,21 @@ static DLL_FUNCTIONS gFunctionTable =
 	AllowLagCompensation,		//pfnAllowLagCompensation
 };
 
+static void DispatchCvarValue( const edict_t *, const char * )
+{
+}
+
+static void DispatchCvarValue2( const edict_t *, int, const char *, const char * )
+{
+}
+
 static NEW_DLL_FUNCTIONS gNewFunctionTable =
 {
 	DispatchOnFreeEntPrivateData,	//pfnOnFreeEntPrivateData
 	GameDLLUninit,				//pfnGameShutdown
 	DispatchShouldCollide,			//pfnShouldCollide
-	NULL,							//pfnCvarValue
-	NULL,							//pfnCvarValue2
+	DispatchCvarValue,				//pfnCvarValue
+	DispatchCvarValue2,				//pfnCvarValue2
 };
 
 static void SetObjectCollisionBox( entvars_t *pev );

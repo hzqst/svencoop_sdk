@@ -562,6 +562,9 @@ public:
 	// custom player functions
 	virtual void ImpulseCommands( void );
 	void CheatImpulseCommands( int iImpulse );
+#ifndef CLIENT_DLL
+	void SprayCustomDecal( void );
+#endif
 
 	void StartDeathCam( void );
 #ifndef CLIENT_DLL

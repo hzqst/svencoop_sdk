@@ -3900,32 +3900,6 @@ void CBasePlayer::ImpulseCommands( void )
 		m_bHideAllHUD = !m_bHideAllHUD;
 		break;
 
-	case 99:
-		{
-
-		int iOn;
-
-		if (!gmsgLogo)
-		{
-			iOn = 1;
-			gmsgLogo = REG_USER_MSG("Logo", 1);
-		} 
-		else 
-		{
-			iOn = 0;
-		}
-		
-		ASSERT( gmsgLogo > 0 );
-		// send "health" update message
-		MESSAGE_BEGIN( MSG_ONE, gmsgLogo, NULL, pev );
-			WRITE_BYTE(iOn);
-		MESSAGE_END();
-
-		if(!iOn)
-			gmsgLogo = 0;
-		break;
-		}
-
 	case 100:
 		if ( FlashlightIsOn() )
 			FlashlightTurnOff();

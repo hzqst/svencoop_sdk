@@ -34,7 +34,7 @@ CCfgFile::CCfgFile(const char *fileName)
 	m_pCommands = NULL;
 	m_bValid = false;
 
-	FileHandle_t file = g_pFileSystem->Open(fileName, "r", "GAME|DEFAULTGAME");
+	FileHandle_t file = OpenGameFile(fileName, "r");
 
 	if (!file)
 	{
@@ -553,13 +553,4 @@ bool CCfgFile::ApplyCfgOnSkill(void)
 	}
 
 	return true;
-}
-
-void CCfgFile::LoadMapScripts( void )
-{
-	for ( CCfgCommand *entry = m_pCommands; entry; entry = entry->m_pNext )
-	{
-		if ( *entry == "map_script" )
-			CASServerManager::GetInstance()->LoadMapScript( entry->GetArg( 0 ) );
-	}
 }

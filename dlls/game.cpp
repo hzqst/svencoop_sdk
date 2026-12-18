@@ -57,19 +57,19 @@ cvar_t mp_allowplayerinfo = { "mp_allowplayerinfo", "1", FCVAR_PROTECTED | FCVAR
 cvar_t mp_timelimit_empty = { "mp_timelimit_empty", "10", FCVAR_PROTECTED };
 cvar_t timeleft_empty = { "mp_timeleft_empty", "0", FCVAR_PROTECTED | FCVAR_UNLOGGED };
 cvar_t mp_nomedkit = { "mp_nomedkit", "0.0", FCVAR_PROTECTED };
-cvar_t mp_disable_pcbalancing = { "mp_disable_pcbalancing", "0", FCVAR_PROTECTED };
-cvar_t mp_disable_medkit_points = { "mp_disable_medkit_points", "0", FCVAR_PROTECTED };
-cvar_t mp_pcbalancing_factorlist = { "mp_pcbalancing_factorlist", "", FCVAR_PROTECTED };
-cvar_t sv_notransition = { "sv_notransition", "", FCVAR_PROTECTED };
-cvar_t mp_barnacle_paralyze = { "mp_barnacle_paralyze", "0", FCVAR_PROTECTED };
-cvar_t mp_disable_autoclimb = { "mp_disable_autoclimb", "0", FCVAR_PROTECTED };
-cvar_t mp_disable_player_rappel = { "mp_disable_player_rappel", "0", FCVAR_PROTECTED };
-cvar_t mp_grapple_mode = { "mp_grapple_mode", "0", FCVAR_PROTECTED };
-cvar_t mp_no_akimbo_uzis = { "mp_no_akimbo_uzis", "0", FCVAR_PROTECTED };
-cvar_t mp_noblastgibs = { "mp_noblastgibs", "0", FCVAR_PROTECTED };
-cvar_t mp_telefrag = { "mp_telefrag", "0", FCVAR_PROTECTED };
-cvar_t mp_item_respawndelay = { "mp_item_respawndelay", "0", FCVAR_PROTECTED };
-cvar_t mp_startoffset = { "mp_startoffset", "0", FCVAR_PROTECTED };
+cvar_t mp_disable_pcbalancing = { "mp_disable_pcbalancing", "0", FCVAR_PROTECTED | FCVAR_UNLOGGED };
+cvar_t mp_disable_medkit_points = { "mp_disable_medkit_points", "0", FCVAR_PROTECTED | FCVAR_UNLOGGED };
+cvar_t mp_pcbalancing_factorlist = { "mp_pcbalancing_factorlist", "", FCVAR_PROTECTED | FCVAR_UNLOGGED };
+cvar_t sv_notransition = { "sv_notransition", "put_mapname_here", FCVAR_PROTECTED };
+cvar_t mp_barnacle_paralyze = { "mp_barnacle_paralyze", "1", FCVAR_PROTECTED };
+cvar_t mp_disable_autoclimb = { "mp_disable_autoclimb", "0", FCVAR_PROTECTED | FCVAR_UNLOGGED };
+cvar_t mp_disable_player_rappel = { "mp_disable_player_rappel", "0", FCVAR_PROTECTED | FCVAR_UNLOGGED };
+cvar_t mp_grapple_mode = { "mp_grapple_mode", "0", FCVAR_PROTECTED | FCVAR_UNLOGGED };
+cvar_t mp_no_akimbo_uzis = { "mp_no_akimbo_uzis", "0", FCVAR_PROTECTED | FCVAR_UNLOGGED };
+cvar_t mp_noblastgibs = { "mp_noblastgibs", "0", FCVAR_PROTECTED | FCVAR_UNLOGGED };
+cvar_t mp_telefrag = { "mp_telefrag", "1.0", FCVAR_PROTECTED };
+cvar_t mp_item_respawndelay = { "mp_item_respawndelay", "-2", FCVAR_PROTECTED };
+cvar_t mp_startoffset = { "mp_startoffset", "0.0", FCVAR_PROTECTED };
 static cvar_t sv_lagcompensation = { "sv_lagcompensation", "5.0", FCVAR_PROTECTED };
 cvar_t mp_respawndelay = { "mp_respawndelay", "6", FCVAR_PROTECTED | FCVAR_UNLOGGED };
 cvar_t mp_suitpower = { "mp_suitpower", "1", FCVAR_PROTECTED };
@@ -122,17 +122,17 @@ cvar_t mp_weapon_respawndelay = { "mp_weapon_respawndelay", "-2", FCVAR_PROTECTE
 cvar_t mp_ammo_respawndelay = { "mp_ammo_respawndelay", "-2", FCVAR_PROTECTED };
 
 cvar_t skillcfgfile = { "skillcfgfile", "skill.cfg", FCVAR_SERVER | FCVAR_UNLOGGED };
-cvar_t sv_disable_online_api = { "sv_disable_online_api", "0", FCVAR_SERVER };
+cvar_t sv_disable_online_api = { "sv_disable_online_api", "0", FCVAR_PROTECTED | FCVAR_UNLOGGED };
 
 // multiplayer server rules
-cvar_t	fragsleft	= {"mp_fragsleft","0", FCVAR_SERVER | FCVAR_UNLOGGED };	  // Don't spam console/log files/users with this changing
-cvar_t	timeleft	= {"mp_timeleft","0" , FCVAR_SERVER | FCVAR_UNLOGGED };	  // "      "
+cvar_t fragsleft = { "mp_fragsleft", "0", FCVAR_PROTECTED | FCVAR_UNLOGGED };
+cvar_t timeleft = { "mp_timeleft", "0", FCVAR_PROTECTED | FCVAR_UNLOGGED };
 
 // multiplayer server rules
-cvar_t	teamplay	= {"mp_teamplay","0", FCVAR_SERVER };
-cvar_t	fraglimit	= {"mp_fraglimit","0", FCVAR_SERVER };
-cvar_t	timelimit	= {"mp_timelimit","0", FCVAR_SERVER };
-cvar_t	friendlyfire= {"mp_friendlyfire","0", FCVAR_SERVER };
+cvar_t teamplay = { "mp_teamplay", "0", FCVAR_PROTECTED };
+cvar_t fraglimit = { "mp_fraglimit", "0", FCVAR_PROTECTED };
+cvar_t timelimit = { "mp_timelimit", "60", FCVAR_PROTECTED };
+cvar_t friendlyfire = { "mp_friendlyfire", "0", FCVAR_PROTECTED };
 cvar_t	npckilling = {"mp_npckill", "1", FCVAR_PROTECTED | FCVAR_UNLOGGED };
 cvar_t npc_dropweapons = { "npc_dropweapons", "0", FCVAR_PROTECTED | FCVAR_UNLOGGED };
 static cvar_t showtriggers = { "showtriggers", "0", FCVAR_PROTECTED | FCVAR_UNLOGGED };
@@ -147,20 +147,20 @@ cvar_t sv_log_monster_deaths = { "sv_log_monster_deaths", "0.0", FCVAR_PROTECTED
 cvar_t sv_log_player_deaths = { "sv_log_player_deaths", "1.0", FCVAR_PROTECTED };
 cvar_t sv_log_player_frequency = { "sv_log_player_frequency", "30.0", FCVAR_PROTECTED };
 static cvar_t sv_log_client_commands = { "sv_log_client_commands", "0.0", FCVAR_PROTECTED };
-cvar_t	falldamage	= {"mp_falldamage","0", FCVAR_SERVER };
-cvar_t	weaponstay	= {"mp_weaponstay","0", FCVAR_SERVER };
-cvar_t	forcerespawn= {"mp_forcerespawn","1", FCVAR_SERVER };
-cvar_t	flashlight	= {"mp_flashlight","0", FCVAR_SERVER };
-cvar_t	aimcrosshair= {"mp_autocrosshair","1", FCVAR_SERVER };
-cvar_t	decalfrequency = {"decalfrequency","30", FCVAR_SERVER };
-cvar_t	teamlist = {"mp_teamlist","hgrunt;scientist", FCVAR_SERVER };
+cvar_t falldamage = { "mp_falldamage", "1", FCVAR_PROTECTED };
+cvar_t weaponstay = { "mp_weaponstay", "1", FCVAR_PROTECTED };
+cvar_t forcerespawn = { "mp_forcerespawn", "0", FCVAR_PROTECTED };
+cvar_t flashlight = { "mp_flashlight", "1", FCVAR_PROTECTED };
+cvar_t aimcrosshair = { "mp_autocrosshair", "0", FCVAR_PROTECTED };
+cvar_t decalfrequency = { "decalfrequency", "30", FCVAR_PROTECTED };
+cvar_t teamlist = { "mp_teamlist", "hgrunt;scientist", FCVAR_PROTECTED };
 cvar_t	teamoverride = {"mp_teamoverride","1" };
 cvar_t	defaultteam = {"mp_defaultteam","0" };
-cvar_t	allowmonsters={"mp_allowmonsters","0", FCVAR_SERVER };
+cvar_t allowmonsters = { "mp_allowmonsters", "1", FCVAR_PROTECTED };
 
-cvar_t  allow_spectators = { "allow_spectators", "0.0", FCVAR_SERVER };		// 0 prevents players from being spectators
+cvar_t allow_spectators = { "allow_spectators", "1.0", FCVAR_SERVER };
 
-cvar_t  mp_chattime = {"mp_chattime","10", FCVAR_SERVER };
+cvar_t mp_chattime = { "mp_chattime", "8.0", FCVAR_PROTECTED };
 cvar_t	mp_keep_globalstate = {"mp_keep_globalstate", "0", FCVAR_PROTECTED};
 
 // Engine Cvars
@@ -781,8 +781,6 @@ void GameDLLInit( void )
 	CVAR_REGISTER ( &sk_stukabat);// {"sk_plr_9mmAR_bullet1","0"};
 	CVAR_REGISTER ( &sk_stukabat_dmg_bite);
 // END REGISTER CVARS FOR SKILL LEVEL STUFF
-
-	SERVER_COMMAND( "exec skill.cfg\n" );
 
 	LinkUserMessages();
 

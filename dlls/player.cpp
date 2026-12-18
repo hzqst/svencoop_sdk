@@ -3892,12 +3892,9 @@ void CBasePlayer :: ForceClientDllUpdate( void )
 ImpulseCommands
 ============
 */
-void CBasePlayer::ImpulseCommands( )
+void CBasePlayer::ImpulseCommands( void )
 {
-	TraceResult	tr;
-
-	int iImpulse = (int)pev->impulse;
-	switch (iImpulse)
+	switch ( pev->impulse )
 	{
 	case 50:
 		m_bHideAllHUD = !m_bHideAllHUD;
@@ -3928,48 +3925,16 @@ void CBasePlayer::ImpulseCommands( )
 			gmsgLogo = 0;
 		break;
 		}
+
 	case 100:
-        // temporary flashlight for level designers
-        if ( FlashlightIsOn() )
-		{
+		if ( FlashlightIsOn() )
 			FlashlightTurnOff();
-		}
-        else 
-		{
+		else
 			FlashlightTurnOn();
-		}
 		break;
 
-	case	201:// paint decal
-		
-		if ( CVAR_GET_FLOAT( "decalfrequency" ) <= -1.0f || gpGlobals->time < m_flNextDecalTime )
-		{
-			// too early!
-			break;
-		}
-
-		UTIL_MakeVectors(pev->v_angle);
-		UTIL_TraceLine ( pev->origin + pev->view_ofs, pev->origin + pev->view_ofs + gpGlobals->v_forward * 128, ignore_monsters, ENT(pev), & tr);
-
-		if ( tr.flFraction < 1.0 )
-		{// line hit something, so paint a decal
-			bool canSpray = true;
-
-			g_PlayerPreDecalHook.Call( 0, this, &tr, &canSpray );
-
-			if ( !canSpray )
-			{
-				m_flNextDecalTime = gpGlobals->time + 0.1f;
-				break;
-			}
-
-			g_PlayerDecalHook.Call( 0, this, &tr );
-
-			CSprayCan *pCan = GetClassPtr((CSprayCan *)NULL);
-			pCan->Spawn( pev );
-			m_flNextDecalTime = gpGlobals->time + CVAR_GET_FLOAT( "decalfrequency" );
-		}
-
+	case 201:
+		SprayCustomDecal();
 		break;
 
 	case 204:
@@ -3977,12 +3942,41 @@ void CBasePlayer::ImpulseCommands( )
 		break;
 
 	default:
-		// check all of the cheat impulse commands now
-		CheatImpulseCommands( iImpulse );
+		CheatImpulseCommands( pev->impulse );
 		break;
 	}
-	
+
 	pev->impulse = 0;
+}
+
+void CBasePlayer::SprayCustomDecal( void )
+{
+	if ( CVAR_GET_FLOAT( "decalfrequency" ) <= -1.0f || gpGlobals->time < m_flNextDecalTime )
+		return;
+
+	UTIL_MakeVectors( pev->v_angle );
+
+	const Vector origin = pev->origin + pev->view_ofs;
+	TraceResult tr = {};
+	UTIL_TraceLine( origin, origin + gpGlobals->v_forward * 128, ignore_monsters, edict(), &tr );
+
+	if ( tr.flFraction >= 1.0f )
+		return;
+
+	bool canSpray = true;
+	g_PlayerPreDecalHook.Call( 0, this, &tr, &canSpray );
+
+	if ( !canSpray )
+	{
+		m_flNextDecalTime = gpGlobals->time + 0.1f;
+		return;
+	}
+
+	g_PlayerDecalHook.Call( 0, this, &tr );
+
+	CSprayCan *pCan = GetClassPtr( (CSprayCan *)NULL );
+	pCan->Spawn( pev );
+	m_flNextDecalTime = gpGlobals->time + CVAR_GET_FLOAT( "decalfrequency" );
 }
 
 //=========================================================

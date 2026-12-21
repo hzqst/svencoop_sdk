@@ -52,6 +52,9 @@ void CServer_SoundEngine::PrecacheSound(const char *sample)
 	if (*sample == '*')
 		sample++;
 
+	if (!*sample)
+		return;
+
 	for (const auto& sound : m_Sounds)
 	{
 		if (sound == sample)

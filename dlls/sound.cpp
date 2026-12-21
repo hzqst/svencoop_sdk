@@ -1343,12 +1343,12 @@ void EMIT_SOUND_DYN(edict_t *entity, int channel, const char *sample, float volu
 void EMIT_SOUND_DYN( edict_t *entity, int channel, const char *sample, float volume, float attenuation,
                      int flags, int pitch, int targetPlayer, bool useOrigin, const Vector &origin )
 {
-	if ( !sample )
+	if ( !sample || !*sample )
 		return;
 
 	const char *replacement = FindSoundReplacementSample( entity, sample );
 
-	if ( !replacement )
+	if ( !replacement || !*replacement )
 		return;
 
 	if ( stricmp( replacement, sample ) )

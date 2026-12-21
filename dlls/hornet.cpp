@@ -88,7 +88,8 @@ void CHornet :: Spawn( void )
 		m_flFlySpeed = HORNET_ORANGE_SPEED;
 	}
 
-	SET_MODEL(ENT( pev ), "models/hornet.mdl");
+	if ( !SetupModel() )
+		SET_MODEL(ENT( pev ), "models/hornet.mdl");
 	UTIL_SetSize( pev, g_vecZero, g_vecZero );
 
 	SetTouch( &CHornet::DieTouch );
@@ -131,9 +132,11 @@ void CHornet :: Spawn( void )
 
 void CHornet :: Precache()
 {
-	PrecacheModel_Intercept( this, "models/hornet.mdl" );
+	CBaseEntity::Precache();
 
-	PrecacheEntitySoundList( this );
+	if ( NeedsDefaultModelAfterReplacement( pev ) )
+		PrecacheModel_Intercept( this, "models/hornet.mdl" );
+
 	PrecacheSound_Intercept( this, "agrunt/ag_fire1.wav" );
 	PrecacheSound_Intercept( this, "agrunt/ag_fire2.wav" );
 	PrecacheSound_Intercept( this, "agrunt/ag_fire3.wav" );

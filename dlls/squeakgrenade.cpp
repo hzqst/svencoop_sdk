@@ -509,8 +509,11 @@ void CSqueak::PrimaryAttack( void )
 	SendWeaponAnim( SQUEAK_THROW, 0, 0 );
 	m_hPlayer->SetAnimation( PLAYER_ATTACK1 );
 
-	CSqueakGrenade *pSqueak = (CSqueakGrenade *) CBaseEntity::Create( "monster_snark", g_vecZero, m_hPlayer->pev->v_angle, false, m_hPlayer->edict() );
-			pSqueak->pev->velocity = gpGlobals->v_forward * 200 + m_hPlayer->pev->velocity;
+	CSqueakGrenade *pSqueak = (CSqueakGrenade *) CBaseEntity::Create( "monster_snark", tr.vecEndPos, m_hPlayer->pev->v_angle, false, m_hPlayer->edict() );
+	if ( !pSqueak )
+		return;
+
+	pSqueak->pev->velocity = gpGlobals->v_forward * 200 + m_hPlayer->pev->velocity;
 	pSqueak->SetClassification( m_hPlayer->Classify() );
 	pSqueak->m_bNestAlly = true;
 	pSqueak->pev->spawnflags = 1;

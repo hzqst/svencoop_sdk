@@ -2370,6 +2370,19 @@ void UTIL_PrecacheOther( const char *szClassname )
 	REMOVE_ENTITY(pent);
 }
 
+// Spawn may remove the entity or ask the caller to discard it.
+CBaseEntity *SpawnCreatedEntity( CBaseEntity *entity )
+{
+	edict_t *pent = entity->edict();
+	if ( DispatchSpawn( pent ) == -1 )
+	{
+		REMOVE_ENTITY( pent );
+		return NULL;
+	}
+
+	return CBaseEntity::Instance( pent );
+}
+
 void UTIL_PrecacheMonster( const char *className, bool ally )
 {
 	edict_t *entity = CREATE_NAMED_ENTITY( MAKE_STRING( className ) );
@@ -2410,6 +2423,20 @@ CWorld *GetModelReplacementWorld( void )
 		edict = ENT( 0 );
 
 	return edict && !edict->free ? static_cast<CWorld *>( GET_PRIVATE( edict ) ) : NULL;
+}
+
+// SetupModel also falls back when the resolved model is the pickup placeholder.
+bool NeedsDefaultModelAfterReplacement( const entvars_t *pev )
+{
+	const char *model = pev->model ? STRING( pev->model ) : NULL;
+	if ( model && g_szModelReplacement )
+	{
+		CWorld *world = GetModelReplacementWorld();
+		if ( world )
+			model = world->MODELREPLACEMENT_Find( model );
+	}
+
+	return !model || !*model || !stricmp( model, "models/w_svencoop_pickup.mdl" );
 }
 
 int PrecacheModel_Intercept( CBaseEntity *entity, const char *model )

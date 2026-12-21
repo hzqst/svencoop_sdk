@@ -5788,21 +5788,15 @@ CBaseEntity* CBaseMonster :: DropItem ( const char *pszItemName, const Vector &v
 		return NULL;
 	}
 
-	CBaseEntity *pItem = CBaseEntity::Create( pszItemName, vecPos, vecAng, false, edict() );
-
-	if ( pItem )
-	{
-		// do we want this behavior to be default?! (sjb)
-		pItem->pev->velocity = pev->velocity;
-		pItem->pev->avelocity = Vector ( 0, RANDOM_FLOAT( 0, 100 ), 0 );
-		return pItem;
-	}
-	else
+	CBaseEntity *pItem = CBaseEntity::Create( pszItemName, vecPos, vecAng, true, edict() );
+	if ( !pItem )
 	{
 		ALERT ( at_console, "DropItem() - Didn't create!\n" );
-		return FALSE;
+		return NULL;
 	}
 
+	pItem->pev->spawnflags |= SF_DELAYREMOVE | SF_CREATEDWEAPON;
+	return DropItem( SpawnCreatedEntity( pItem ), vecPos, vecAng );
 }
 
 

@@ -201,9 +201,10 @@ void SequencePrecache( void *pmodel, const char *pSequenceName )
 
 			if ( IsSoundEvent( pevent[i].event ) )
 			{
-				if ( !strlen(pevent[i].options) )
+				if ( !pevent[i].options[0] )
 				{
 					ALERT( at_error, "Bad sound event %d in sequence %s :: %s (sound is \"%s\")\n", pevent[i].event, pstudiohdr->name, pSequenceName, pevent[i].options );
+					continue;
 				}
 
 				PRECACHE_SOUND( gpGlobals->pStringBase + AllocStringLocal( pevent[i].options ) );

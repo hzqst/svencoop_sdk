@@ -325,16 +325,6 @@ void CHeadCrab :: Spawn()
 	}
 }
 
-static bool HeadCrabNeedsDefaultModel( const entvars_t *pev )
-{
-	// SetupModel also falls back when the resolved model is the pickup placeholder.
-	const char *model = pev->model ? STRING( pev->model ) : NULL;
-	if ( model && g_szModelReplacement )
-		model = GetModelReplacementWorld()->MODELREPLACEMENT_Find( model );
-
-	return !model || !*model || !stricmp( model, "models/w_svencoop_pickup.mdl" );
-}
-
 //=========================================================
 // Precache - precaches all resources this monster needs
 //=========================================================
@@ -355,7 +345,7 @@ void CHeadCrab :: Precache()
 	for ( const char *sample : pBiteSounds )
 		PrecacheSound_Intercept( this, sample );
 
-	if ( HeadCrabNeedsDefaultModel( pev ) )
+	if ( NeedsDefaultModelAfterReplacement( pev ) )
 	{
 		if ( CClassicMode::GetInstance()->IsEnabled() )
 			UTIL_PrecacheModel( this, "models/hlclassic/headcrab.mdl" );
@@ -593,7 +583,7 @@ void CBabyCrab :: Precache( void )
 {
 	CHeadCrab::Precache();
 
-	if ( HeadCrabNeedsDefaultModel( pev ) )
+	if ( NeedsDefaultModelAfterReplacement( pev ) )
 		UTIL_PrecacheModel( this, "models/baby_headcrab.mdl" );
 }
 

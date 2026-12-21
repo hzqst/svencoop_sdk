@@ -36,7 +36,7 @@ void CServer_SoundEngine::Initialize(void)
 
 int CServer_SoundEngine::LookupSoundIndex(char *sample)
 {
-	if (!sample)
+	if (!sample || !*sample)
 		return -1;
 
 	for (std::size_t i = 0; i < m_Sounds.size(); ++i)
@@ -87,6 +87,9 @@ void CServer_SoundEngine::PlaySound(edict_t *entity, int channel, char *sample,
 
 	if (*sample == '*')
 		sample++;
+
+	if (!*sample)
+		return;
 
 	int soundIndex;
 

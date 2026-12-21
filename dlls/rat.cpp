@@ -95,7 +95,10 @@ void CRat :: Spawn()
 //=========================================================
 void CRat :: Precache()
 {
-	PrecacheModel_Intercept( this, "models/bigrat.mdl" );
+	CBaseEntity::Precache();
+
+	if ( NeedsDefaultModelAfterReplacement( pev ) )
+		PrecacheModel_Intercept( this, "models/bigrat.mdl" );
 }	
 
 //=========================================================

@@ -159,12 +159,16 @@ void CRoach :: Spawn()
 //=========================================================
 void CRoach :: Precache()
 {
-	if ( CClassicMode::GetInstance()->IsEnabled() )
-		PrecacheModel_Intercept( this, "models/hlclassic/roach.mdl" );
-	else
-		PrecacheModel_Intercept( this, "models/roach.mdl" );
+	CBaseEntity::Precache();
 
-	PrecacheEntitySoundList( this );
+	if ( NeedsDefaultModelAfterReplacement( pev ) )
+	{
+		if ( CClassicMode::GetInstance()->IsEnabled() )
+			PrecacheModel_Intercept( this, "models/hlclassic/roach.mdl" );
+		else
+			PrecacheModel_Intercept( this, "models/roach.mdl" );
+	}
+
 	PrecacheSound_Intercept( this, "roach/rch_die.wav" );
 	PrecacheSound_Intercept( this, "roach/rch_walk.wav" );
 	PrecacheSound_Intercept( this, "roach/rch_smash.wav" );

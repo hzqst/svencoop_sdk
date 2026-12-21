@@ -798,7 +798,21 @@ int CBigMomma :: TakeDamage( entvars_t *pevInflictor, entvars_t *pevAttacker, fl
 
 void CBigMomma :: LayHeadcrab( void )
 {
-	CBaseEntity *pChild = CBaseEntity::Create( BIG_CHILDCLASS, pev->origin, pev->angles, false, edict() );
+	CBaseEntity *pChild = CBaseEntity::Create( BIG_CHILDCLASS, pev->origin, pev->angles, true, edict() );
+	if ( !pChild )
+		return;
+
+	CBaseMonster *pMonster = pChild->MyMonsterPointer();
+	if ( pMonster )
+	{
+		pMonster->m_fPlayerAlly = m_fPlayerAlly;
+		pMonster->m_fOverrideClass = m_fOverrideClass;
+		pMonster->m_iClassSelection = m_iClassSelection;
+	}
+
+	pChild = SpawnCreatedEntity( pChild );
+	if ( !pChild )
+		return;
 
 	pChild->pev->spawnflags |= SF_MONSTER_FALL_TO_GROUND;
 

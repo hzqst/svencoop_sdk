@@ -2370,6 +2370,19 @@ void UTIL_PrecacheOther( const char *szClassname )
 	REMOVE_ENTITY(pent);
 }
 
+// Spawn may remove the entity or ask the caller to discard it.
+CBaseEntity *SpawnCreatedEntity( CBaseEntity *entity )
+{
+	edict_t *pent = entity->edict();
+	if ( DispatchSpawn( pent ) == -1 )
+	{
+		REMOVE_ENTITY( pent );
+		return NULL;
+	}
+
+	return CBaseEntity::Instance( pent );
+}
+
 void UTIL_PrecacheMonster( const char *className, bool ally )
 {
 	edict_t *entity = CREATE_NAMED_ENTITY( MAKE_STRING( className ) );

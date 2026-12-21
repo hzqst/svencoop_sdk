@@ -2387,7 +2387,10 @@ void CEnvFunnel::Spawn( void )
 // Beverage Dispenser
 // overloaded pev->frags, is now a flag for whether or not a can is stuck in the dispenser. 
 // overloaded pev->health, is now how many cans remain in the machine.
+// pev->weapons is the health granted by each can.
 //=========================================================
+static const char *const DEFAULT_SODA_MODEL = "models/can.mdl";
+
 class CEnvBeverage : public CBaseDelay
 {
 public:
@@ -2398,8 +2401,8 @@ public:
 
 void CEnvBeverage :: Precache ( void )
 {
-	PRECACHE_MODEL( "models/can.mdl" );
-	PRECACHE_SOUND( "weapons/g_bounce3.wav" );
+	UTIL_PrecacheModel( this, pev->model ? STRING( pev->model ) : DEFAULT_SODA_MODEL );
+	PrecacheSound_Intercept( this, "weapons/g_bounce3.wav" );
 }
 
 LINK_ENTITY_TO_CLASS( env_beverage, CEnvBeverage );
@@ -2412,7 +2415,9 @@ void CEnvBeverage::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE 
 		return;
 	}
 
-	CBaseEntity *pCan = CBaseEntity::Create( "item_sodacan", pev->origin, pev->angles, false, edict() );
+	CBaseEntity *pCan = CBaseEntity::Create( "item_sodacan", pev->origin, pev->angles, true, edict() );
+	if ( !pCan )
+		return;
 
 	if ( pev->skin == 6 )
 	{
@@ -2424,11 +2429,15 @@ void CEnvBeverage::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE 
 		pCan->pev->skin = pev->skin;
 	}
 
+	pCan->pev->model = pev->model;
+	pCan = SpawnCreatedEntity( pCan );
+	if ( !pCan )
+		return;
+
 	pev->frags = 1;
 	pev->health--;
-
-	//SetThink (SUB_Remove);
-	//pev->nextthink = gpGlobals->time;
+	if ( pev->weapons )
+		pCan->pev->weapons = pev->weapons;
 }
 
 void CEnvBeverage::Spawn( void )
@@ -2468,11 +2477,12 @@ void CItemSoda::Spawn( void )
 	pev->solid = SOLID_NOT;
 	pev->movetype = MOVETYPE_TOSS;
 
-	SET_MODEL ( ENT(pev), "models/can.mdl" );
+	SET_MODEL( edict(), pev->model ? STRING( pev->model ) : DEFAULT_SODA_MODEL );
 	UTIL_SetSize ( pev, Vector ( 0, 0, 0 ), Vector ( 0, 0, 0 ) );
 	
 	SetThink (&CItemSoda::CanThink);
 	pev->nextthink = gpGlobals->time + 0.5;
+	pev->weapons = 1;
 }
 
 void CItemSoda::CanThink ( void )
@@ -2492,9 +2502,7 @@ void CItemSoda::CanTouch ( CBaseEntity *pOther )
 		return;
 	}
 
-	// spoit sound here
-
-	pOther->TakeHealth( 1, DMG_GENERIC );// a bit of health.
+	pOther->TakeHealth( pev->weapons, DMG_GENERIC );
 
 	if ( !FNullEnt( pev->owner ) )
 	{

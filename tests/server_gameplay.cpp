@@ -1,0 +1,368 @@
+// Run from the repository root inside the Scout i386 build container.
+// b=build/scout/debug
+// flags=$(sed -n 's/^CXX_[A-Z]* = //p' "$b/CMakeFiles/svencoopdll.dir/flags.make")
+// g++-9 $flags tests/server_gameplay.cpp "$b/server.so" -o "$b/server_gameplay"
+// LD_LIBRARY_PATH="$b" "$b/server_gameplay"
+#ifdef NDEBUG
+#error This test requires assertions.
+#endif
+
+#include "extdll.h"
+#include "util.h"
+#include "cbase.h"
+#include "monsters.h"
+#include "player.h"
+#include "weapons.h"
+#include "gamerules.h"
+#include "squeakgrenade.h"
+#include "CBasePickupObject.h"
+#include "server_sound.h"
+#include "studio.h"
+#include "animation.h"
+#include "scriptevent.h"
+#include "server_support.h"
+#include "CHashStringPool.h"
+#include <algorithm>
+#include <cassert>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <vector>
+
+extern "C" void monster_bigmomma( entvars_t * );
+extern "C" void env_beverage( entvars_t * );
+extern "C" void item_sodacan( entvars_t * );
+extern "C" void monster_rat( entvars_t * );
+extern "C" void monster_cockroach( entvars_t * );
+extern "C" void monster_bloater( entvars_t * );
+extern "C" void hornet( entvars_t * );
+extern "C" void monster_headcrab( entvars_t * );
+extern "C" void monster_babycrab( entvars_t * );
+
+static edict_t *nextEntity;
+static int alerts;
+static int messages;
+static std::vector<std::string> models;
+
+static void CountAlert( ALERT_TYPE, char *, ... )
+{
+	++alerts;
+}
+
+struct TestEdict : edict_t
+{
+	TestEdict() : edict_t{}
+	{
+		v.pContainingEntity = this;
+	}
+
+	void ExpectCreation( const char *name )
+	{
+		assert( !nextEntity );
+		v.classname = MAKE_STRING( name );
+		nextEntity = this;
+	}
+
+	~TestEdict()
+	{
+		if ( pvPrivateData )
+		{
+			static_cast<CBaseEntity *>( pvPrivateData )->~CBaseEntity();
+			std::free( pvPrivateData );
+		}
+	}
+};
+
+static void InitEngine()
+{
+	g_engfuncs.pfnAlertMessage = CountAlert;
+	g_engfuncs.pfnCVarGetFloat = []( const char * ) { return 0.0f; };
+	g_engfuncs.pfnRemoveEntity = []( edict_t *ed ) { ed->free = true; };
+	g_engfuncs.pfnPvAllocEntPrivateData = []( edict_t *ed, int32 size ) {
+		ed->pvPrivateData = std::calloc( 1, size );
+		assert( ed->pvPrivateData );
+		return ed->pvPrivateData;
+	};
+	g_engfuncs.pfnEntOffsetOfPEntity = []( const edict_t *ed ) { return ed ? 1 : 0; };
+	g_engfuncs.pfnCreateNamedEntity = []( int name ) {
+		edict_t *ed = nextEntity;
+		nextEntity = nullptr;
+		assert( ed && !std::strcmp( STRING( ed->v.classname ), STRING( name ) ) );
+		return ed;
+	};
+	g_engfuncs.pfnRandomLong = []( int32 low, int32 ) { return low; };
+	g_engfuncs.pfnRandomFloat = []( float low, float ) { return low; };
+	g_engfuncs.pfnSetSize = []( edict_t *, const float *, const float * ) {};
+	g_engfuncs.pfnSetOrigin = []( edict_t *ed, const float *origin ) { ed->v.origin = Vector( origin ); };
+	g_engfuncs.pfnPrecacheModel = []( char *name ) {
+		models.emplace_back( name );
+		return int( models.size() );
+	};
+	g_engfuncs.pfnSetModel = []( edict_t *ed, const char *name ) { ed->v.model = MAKE_STRING( name ); };
+	g_engfuncs.pfnGetModelPtr = []( edict_t * ) -> void * { return nullptr; };
+	g_engfuncs.pfnMessageBegin = []( int, int, const float *, edict_t * ) { ++messages; };
+	g_engfuncs.pfnWriteByte = []( int ) {};
+	g_engfuncs.pfnMessageEnd = []() {};
+}
+
+static void TestSnarkThrow()
+{
+	struct Snark : CSqueakGrenade
+	{
+		void Spawn() override { spawnOrigin = pev->origin; }
+		Vector spawnOrigin;
+	};
+
+	TestEdict owner, child;
+	CBasePlayer *player = GetClassPtr( (CBasePlayer *)&owner.v );
+	owner.v.health = 100;
+	owner.v.origin = Vector( 100, 200, 300 );
+	owner.v.v_angle = Vector( 0, 90, 0 );
+	CSqueak weapon{};
+	weapon.m_hPlayer = player;
+	weapon.m_iPrimaryAmmoType = 1;
+	player->m_rgAmmo[weapon.m_iPrimaryAmmoType] = 1;
+
+	// A partial trace distinguishes the hit from the full throw distance.
+	static const Vector hit( 100, 242, 300 );
+	g_engfuncs.pfnMakeVectors = []( const float * ) { gpGlobals->v_forward = Vector( 0, 1, 0 ); };
+	g_engfuncs.pfnTraceLine = []( const float *, const float *, int, edict_t *, TraceResult *trace ) {
+		*trace = {};
+		trace->flFraction = 0.5f;
+		trace->vecEndPos = hit;
+	};
+
+	Snark *snark = GetClassPtr( (Snark *)&child.v );
+	child.ExpectCreation( "monster_snark" );
+	weapon.PrimaryAttack();
+	assert( hit == snark->spawnOrigin );
+	assert( owner.v.v_angle == child.v.angles && &owner == child.v.owner );
+	assert( 0 == player->m_rgAmmo[weapon.m_iPrimaryAmmoType] );
+
+	TestEdict missing;
+	missing.free = true;
+	missing.ExpectCreation( "monster_snark" );
+	player->m_rgAmmo[weapon.m_iPrimaryAmmoType] = 1;
+	weapon.PrimaryAttack();
+	assert( !nextEntity && 1 == player->m_rgAmmo[weapon.m_iPrimaryAmmoType] );
+}
+
+static void TestSounds()
+{
+	auto engine = CServer_SoundEngine::GetSoundEngine();
+	// A closed list reports any attempted additions without needing a game filesystem.
+	engine->m_bSoundListGenerated = true;
+	alerts = messages = 0;
+	char empty[] = "";
+	char prefix[] = "*";
+	engine->PrecacheSound( empty );
+	engine->PrecacheSound( prefix );
+	assert( -1 == engine->LookupSoundIndex( empty ) );
+	EMIT_SOUND( nullptr, CHAN_BODY, empty, 1.0f, ATTN_IDLE );
+	engine->PlaySound( nullptr, CHAN_BODY, prefix, 1.0f, ATTN_IDLE, 0, PITCH_NORM, 0, false, g_vecZero, 0 );
+	assert( !alerts && !messages && engine->m_Sounds.empty() );
+	EMIT_SOUND( nullptr, CHAN_BODY, "test/missing.wav", 1.0f, ATTN_IDLE );
+	assert( 1 == alerts && !messages );
+
+	struct Model
+	{
+		studiohdr_t header;
+		mstudioseqdesc_t sequence;
+		mstudioevent_t events[2];
+	} model{};
+	model.header.id = IDSTUDIOHEADER;
+	model.header.numseq = 1;
+	model.header.seqindex = offsetof( Model, sequence );
+	std::strcpy( model.sequence.label, "idle2" );
+	model.sequence.numevents = 2;
+	model.sequence.eventindex = offsetof( Model, events );
+	model.events[0].event = SCRIPT_EVENT_SOUND_VOICE;
+	model.events[1].event = SCRIPT_EVENT_SOUND;
+	const char *sample = "test/body.wav";
+	std::strcpy( model.events[1].options, sample );
+	engine->m_Sounds.emplace_back( sample );
+	g_StringPool.Clear();
+	alerts = 0;
+	SequencePrecache( &model, "idle2" );
+	assert( 1 == alerts );
+	assert( !std::strcmp( sample, g_StringPool.Find( sample ) ) );
+	// The invalid event must have been skipped before allocating its string.
+	bool inserted = false;
+	g_StringPool.Allocate( "", &inserted );
+	assert( inserted );
+	engine->Initialize();
+}
+
+static void TestLayHeadcrab()
+{
+	struct BabyCrab : CBaseMonster
+	{
+		void Spawn() override
+		{
+			assert( m_fPlayerAlly && m_fOverrideClass && CLASS_HUMAN_PASSIVE == m_iClassSelection );
+			++spawns;
+		}
+		int spawns = 0;
+	};
+
+	TestEdict parent, child;
+	monster_bigmomma( &parent.v );
+	CBaseMonster *mother = CBaseEntity::Instance( &parent )->MyMonsterPointer();
+	mother->m_fPlayerAlly = true;
+	mother->SetClassification( CLASS_HUMAN_PASSIVE );
+	BabyCrab *baby = GetClassPtr( (BabyCrab *)&child.v );
+	child.ExpectCreation( "monster_babycrab" );
+
+	constexpr int BIG_AE_LAY_CRAB = 12;
+	g_engfuncs.pfnTraceLine = []( const float *, const float *, int, edict_t *, TraceResult *trace ) {
+		*trace = {};
+		trace->flFraction = 1;
+	};
+	MonsterEvent_t event{};
+	event.event = BIG_AE_LAY_CRAB;
+	mother->HandleAnimEvent( &event );
+	assert( 1 == baby->spawns && &parent == child.v.owner );
+	assert( child.v.spawnflags & SF_MONSTER_FALL_TO_GROUND );
+}
+
+static void TestBeverage( const char *model, int health )
+{
+	struct Customer : CBaseEntity
+	{
+		BOOL IsPlayer() override { return TRUE; }
+		bool TakeHealth( float amount, int, int ) override
+		{
+			received += amount;
+			return true;
+		}
+		float received = 0;
+	};
+
+	models.clear();
+	TestEdict machine, rejected, can;
+	env_beverage( &machine.v );
+	CBaseEntity *dispenser = CBaseEntity::Instance( &machine );
+	machine.v.model = model ? MAKE_STRING( model ) : 0;
+	machine.v.weapons = health;
+	machine.v.health = 2;
+	machine.v.skin = 4;
+	dispenser->Spawn();
+	const char *expectedModel = model ? model : "models/can.mdl";
+	assert( 1 == models.size() && expectedModel == models.front() );
+
+	item_sodacan( &rejected.v );
+	rejected.v.flags |= FL_KILLME;
+	rejected.ExpectCreation( "item_sodacan" );
+	dispenser->Use( nullptr, nullptr, USE_TOGGLE, 0 );
+	assert( rejected.free && 2 == machine.v.health && !machine.v.frags );
+
+	item_sodacan( &can.v );
+	can.ExpectCreation( "item_sodacan" );
+	dispenser->Use( nullptr, nullptr, USE_TOGGLE, 0 );
+	assert( !std::strcmp( expectedModel, STRING( can.v.model ) ) );
+	assert( machine.v.skin == can.v.skin && &machine == can.v.owner );
+	dispenser->Use( nullptr, nullptr, USE_TOGGLE, 0 );
+	assert( 1 == machine.v.health && 1 == machine.v.frags );
+
+	Customer customer{};
+	CBaseEntity *soda = CBaseEntity::Instance( &can );
+	soda->Think();
+	soda->Touch( &customer );
+	assert( ( health ? health : 1 ) == customer.received );
+	assert( 0 == machine.v.frags );
+}
+
+static void TestMonsterDrop( const Vector &velocity )
+{
+	struct Pickup : CBasePickupObject
+	{
+		void WorldInit() override { FallInit(); }
+		void Collect( CBaseEntity *, COLLECT_TYPE ) override {}
+		using CBasePickupObject::m_dropType;
+	};
+
+	TestEdict parent, child;
+	CBaseMonster *monster = GetClassPtr( (CBaseMonster *)&parent.v );
+	parent.v.velocity = velocity;
+	Pickup *pickup = GetClassPtr( (Pickup *)&child.v );
+	child.ExpectCreation( "weapon_minigun" );
+
+	const Vector position( 100, 200, 300 ), angles( 0, 90, 0 );
+	CBaseEntity *item = monster->DropItem( "weapon_minigun", position, angles );
+	assert( pickup == item && &parent == child.v.owner );
+	assert( MOVETYPE_BOUNCE == child.v.movetype );
+	assert( ( SF_DELAYREMOVE | SF_CREATEDWEAPON ) == child.v.spawnflags );
+	constexpr int DROP_NPC_DEATH = 3;
+	assert( DROP_NPC_DEATH == pickup->m_dropType );
+	assert( position == child.v.origin && angles == child.v.angles );
+	if ( velocity == g_vecZero )
+		assert( child.v.velocity.z > 0 );
+	else
+		assert( velocity == child.v.velocity );
+}
+
+static void TestRemovedDrop()
+{
+	struct RemovedItem : CBaseEntity
+	{
+		void Spawn() override { edict()->free = true; }
+	};
+
+	TestEdict parent, child;
+	CBaseMonster *monster = GetClassPtr( (CBaseMonster *)&parent.v );
+	GetClassPtr( (RemovedItem *)&child.v );
+	child.ExpectCreation( "removed_item" );
+	assert( !monster->DropItem( "removed_item", g_vecZero, g_vecZero ) );
+}
+
+static void TestModels( void (*create)( entvars_t * ), const char *fallback )
+{
+	auto engine = CServer_SoundEngine::GetSoundEngine();
+	engine->m_bSoundListGenerated = true;
+	const char *custom = "models/custom.mdl";
+	const char *placeholder = "models/w_svencoop_pickup.mdl";
+	const char *inputs[] = { nullptr, custom, placeholder };
+	for ( const char *input : inputs )
+	{
+		models.clear();
+		TestEdict ed;
+		create( &ed.v );
+		ed.v.model = input ? MAKE_STRING( input ) : 0;
+		CBaseEntity *entity = CBaseEntity::Instance( &ed );
+		entity->Spawn();
+		const char *expected = input == custom ? custom : fallback;
+		assert( std::find( models.begin(), models.end(), expected ) != models.end() );
+		if ( input == custom )
+			assert( std::find( models.begin(), models.end(), fallback ) == models.end() );
+		assert( !std::strcmp( expected, STRING( ed.v.model ) ) );
+	}
+	engine->Initialize();
+}
+
+int main()
+{
+	globalvars_t globals{};
+	globals.pStringBase = "";
+	gpGlobals = &globals;
+	InitEngine();
+	auto engine = CServer_SoundEngine::GetSoundEngine();
+	engine->Initialize();
+	TestSnarkThrow();
+	TestSounds();
+	TestLayHeadcrab();
+	engine->m_Sounds.emplace_back( "weapons/g_bounce3.wav" );
+	TestBeverage( nullptr, 0 );
+	TestBeverage( "models/custom_can.mdl", 15 );
+	TestMonsterDrop( g_vecZero );
+	TestMonsterDrop( Vector( 50, 20, 0 ) );
+	TestRemovedDrop();
+	CHalfLifeRules rules;
+	g_pGameRules = &rules;
+	TestModels( monster_rat, "models/bigrat.mdl" );
+	TestModels( monster_cockroach, "models/roach.mdl" );
+	TestModels( monster_bloater, "models/floater.mdl" );
+	TestModels( hornet, "models/hornet.mdl" );
+	TestModels( monster_headcrab, "models/headcrab.mdl" );
+	TestModels( monster_babycrab, "models/baby_headcrab.mdl" );
+	g_pGameRules = nullptr;
+}

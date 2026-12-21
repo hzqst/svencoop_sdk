@@ -197,7 +197,8 @@ void CBloater :: Spawn()
 {
 	Precache( );
 
-	SET_MODEL(ENT(pev), "models/floater.mdl");
+	if ( !SetupModel() )
+		SET_MODEL(ENT(pev), "models/floater.mdl");
 	UTIL_SetSize( pev, VEC_HUMAN_HULL_MIN, VEC_HUMAN_HULL_MAX );
 
 	pev->solid			= SOLID_SLIDEBOX;
@@ -218,7 +219,10 @@ void CBloater :: Spawn()
 //=========================================================
 void CBloater :: Precache()
 {
-	PrecacheModel_Intercept( this, "models/floater.mdl" );
+	CBaseEntity::Precache();
+
+	if ( NeedsDefaultModelAfterReplacement( pev ) )
+		PrecacheModel_Intercept( this, "models/floater.mdl" );
 
 	if ( !m_FormattedName )
 		m_FormattedName = MAKE_STRING( "Bloater" );

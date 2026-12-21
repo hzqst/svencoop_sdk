@@ -2425,6 +2425,20 @@ CWorld *GetModelReplacementWorld( void )
 	return edict && !edict->free ? static_cast<CWorld *>( GET_PRIVATE( edict ) ) : NULL;
 }
 
+// SetupModel also falls back when the resolved model is the pickup placeholder.
+bool NeedsDefaultModelAfterReplacement( const entvars_t *pev )
+{
+	const char *model = pev->model ? STRING( pev->model ) : NULL;
+	if ( model && g_szModelReplacement )
+	{
+		CWorld *world = GetModelReplacementWorld();
+		if ( world )
+			model = world->MODELREPLACEMENT_Find( model );
+	}
+
+	return !model || !*model || !stricmp( model, "models/w_svencoop_pickup.mdl" );
+}
+
 int PrecacheModel_Intercept( CBaseEntity *entity, const char *model )
 {
 	if ( !model || !*model )

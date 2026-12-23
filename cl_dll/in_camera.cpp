@@ -610,7 +610,15 @@ int DLLEXPORT CL_IsThirdPerson( void )
 {
 //	RecClCL_IsThirdPerson();
 
-	return (cam_thirdperson && !cam_thirdperson_clipped) || (g_iUser1 && g_iUser2 == gEngfuncs.GetLocalPlayer()->index);
+	if (cam_thirdperson && !cam_thirdperson_clipped)
+		return 1;
+
+	if (!g_iUser1)
+		return 0;
+
+	// Spectator state can outlive the local player during a reconnect.
+	const cl_entity_t *player = gEngfuncs.GetLocalPlayer();
+	return player && g_iUser2 == player->index;
 }
 
 bool IsThirdPerson( void )

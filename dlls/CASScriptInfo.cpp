@@ -4,6 +4,7 @@
 #include "CASFunction.h"
 #include "CASLog.h"
 #include "CASDocumentation.h"
+#include "CASClassRegistration.h"
 
 CASScriptInfo::CASScriptInfo(const char *initDeclaration)
 	: m_pszInitDeclaration(initDeclaration), m_MinimumAdminLevel(ADMIN_NO)
@@ -89,10 +90,7 @@ void RegisterSCScriptPluginInfo(CASDocumentation *documentation)
 {
 	documentation->RegisterObjectType("Script info object.\nContains script information.",
 		"CScriptInfo", sizeof(CASScriptInfo), asOBJ_REF);
-	documentation->RegisterObjectBehaviour("AddRef", "CScriptInfo", asBEHAVE_ADDREF,
-		"void AddRef()", asMETHOD(CASScriptInfo, AddRef), asCALL_THISCALL);
-	documentation->RegisterObjectBehaviour("Release", "CScriptInfo", asBEHAVE_RELEASE,
-		"void Release()", asMETHOD(CASScriptInfo, Release), asCALL_THISCALL);
+	RegisterSCScriptRefCountedBaseClass<CASScriptInfo>(documentation, "CScriptInfo");
 	documentation->RegisterObjectMethod("Gets the author name.", "CScriptInfo",
 		"const string& GetAuthor() const", asMETHOD(CASScriptInfo, GetAuthor), asCALL_THISCALL);
 	documentation->RegisterObjectMethod("Sets the author name.", "CScriptInfo",

@@ -1,5 +1,6 @@
 #include "extdll.h"
 #include "util.h"
+#include "server_support.h"
 #include "CLog.h"
 #include "CASLog.h"
 #include <math.h>
@@ -25,7 +26,7 @@ static bool FormatLogDirectory(char *buffer, unsigned int size)
 	if (!logsDir)
 		return false;
 
-	int length = snprintf(buffer, size, "%s/%s", logsDir, "Angelscript");
+	int length = UTIL_FormatString(buffer, size, "%s/%s", logsDir, "Angelscript");
 
 	return length >= 0 && (unsigned int)length < size;
 }

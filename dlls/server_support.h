@@ -1,6 +1,10 @@
 #ifndef SERVER_SUPPORT_H
 #define SERVER_SUPPORT_H
 
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+
 struct RGBA;
 class CHashStringPool;
 class CBasePlayer;
@@ -20,6 +24,33 @@ bool UTIL_IsPlayerConnected( CBasePlayer *player );
 CBasePlayer *UTIL_CBasePlayerByName( const char *name, bool caseSensitive );
 
 int UTIL_FormatString(char *destination, unsigned int size, const char *format, ...);
+
+template <unsigned int SIZE>
+int UTIL_FormatString(char (&destination)[SIZE], const char *format, ...)
+{
+	if (!format)
+		return 0;
+
+	unsigned int formatLength = strlen(format);
+
+	if (!SIZE)
+		return 0;
+
+	memset(destination, 0, SIZE);
+
+	if (!formatLength)
+		return 0;
+
+	va_list arguments;
+
+	va_start(arguments, format);
+	int result = vsnprintf(destination, SIZE, format, arguments);
+	va_end(arguments);
+
+	destination[SIZE - 1] = 0;
+	return result;
+}
+
 char *UTIL_FixSlashes(char *path);
 char *UTIL_CopyString(char *destination, const char *source, unsigned int size);
 char *UTIL_AppendString(char *destination, const char *source, unsigned int size);

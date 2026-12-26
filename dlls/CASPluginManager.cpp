@@ -16,6 +16,7 @@
 #include "CASLog.h"
 #include "AdminLevel.h"
 #include "../external/angelscript/sdk/add_on/scriptarray/scriptarray.h"
+#include <limits.h>
 
 extern bool g_bServerActive;
 cvar_t plugin_list_file = { "plugin_list_file", "default_plugins.txt", FCVAR_PROTECTED };
@@ -262,12 +263,7 @@ void CASPluginManager::LoadPluginLists(void)
 	CASLog::GetInstance()->Log(PLUGIN_OPERATION_LOG_LEVEL, "Loading plugin lists\n");
 
 	const char *fileName = plugin_list_file.string;
-	PluginListFile file
-	{
-		CString(fileName),
-		LoadPluginListFile(fileName, "GAME"),
-		true
-	};
+	PluginListFile file(CString(fileName), LoadPluginListFile(fileName, "GAME"), true);
 
 	m_PluginLists.push_back(file);
 	ScanExtraPluginLists();
@@ -563,19 +559,32 @@ void CASPluginManager::ScanExtraPluginLists(void)
 
 	IFileSystem_SvEngine *fileSystem = static_cast<IFileSystem_SvEngine *>(g_pFileSystem);
 	int length = fileSystem->GetSearchPath("GAME", false, NULL, 0);
-	char *paths = (char *) malloc(length + 1);
+
+	if (length <= 0)
+		return;
+
+	char *paths = new char[length + 1]();
 
 	fileSystem->GetSearchPath("GAME", false, paths, length);
 
 	for (char *path = strtok(paths, ";"); path; path = strtok(NULL, ";"))
 	{
+#ifdef _WIN32
 		char relativePath[MAX_PATH];
+#else
+		char relativePath[PATH_MAX];
+#endif
 
 		if (!fileSystem->FullPathToRelativePathEx(path, "BASE", relativePath, sizeof(relativePath)))
 			continue;
 
-		strncat(relativePath, "extra_plugins.txt", sizeof(relativePath) - strlen(relativePath));
-		relativePath[sizeof(relativePath) - 1] = '\0';
+		static const char fileName[] = "extra_plugins.txt";
+		size_t pathLength = strnlen(relativePath, sizeof(relativePath));
+
+		if (pathLength + sizeof(fileName) > sizeof(relativePath))
+			continue;
+
+		memcpy(relativePath + pathLength, fileName, sizeof(fileName));
 
 		if (!strstr(path, "_event_") || !fileSystem->FileExistsEx(relativePath, "BASE"))
 			continue;
@@ -588,17 +597,12 @@ void CASPluginManager::ScanExtraPluginLists(void)
 			continue;
 		}
 
-		PluginListFile file
-		{
-			CString(relativePath),
-			LoadPluginListFile(relativePath, "BASE"),
-			false
-		};
+		PluginListFile file(CString(relativePath), LoadPluginListFile(relativePath, "BASE"), false);
 
 		m_PluginLists.push_back(file);
 	}
 
-	free(paths);
+	delete[] paths;
 }
 
 bool CASPluginManager::CompilePlugin(CASModuleBuilder &builder, const CKvBlockNode &data,
@@ -677,62 +681,6 @@ bool CASPluginManager::CompilePlugin(CASModuleBuilder &builder, const CKvBlockNo
 	return succeeded;
 }
 
-bool CASPluginManager::IsPluginAllowedOnMap(CASModule *module, CString mapName) const
-{
-	const ASLogLevel_t detailLevel = (ASLogLevel_t) 2;
-
-	if (!module->m_IncludedMaps.empty())
-	{
-		if (!module->m_ExcludedMaps.empty())
-		{
-			CASLog::GetInstance()->Log(detailLevel,
-				"Plugin \"%s\" has both map include/exclude lists defined (ambiguous): Denied on \"%s\".\n",
-				module->GetModuleName(), mapName.Data());
-			return false;
-		}
-
-		for (std::vector<CString>::const_iterator entry = module->m_IncludedMaps.begin();
-			entry != module->m_IncludedMaps.end(); entry++)
-		{
-			CString name = *entry;
-
-			if (name == mapName)
-			{
-				CASLog::GetInstance()->Log(detailLevel,
-					"Plugin \"%s\" found in map include list: Allowed on \"%s\".\n",
-					module->GetModuleName(), mapName.Data());
-				return true;
-			}
-		}
-
-		return false;
-	}
-
-	if (module->m_ExcludedMaps.empty())
-	{
-		CASLog::GetInstance()->Log(detailLevel,
-			"Plugin \"%s\" has no map include/exclude lists defined: Allowed on \"%s\".\n",
-			module->GetModuleName(), mapName.Data());
-		return true;
-	}
-
-	for (std::vector<CString>::const_iterator entry = module->m_ExcludedMaps.begin();
-		entry != module->m_ExcludedMaps.end(); entry++)
-	{
-		CString name = *entry;
-
-		if (name == mapName)
-		{
-			CASLog::GetInstance()->Log(detailLevel,
-				"Plugin \"%s\" found in map exclude list: Denied on \"%s\".\n",
-				module->GetModuleName(), mapName.Data());
-			return false;
-		}
-	}
-
-	return true;
-}
-
 void CASPluginManager::OnMapEnd(const char *nextMap)
 {
 	for (unsigned int index = 0; index < m_pPlugins->Count();)
@@ -740,7 +688,7 @@ void CASPluginManager::OnMapEnd(const char *nextMap)
 		CASModule *module = m_pPlugins->Get(index);
 		CString name = module->GetModuleName();
 
-		if (nextMap && strlen(nextMap) && !IsPluginAllowedOnMap(module, CString(nextMap)))
+		if (nextMap && strlen(nextMap) && !module->IsPluginAllowedOnMap(CString(nextMap)))
 		{
 			CASLog::GetInstance()->Log(PLUGIN_OPERATION_LOG_LEVEL,
 				"Removing plugin \"%s\", server does not allow it for the next map \"%s\".\n", name.Data(), nextMap);
@@ -754,11 +702,7 @@ void CASPluginManager::OnMapEnd(const char *nextMap)
 		{
 			CASLog::GetInstance()->Log(PLUGIN_OPERATION_LOG_LEVEL, "Removing plugin \"%s\" (delayed)\n", name.Data());
 
-			module = m_pPlugins->Get(index);
-			module->CallFunction(true, "void PluginExit()", 0);
-			RemovePluginData(module);
-			m_pPlugins->Remove(index);
-			removed = true;
+			removed = RemovePluginInt(index, true);
 		}
 
 		if (reload)
@@ -822,7 +766,7 @@ int CASPluginManager::AddPlugin(const CKvBlockNode &data, bool force)
 
 	std::vector<CString> includedMaps;
 	std::vector<CString> excludedMaps;
-	CString map;
+	CString map = "";
 
 	if (!included.IsEmpty())
 	{
@@ -896,7 +840,7 @@ int CASPluginManager::AddPlugin(const CKvBlockNode &data, bool force)
 		module->m_ExcludedMaps = maps;
 	}
 
-	if (!IsPluginAllowedOnMap(module, CString(STRING(gpGlobals->mapname))))
+	if (!module->IsPluginAllowedOnMap(CString(STRING(gpGlobals->mapname))))
 	{
 		CASLog::GetInstance()->Warning(PLUGIN_OPERATION_LOG_LEVEL,
 			"Skipping plugin \"%s\", server does not allow it on this map.\n", name.Data());

@@ -113,6 +113,8 @@ private:
 	std::vector<CString>					m_ExcludedMaps;
 };
 
+CASModule *Module_GetActiveModule( void );
+
 void RegisterSCScriptModule(CASDocumentation *documentation);
 
 #endif

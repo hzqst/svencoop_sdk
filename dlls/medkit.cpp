@@ -124,12 +124,16 @@ void CMedkit::WeaponIdle( void )
 	float random = RANDOM_FLOAT( 0, 1 );
 
 	m_flTimeWeaponIdle = gpGlobals->time + 2.0f;
-	SendWeaponAnim( random <= 0.5 ? MEDKIT_IDLE : MEDKIT_LONGIDLE, 0, 0 );
+	SendWeaponAnim( random <= 0.9 ? MEDKIT_IDLE : MEDKIT_LONGIDLE, 0, 0 );
 }
 
 void CMedkit::PrimaryAttack( void )
 {
 	float healAmount = V_max( 0.0f, sk_plr_HpMedic.value );
+#ifndef _WIN32
+	// The original Linux server truncates the heal amount before checking it.
+	healAmount = (int) healAmount;
+#endif
 
 	if ( healAmount <= 0.0f )
 		return;

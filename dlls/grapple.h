@@ -27,6 +27,7 @@ public:
 	int								m_iGrappleType;
 	Vector							m_vecPullVelocity;
 	float							m_flPullDelay;
+	int								m_iReserved; // Preserve the 5.26 termination flag offset.
 	bool							m_fTerminate;
 };
 

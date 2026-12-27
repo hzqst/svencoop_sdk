@@ -17,6 +17,7 @@
 #include "robotgrunt.h"
 #include "player.h"
 #include "weapons.h"
+#include "grapple.h"
 #include "gamerules.h"
 #include "squeakgrenade.h"
 #include "squadtalkmonster.h"
@@ -105,6 +106,7 @@ extern "C" void monster_ichthyosaur( entvars_t * );
 extern "C" void monster_kingpin( entvars_t * );
 extern "C" void kingpin_teleport_check( entvars_t * );
 extern "C" void voltigoreshock( entvars_t * );
+extern "C" void grappletongue( entvars_t * );
 
 static edict_t *nextEntity;
 static int alerts;
@@ -2478,6 +2480,29 @@ static void TestVoltigores()
 	*gpGlobals = savedGlobals;
 }
 
+static void TestGrappleTongue()
+{
+	TestEdict ed;
+	grappletongue( &ed.v );
+	auto tongue = static_cast<CBarnacleGrappleTongue *>( CBaseEntity::Instance( &ed ) );
+	// Retail 5.26 allocation size and termination flag offset.
+#ifdef _WIN32
+	constexpr int entitySize = 0x178, terminateOffset = 0x174;
+#else
+	constexpr int entitySize = 0x188, terminateOffset = 0x184;
+#endif
+	assert( entitySize == sizeof( *tongue ) );
+	auto bytes = reinterpret_cast<const unsigned char *>( tongue );
+	assert( bytes + terminateOffset == reinterpret_cast<const unsigned char *>( &tongue->m_fTerminate ) );
+	tongue->Spawn();
+	assert( !tongue->m_fTerminate );
+	const float delay = tongue->m_flPullDelay;
+	tongue->Touch( nullptr ); // The owning player is gone.
+	assert( tongue->m_fTerminate && delay == tongue->m_flPullDelay );
+	tongue->FlyThink();
+	assert( ed.free );
+}
+
 static void TestAlienModels()
 {
 	auto savedEngine = g_engfuncs;
@@ -2605,6 +2630,7 @@ int main()
 	engine->Initialize();
 	TestKingpin();
 	TestVoltigores();
+	TestGrappleTongue();
 	TestAlienModels();
 	g_pGameRules = nullptr;
 }

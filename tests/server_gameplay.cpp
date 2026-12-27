@@ -60,6 +60,11 @@ extern "C" void monster_human_assassin( entvars_t * );
 extern "C" void monster_human_grunt( entvars_t * );
 extern "C" void monster_human_torch_ally( entvars_t * );
 extern "C" void monster_bodyguard( entvars_t * );
+extern "C" void monster_miniturret( entvars_t * );
+extern "C" void monster_sentry( entvars_t * );
+extern "C" void monster_gargantua( entvars_t * );
+extern "C" void monster_nihilanth( entvars_t * );
+extern "C" void nihilanth_energy_ball( entvars_t * );
 
 static edict_t *nextEntity;
 static int alerts;
@@ -864,6 +869,180 @@ static void TestBodyGuardShell()
 	gpGlobals->v_up = up;
 }
 
+static void TestTurretLifecycle()
+{
+	auto savedEngine = g_engfuncs;
+	const globalvars_t savedGlobals = *gpGlobals;
+	gpGlobals->time = 1;
+	gpGlobals->v_up = Vector( 0, 0, 1 );
+	g_engfuncs.pfnPEntityOfEntIndex = []( int ) -> edict_t * { return nullptr; };
+
+	TestEdict mini, sentry;
+	monster_miniturret( &mini.v );
+	mini.v.classname = MAKE_STRING( "monster_miniturret" );
+	mini.v.health = 10;
+	CBaseMonster *turret = CBaseEntity::Instance( &mini )->MyMonsterPointer();
+	turret->Spawn();
+	assert( Vector( 0, 0, -0.1f ) == mini.v.origin );
+	turret->Think();
+	assert( fabs( mini.v.nextthink - 1.1f ) < 0.0001f );
+
+	monster_sentry( &sentry.v );
+	sentry.v.classname = MAKE_STRING( "monster_sentry" );
+	sentry.v.health = 100;
+	CBaseEntity *guard = CBaseEntity::Instance( &sentry );
+	guard->Spawn();
+	assert( g_vecZero == sentry.v.origin );
+	guard->Use( guard, guard, USE_ON, 1 );
+	guard->Think();
+	assert( MOVETYPE_STEP == sentry.v.movetype );
+
+	turret->TakeDamage( &sentry.v, &sentry.v, 200, DMG_BLAST );
+	assert( !mini.v.health && !( mini.v.flags & FL_MONSTER ) );
+	turret->Think();
+	turret->m_fSequenceFinished = true;
+	turret->m_flShockGlowTime = 10;
+	gpGlobals->time = mini.v.dmgtime + 5;
+	turret->Think();
+	assert( DEAD_DEAD == mini.v.deadflag && !turret->m_pfnThink );
+	assert( !turret->m_flShockGlowTime && !mini.v.framerate );
+
+	*gpGlobals = savedGlobals;
+	g_engfuncs = savedEngine;
+}
+
+static void TestGargantuaSlash()
+{
+	auto savedEngine = g_engfuncs;
+	const globalvars_t savedGlobals = *gpGlobals;
+	gpGlobals->time = 1;
+	gpGlobals->v_right = Vector( 1, 0, 0 );
+	gpGlobals->v_up = Vector( 0, 0, 1 );
+	TestEdict ed, target;
+	monster_gargantua( &ed.v );
+	CBaseMonster *garg = CBaseEntity::Instance( &ed )->MyMonsterPointer();
+	ed.v.scale = 2;
+	garg->SetObjectCollisionBox();
+	assert( Vector( 160, 160, 428 ) == ed.v.absmax );
+	assert( Vector( -160, -160, 0 ) == ed.v.absmin );
+
+	CBaseMonster *enemy = GetClassPtr( (CBaseMonster *)&target.v );
+	target.v.classname = MAKE_STRING( "monster_shocktrooper" );
+	target.v.health = 100;
+	target.v.flags = FL_MONSTER | FL_ONGROUND;
+	assert( R_HT == garg->IRelationship( enemy ) );
+	garg->m_hEnemy = enemy;
+	assert( R_NM == garg->IRelationship( enemy ) );
+	garg->m_hEnemy = nullptr;
+
+	static edict_t *hit;
+	hit = &target;
+	g_engfuncs.pfnTraceHull = []( const float *start, const float *end, int, int, edict_t *, TraceResult *trace ) {
+		assert( 288 == ( Vector( end ) - Vector( start ) ).Length() );
+		*trace = {};
+		trace->pHit = hit;
+	};
+	constexpr int GARG_AE_SLASH_LEFT = 1;
+	MonsterEvent_t event{};
+	event.event = GARG_AE_SLASH_LEFT;
+	target.v.movetype = MOVETYPE_FLY;
+	garg->HandleAnimEvent( &event );
+	assert( g_vecZero == target.v.velocity );
+	target.v.movetype = MOVETYPE_STEP;
+	garg->HandleAnimEvent( &event );
+	assert( Vector( -600, 0, 600 ) == target.v.velocity );
+	assert( !( target.v.flags & FL_ONGROUND ) );
+
+	hit = nullptr;
+	garg->ClearSchedule();
+	garg->HandleAnimEvent( &event );
+	assert( !garg->TaskIsComplete() );
+	Task_t melee = { TASK_MELEE_ATTACK1, 0 };
+	Schedule_t schedule{};
+	schedule.pTasklist = &melee;
+	schedule.cTasks = 1;
+	garg->m_pSchedule = &schedule;
+	garg->TaskBegin();
+	garg->HandleAnimEvent( &event );
+	assert( garg->TaskIsComplete() );
+	*gpGlobals = savedGlobals;
+	g_engfuncs = savedEngine;
+}
+
+static void TestBigMommaAttacks()
+{
+	extern Vector VecCheckSplatToss( entvars_t *, const Vector &, Vector, float );
+	auto savedEngine = g_engfuncs;
+	const float start = gpGlobals->time;
+	gpGlobals->time = 1;
+	g_engfuncs.pfnPEntityOfEntIndex = []( int ) -> edict_t * { return nullptr; };
+	TestEdict ed;
+	monster_bigmomma( &ed.v );
+	CBaseMonster *mother = CBaseEntity::Instance( &ed )->MyMonsterPointer();
+	assert( mother->CheckMeleeAttack2( 1, 0 ) );
+	constexpr int SF_BIGMOMMA_NOBABIES = 0x0400;
+	ed.v.spawnflags |= SF_BIGMOMMA_NOBABIES;
+	assert( !mother->CheckMeleeAttack2( 1, 0 ) );
+
+	g_engfuncs.pfnTraceLine = []( const float *, const float *end, int, edict_t *, TraceResult *trace ) {
+		*trace = {};
+		trace->vecEndPos = Vector( end );
+		trace->flFraction = 1;
+	};
+	static float gravity;
+	g_engfuncs.pfnCVarGetFloat = []( const char *name ) {
+		assert( !std::strcmp( "sv_gravity", name ) );
+		return gravity;
+	};
+	const Vector target( 100, 0, 0 );
+	gravity = 800;
+	assert( Vector( 100, 0, 400 ) == VecCheckSplatToss( &ed.v, g_vecZero, target, 115 ) );
+	assert( Vector( 500, 0, 0 ) == VecCheckSplatToss( &ed.v, g_vecZero, target, 10 ) );
+	gravity = 0;
+	Vector velocity = VecCheckSplatToss( &ed.v, g_vecZero, target, 100 );
+	assert( velocity.x > 1 && velocity.x < 2 && velocity.z > 4 && velocity.z < 5 );
+	gpGlobals->time = start;
+	g_engfuncs = savedEngine;
+}
+
+static void TestNihilanthProjectiles()
+{
+	auto savedEngine = g_engfuncs;
+	TestEdict ed, enemy, trigger;
+	monster_nihilanth( &ed.v );
+	CBaseMonster *boss = CBaseEntity::Instance( &ed )->MyMonsterPointer();
+	boss->m_hEnemy = GetClassPtr( (CBaseMonster *)&enemy.v );
+	enemy.v.health = 100;
+	enemy.v.origin.x = 1000;
+	GetClassPtr( (CBaseEntity *)&trigger.v );
+	static edict_t *destination;
+	destination = &trigger;
+	g_engfuncs.pfnFindEntityByString = []( edict_t *, const char *, const char * ) { return destination; };
+
+	constexpr int teleport = 3, zap = 6;
+	for ( int attack : { teleport, zap } )
+	{
+		TestEdict ball;
+		nihilanth_energy_ball( &ball.v );
+		ball.ExpectCreation( "nihilanth_energy_ball" );
+		MonsterEvent_t event{};
+		event.event = attack;
+		boss->HandleAnimEvent( &event );
+		assert( !nextEntity );
+		CBaseEntity *projectile = CBaseEntity::Instance( &ball );
+		messages = 0;
+		ball.v.origin = Vector( 5000, -65536, 65536 );
+		projectile->Think();
+		assert( !( ball.v.flags & FL_KILLME ) && 1 == ball.v.frame );
+		assert( ( attack == zap ? 1 : 0 ) == messages );
+		ball.v.origin.y = -65537;
+		projectile->Think();
+		assert( ball.v.flags & FL_KILLME );
+	}
+	destination = nullptr;
+	g_engfuncs = savedEngine;
+}
+
 int main()
 {
 	globalvars_t globals{};
@@ -923,5 +1102,16 @@ int main()
 	TestBodyGuardShell();
 	TestModels( monster_human_torch_ally, "models/hgrunt_torchf.mdl" );
 	TestModels( monster_bodyguard, "models/bgman.mdl" );
+	engine->m_bSoundListGenerated = true;
+	TestTurretLifecycle();
+	TestModels( monster_miniturret, "models/miniturret.mdl" );
+	TestModels( monster_sentry, "models/sentry.mdl" );
+	TestGargantuaSlash();
+	TestModels( monster_gargantua, "models/garg.mdl" );
+	TestBigMommaAttacks();
+	TestModels( monster_bigmomma, "models/big_mom.mdl", "monster_babycrab" );
+	engine->m_bSoundListGenerated = true;
+	TestNihilanthProjectiles();
+	engine->Initialize();
 	g_pGameRules = nullptr;
 }

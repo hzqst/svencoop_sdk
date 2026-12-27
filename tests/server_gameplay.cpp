@@ -80,6 +80,11 @@ extern "C" void infodecal( entvars_t * );
 extern "C" void monster_human_grunt_ally( entvars_t * );
 extern "C" void monster_human_medic_ally( entvars_t * );
 extern "C" void monster_male_assassin( entvars_t * );
+extern "C" void monster_grunt_ally_repel( entvars_t * );
+extern "C" void monster_medic_ally_repel( entvars_t * );
+extern "C" void monster_torch_ally_repel( entvars_t * );
+extern "C" void monster_hwgrunt_repel( entvars_t * );
+extern "C" void monster_robogrunt_repel( entvars_t * );
 
 static edict_t *nextEntity;
 static int alerts;
@@ -1411,6 +1416,92 @@ static void TestGruntVariants()
 	g_engfuncs = savedEngine;
 }
 
+static void TestGruntRepel()
+{
+	struct Child : CBaseMonster
+	{
+		int head = -1;
+		void Spawn() override {}
+		void SetActivity( Activity ) override {}
+		void KeyValue( KeyValueData *key ) override
+		{
+			if ( !std::strcmp( key->szKeyName, "head" ) )
+				head = std::atoi( key->szValue );
+		}
+	};
+
+	auto savedEngine = g_engfuncs;
+	static edict_t *spawned, *rope;
+	g_engfuncs.pfnCreateNamedEntity = []( int ) { return spawned; };
+	g_engfuncs.pfnPEntityOfEntIndex = []( int ) { return spawned; };
+	g_engfuncs.pfnCreateEntity = []() { return rope; };
+	g_engfuncs.pfnTraceLine = []( const float *, const float *end, int, edict_t *, TraceResult *trace ) {
+		*trace = {};
+		trace->flFraction = 1;
+		trace->vecEndPos = Vector( end );
+	};
+
+	for ( auto create : { monster_grunt_ally_repel, monster_medic_ally_repel, monster_torch_ally_repel,
+	                      monster_hwgrunt_repel, monster_robogrunt_repel } )
+	{
+		TestEdict ed, child, beam;
+		create( &ed.v );
+		auto owner = CBaseEntity::Instance( &ed )->MyMonsterPointer();
+		ed.v.targetname = MAKE_STRING( "drop" );
+		ed.v.model = MAKE_STRING( "models/custom.mdl" );
+		ed.v.health = 123;
+		owner->m_fOverrideClass = true;
+		owner->m_iClassSelection = CLASS_HUMAN_MILITARY;
+		if ( create == monster_grunt_ally_repel || create == monster_medic_ally_repel )
+		{
+			KeyValueData head{};
+			head.szKeyName = (char *) "head";
+			head.szValue = (char *) "2";
+			owner->KeyValue( &head );
+			assert( head.fHandled );
+		}
+		spawned = nullptr;
+		owner->Spawn();
+		spawned = &child;
+		rope = &beam;
+		auto monster = GetClassPtr( (Child *)&child.v );
+		owner->Use( owner, owner, USE_ON, 0 );
+		assert( ed.v.flags & FL_KILLME );
+		assert( beam.pvPrivateData && MOVETYPE_FLY == child.v.movetype );
+		const bool robot = create == monster_robogrunt_repel;
+		const bool copyClass = !robot && create != monster_hwgrunt_repel;
+		assert( ( robot ? 0 : ed.v.model ) == child.v.model );
+		assert( ( robot ? 0 : 123 ) == child.v.health );
+		assert( ( copyClass ? CLASS_HUMAN_MILITARY : 0 ) == monster->m_iClassSelection );
+		assert( copyClass == monster->m_fOverrideClass );
+		assert( ( create == monster_medic_ally_repel ? 2 : -1 ) == monster->head );
+		assert( ( create == monster_torch_ally_repel ? 1 : 0 ) == child.v.weapons );
+	}
+
+	for ( bool rejectSpawn : { false, true } )
+	{
+		TestEdict ed, child, beam;
+		monster_grunt_ally_repel( &ed.v );
+		ed.v.targetname = MAKE_STRING( "drop" );
+		auto owner = CBaseEntity::Instance( &ed );
+		spawned = nullptr;
+		owner->Spawn();
+		rope = &beam;
+		if ( rejectSpawn )
+		{
+			spawned = &child;
+			GetClassPtr( (Child *)&child.v );
+			child.v.flags |= FL_KILLME;
+		}
+		owner->Use( owner, owner, USE_ON, 0 );
+		assert( ed.v.flags & FL_KILLME );
+		assert( !beam.pvPrivateData );
+		assert( !rejectSpawn || child.free );
+	}
+	spawned = rope = nullptr;
+	g_engfuncs = savedEngine;
+}
+
 int main()
 {
 	globalvars_t globals{};
@@ -1498,5 +1589,6 @@ int main()
 	TestModels( monster_human_grunt_ally, "models/hgrunt_opforf.mdl" );
 	TestModels( monster_human_medic_ally, "models/hgrunt_medicf.mdl" );
 	TestModels( monster_male_assassin, "models/massn.mdl" );
+	TestGruntRepel();
 	g_pGameRules = nullptr;
 }

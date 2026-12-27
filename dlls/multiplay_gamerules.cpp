@@ -69,7 +69,6 @@ extern int gmsgMOTD;
 extern int gmsgServerName;
 
 #define ITEM_RESPAWN_TIME	30
-#define WEAPON_RESPAWN_TIME	20
 #define AMMO_RESPAWN_TIME	20
 
 int CountPlayers( void );
@@ -1062,7 +1061,16 @@ float CHalfLifeMultiplay :: FlPlayerFallDamage( CBasePlayer *pPlayer )
 //=========================================================
 BOOL CHalfLifeMultiplay::FPlayerCanTakeDamage( CBasePlayer *pPlayer, CBaseEntity *pAttacker )
 {
-	return TRUE;
+	if ( !pAttacker )
+		return TRUE;
+
+	if ( pPlayer->pev->flags & FL_GODMODE )
+		return FALSE;
+
+	if ( pAttacker->IsBSPModel() )
+		return TRUE;
+
+	return pAttacker == pPlayer || PlayerRelationship( pPlayer, pAttacker ) != GR_TEAMMATE;
 }
 
 //=========================================================
@@ -1405,16 +1413,16 @@ void CHalfLifeMultiplay :: PlayerGotWeapon( CBasePlayer *pPlayer, CBasePlayerIte
 //=========================================================
 float CHalfLifeMultiplay :: FlWeaponRespawnTime( CBasePlayerItem *pWeapon )
 {
-	if ( weaponstay.value > 0 )
+	if ( CVAR_GET_FLOAT( "mp_weaponstay" ) > 0 )
 	{
 		// make sure it's only certain weapons
-		if ( !(pWeapon->iFlags() & ITEM_FLAG_LIMITINWORLD) )
+		if ( !(pWeapon->iFlags() & ( ITEM_FLAG_LIMITINWORLD | ITEM_FLAG_IGNOREWEAPONSTAY )) )
 		{
-			return gpGlobals->time + 0;		// weapon respawns almost instantly
+			return gpGlobals->time + pWeapon->m_RespawnDelay.GetRespawnTime( 0, true );
 		}
 	}
 
-	return gpGlobals->time + WEAPON_RESPAWN_TIME;
+	return gpGlobals->time + pWeapon->m_RespawnDelay.GetRespawnTime( pWeapon->GetRespawnTime(), false );
 }
 
 // when we are within this close to running out of entities,  items 
@@ -1455,7 +1463,8 @@ Vector CHalfLifeMultiplay :: VecWeaponRespawnSpot( CBasePlayerItem *pWeapon )
 //=========================================================
 int CHalfLifeMultiplay :: WeaponShouldRespawn( CBasePlayerItem *pWeapon )
 {
-	if ( pWeapon->pev->spawnflags & SF_NORESPAWN )
+	if ( ( pWeapon->pev->spawnflags & ( SF_NORESPAWN | SF_DELAYREMOVE | SF_GIVENITEM ) )
+	     || !pWeapon->m_RespawnDelay.ItemCanRespawn() )
 	{
 		return GR_WEAPON_RESPAWN_NO;
 	}
@@ -1597,16 +1606,33 @@ float CHalfLifeMultiplay::FlHEVChargerRechargeTime( void )
 
 //=========================================================
 //=========================================================
+static int DeathDropRule( CBasePlayer *player, int none, int active, int all )
+{
+	if ( !player || player->IsObserver() )
+		return none;
+
+	// Both retail drop policies read the weapon setting, including ammo.
+	switch ( (int) CVAR_GET_FLOAT( "mp_weapon_droprules" ) )
+	{
+	case 1:
+		return active;
+	case 2:
+		return all;
+	default:
+		return none;
+	}
+}
+
 int CHalfLifeMultiplay::DeadPlayerWeapons( CBasePlayer *pPlayer )
 {
-	return GR_PLR_DROP_GUN_ACTIVE;
+	return DeathDropRule( pPlayer, GR_PLR_DROP_GUN_NO, GR_PLR_DROP_GUN_ACTIVE, GR_PLR_DROP_GUN_ALL );
 }
 
 //=========================================================
 //=========================================================
 int CHalfLifeMultiplay::DeadPlayerAmmo( CBasePlayer *pPlayer )
 {
-	return GR_PLR_DROP_AMMO_ACTIVE;
+	return DeathDropRule( pPlayer, GR_PLR_DROP_AMMO_NO, GR_PLR_DROP_AMMO_ACTIVE, GR_PLR_DROP_AMMO_ALL );
 }
 
 //=========================================================
@@ -1670,7 +1696,12 @@ void CHalfLifeMultiplay :: GoToIntermission( void )
 	m_flIntermissionStartTime = gpGlobals->time;
 
 	// bounds check
-	float flChatTime = V_max( MIN_INTERMISSION_TIME, V_min( MAX_INTERMISSION_TIME, CVAR_GET_FLOAT( "mp_chattime" ) ) );
+	float flChatTime = CVAR_GET_FLOAT( "mp_chattime" );
+	flChatTime = V_max( MIN_INTERMISSION_TIME, V_min( MAX_INTERMISSION_TIME, flChatTime ) );
+#ifndef _WIN32
+	// The Linux intermission timer uses whole seconds.
+	flChatTime = truncf( flChatTime );
+#endif
 
 	m_flIntermissionEndTime = gpGlobals->time + flChatTime;
 
@@ -2099,117 +2130,29 @@ void CHalfLifeMultiplay::GetNextMap( void )
 ==============
 ChangeLevel
 
-Server is changing to a new level, check mapcycle.txt for map name and setup info
+Server is changing to a new level, use the map name and setup info GetNextMap stored
 ==============
 */
 void CHalfLifeMultiplay :: ChangeLevel( void )
 {
-	static char szPreviousMapCycleFile[ 256 ];
-	mapcycle_t &mapcycle = g_mapcycle;
-
 	char szNextMap[cchMapNameMost + 1] = {};
-	char szFirstMapInList[cchMapNameMost + 1];
-	char szCommands[ 1500 ];
-	char szRules[ 1500 ];
-	int minplayers = 0, maxplayers = 0;
-	strcpy( szFirstMapInList, "hldm1" );  // the absolute default level is hldm1
+	char szCommands[ 1500 ] = {};
+	char szRules[ 1500 ] = {};
 
-	int	curplayers;
-	BOOL do_cycle = TRUE;
+	UTIL_CopyString( szNextMap, CVAR_GET_STRING( "mp_nextmap_cycle" ), sizeof( szNextMap ) );
 
-	// find the map to change to
-	char *mapcfile = (char*)CVAR_GET_STRING( "mapcyclefile" );
-	ASSERT( mapcfile != NULL );
-
-	szCommands[ 0 ] = '\0';
-	szRules[ 0 ] = '\0';
-
-	curplayers = CountPlayers();
-
-	// Has the map cycle filename changed?
-	if ( stricmp( mapcfile, szPreviousMapCycleFile ) )
+	if ( !IS_MAP_VALID( szNextMap ) )
 	{
-		strcpy( szPreviousMapCycleFile, mapcfile );
-
-		DestroyMapCycle( &mapcycle );
-
-		if ( !ReloadMapCycleFile( mapcfile, &mapcycle, CVAR_GET_FLOAT( "mapcycleshuffle" ) >= 1.0f )
-		     || !mapcycle.items )
-		{
-			ALERT( at_console, "Unable to load map cycle file %s\n", mapcfile );
-			do_cycle = FALSE;
-		}
+		ALERT( at_console, "Map cycle: Failed to start map \"%s\", no longer found/valid.\n", szNextMap );
+		GetNextMap();
+		UTIL_CopyString( szNextMap, CVAR_GET_STRING( "mp_nextmap_cycle" ), sizeof( szNextMap ) );
 	}
 
-	if ( do_cycle && mapcycle.items )
-	{
-		BOOL keeplooking = FALSE;
-		BOOL found = FALSE;
-		mapcycle_item_s *item;
-
-		// Assume current map
-		strcpy( szNextMap, STRING(gpGlobals->mapname) );
-		strcpy( szFirstMapInList, STRING(gpGlobals->mapname) );
-
-		// Traverse list
-		for ( item = mapcycle.next_item; item->next != mapcycle.next_item; item = item->next )
-		{
-			keeplooking = FALSE;
-
-			ASSERT( item != NULL );
-
-			if ( item->minplayers != 0 )
-			{
-				if ( curplayers >= item->minplayers )
-				{
-					found = TRUE;
-					minplayers = item->minplayers;
-				}
-				else
-				{
-					keeplooking = TRUE;
-				}
-			}
-
-			if ( item->maxplayers != 0 )
-			{
-				if ( curplayers <= item->maxplayers )
-				{
-					found = TRUE;
-					maxplayers = item->maxplayers;
-				}
-				else
-				{
-					keeplooking = TRUE;
-				}
-			}
-
-			if ( keeplooking )
-				continue;
-
-			found = TRUE;
-			break;
-		}
-
-		if ( !found )
-		{
-			item = mapcycle.next_item;
-		}			
-		
-		// Increment next item pointer
-		mapcycle.next_item = item->next;
-
-		// Perform logic on current item
-		strcpy( szNextMap, item->mapname );
-
-		ExtractCommandString( item->rulebuffer, szCommands, 1500 );
-		strcpy( szRules, item->rulebuffer );
-	}
-
-	if ( !IS_MAP_VALID(szNextMap) )
-	{
-		strcpy( szNextMap, szFirstMapInList );
-	}
+	int minplayers = (int) CVAR_GET_FLOAT( "mp_nextmap_cycle_minp" );
+	int maxplayers = (int) CVAR_GET_FLOAT( "mp_nextmap_cycle_maxp" );
+	int curplayers = CServer::GetInstance()->GetPlayerCount();
+	UTIL_CopyString( szCommands, CVAR_GET_STRING( "mp_nextmap_cycle_cmds" ), sizeof( szCommands ) );
+	UTIL_CopyString( szRules, CVAR_GET_STRING( "mp_nextmap_cycle_rules" ), sizeof( szRules ) );
 
 	g_fGameOver = TRUE;
 

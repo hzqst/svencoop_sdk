@@ -259,6 +259,66 @@ static void TestBeamDamage()
 	assert( &beamEd.v == target->attacker );
 }
 
+static void TestCombatAndWeapons()
+{
+	struct Target : CBaseMonster
+	{
+		bool CheckAttacker( CBaseEntity * ) override { return false; }
+		void Killed( entvars_t *, int ) override {}
+	};
+
+	TestEdict source, victim, item;
+	GetClassPtr( (CBaseEntity *)&source.v );
+	auto monster = GetClassPtr( (Target *)&victim.v );
+	source.v.health = -1;
+	source.v.absmin = source.v.absmax = Vector( 100, 0, 24 );
+	victim.v.size = Vector( 32, 32, 72 );
+	victim.v.movetype = MOVETYPE_STEP;
+	victim.v.takedamage = DAMAGE_YES;
+	for ( float health : { 100.0f, 1.0f } )
+	{
+		victim.v.health = health;
+		victim.v.velocity = g_vecZero;
+		monster->TakeDamage( &source.v, &source.v, 10.125f, DMG_BUCKSHOT );
+#ifdef _WIN32
+		assert( -40.5f == victim.v.velocity.x );
+#else
+		assert( -40.0f == victim.v.velocity.x );
+#endif
+	}
+
+	auto weapon = GetClassPtr( (CBasePlayerWeapon *)&item.v );
+	weapon->m_iPrimaryAmmoType = 1;
+	weapon->m_iSecondaryAmmoType = 2;
+	assert( 2 == weapon->SecondaryAmmoIndex() );
+	weapon->m_iSecondaryAmmoType = -1;
+	assert( -1 == weapon->SecondaryAmmoIndex() );
+
+	auto allocString = g_engfuncs.pfnAllocString;
+	g_engfuncs.pfnAllocString = []( const char *value ) { return (int) MAKE_STRING( value ); };
+	auto setKey = [weapon]( const char *name, const char *value ) {
+		KeyValueData key{};
+		key.szKeyName = (char *) name;
+		key.szValue = (char *) value;
+		weapon->KeyValue( &key );
+		assert( key.fHandled );
+	};
+	setKey( "isnotammoitem", "1" );
+	setKey( "ExclusiveHold", "1" );
+	setKey( "CustomSpriteDIR", "custom" );
+	g_engfuncs.pfnAllocString = allocString;
+	assert( weapon->m_bIsNotAmmoItem && weapon->m_bExclusiveHold );
+	assert( !std::strcmp( "custom", STRING( weapon->m_iszCustomSpriteDir ) ) );
+
+	static std::vector<int> bytes;
+	bytes.clear();
+	auto writeByte = g_engfuncs.pfnWriteByte;
+	g_engfuncs.pfnWriteByte = []( int value ) { bytes.push_back( value ); };
+	EjectBrass( g_vecZero, g_vecZero, 0, 1, 2 );
+	g_engfuncs.pfnWriteByte = writeByte;
+	assert( ( std::vector<int>{ TE_MODEL, 2, 50 } == bytes ) );
+}
+
 static void TestMonsterSchedules()
 {
 	struct Monster : CBaseMonster
@@ -1730,6 +1790,7 @@ int main()
 	CHalfLifeRules rules;
 	g_pGameRules = &rules;
 	TestTankLaserSelection();
+	TestCombatAndWeapons();
 	TestMonsterSchedules();
 	TestVehicleSeats();
 	TestVehicleTank();

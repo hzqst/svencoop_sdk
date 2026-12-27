@@ -11,6 +11,7 @@
 #include "util.h"
 #include "cbase.h"
 #include "monsters.h"
+#include "decals.h"
 #include "schedule.h"
 #include "hwgrunt.h"
 #include "robotgrunt.h"
@@ -90,6 +91,9 @@ extern "C" void monster_hwgrunt_repel( entvars_t * );
 extern "C" void monster_robogrunt_repel( entvars_t * );
 extern "C" void monster_robogrunt( entvars_t * );
 extern "C" void monster_shocktrooper( entvars_t * );
+extern "C" void func_ladder( entvars_t * );
+extern "C" void speaker( entvars_t * );
+extern "C" void trigger_changelevel( entvars_t * );
 
 static edict_t *nextEntity;
 static int alerts;
@@ -1768,6 +1772,143 @@ static void TestShockTrooper()
 	g_engfuncs = savedEngine;
 }
 
+void EntvarsKeyvalue( entvars_t *pev, KeyValueData *pkvd );
+
+static void TestSharedRandomAndMessages()
+{
+	const float low = 0.02f, high = 0.05f;
+	const float first = UTIL_SharedRandomFloat( 0, low, high );
+	assert( low < first && first < high );
+	assert( first != UTIL_SharedRandomFloat( 1, low, high ) );
+	assert( first == UTIL_SharedRandomFloat( 0, low, high ) );
+	assert( low == UTIL_SharedRandomFloat( 1, low, low ) );
+
+	TestEdict ed;
+	KeyValueData key{};
+	key.szKeyName = (char *) "origin";
+	key.szValue = (char *) "1 2";
+	EntvarsKeyvalue( &ed.v, &key );
+	assert( !key.fHandled && Vector( 1, 2, 0 ) == ed.v.origin );
+	key.szValue = (char *) "1 2 3";
+	EntvarsKeyvalue( &ed.v, &key );
+	assert( key.fHandled && Vector( 1, 2, 3 ) == ed.v.origin );
+
+	auto savedEngine = g_engfuncs;
+	static int sender;
+	sender = -1;
+	g_engfuncs.pfnWriteByte = []( int value ) { sender = value; };
+	g_engfuncs.pfnWriteString = []( const char * ) {};
+	const int before = messages;
+	ClientPrint( nullptr, HUD_PRINTCENTER, "test" );
+	UTIL_SayText( "test", nullptr );
+	UTIL_SayTextAll( nullptr, nullptr );
+	UTIL_SayTextAll( "test", GetClassPtr( (CBaseEntity *)&ed.v ) );
+	assert( before == messages );
+	UTIL_SayTextAll( "test", nullptr );
+	assert( before + 1 == messages && 0 == sender );
+	g_engfuncs = savedEngine;
+}
+
+static void TestLadder()
+{
+	constexpr int startOff = 1;
+	for ( int flags : { 0, startOff } )
+	{
+		TestEdict ed;
+		func_ladder( &ed.v );
+		auto ladder = CBaseEntity::Instance( &ed );
+		ed.v.model = MAKE_STRING( "*1" );
+		ed.v.spawnflags = flags;
+		ladder->Spawn();
+		assert( ( flags ? CONTENTS_EMPTY : CONTENTS_LADDER ) == ed.v.skin );
+		ladder->Use( nullptr, nullptr, USE_TOGGLE, 0 );
+		assert( ( flags ? CONTENTS_LADDER : CONTENTS_EMPTY ) == ed.v.skin );
+		ladder->Use( nullptr, nullptr, USE_OFF, 0 );
+		assert( CONTENTS_EMPTY == ed.v.skin );
+		ladder->Use( nullptr, nullptr, USE_ON, 0 );
+		assert( CONTENTS_LADDER == ed.v.skin );
+	}
+}
+
+static void TestMaterialAndSpeaker()
+{
+	auto &list = CServer_SoundEngine::GetSoundEngine()->m_Materials;
+	char name[] = "metal_custom001";
+	std::strcpy( list.m_Materials[0].name, name );
+	list.m_Materials[0].type = 'M';
+	list.m_iMaterialCount = 1;
+	assert( 'M' == TEXTURETYPE_Find( name ) );
+	list.Reset();
+
+	TestEdict ed;
+	speaker( &ed.v );
+	auto entity = CBaseEntity::Instance( &ed );
+	KeyValueData key{};
+	key.szKeyName = (char *) "preset";
+	key.szValue = (char *) "13";
+	entity->KeyValue( &key );
+	entity->Spawn();
+	const float start = gpGlobals->time;
+	gpGlobals->time = ed.v.nextthink;
+	entity->Think();
+	assert( 0 == ed.v.nextthink );
+	gpGlobals->time = start;
+}
+
+static void TestChangeLevelInventory()
+{
+	auto savedEngine = g_engfuncs;
+	const float start = gpGlobals->time;
+	gpGlobals->time = 10;
+	g_engfuncs.pfnCVarGetString = []( const char *name ) {
+		assert( !std::strcmp( name, "sv_notransition" ) );
+		return "";
+	};
+	TestEdict ed, playerEd;
+	trigger_changelevel( &ed.v );
+	auto trigger = CBaseEntity::Instance( &ed );
+	ed.v.model = MAKE_STRING( "*1" );
+	ed.v.targetname = MAKE_STRING( "exit" );
+	KeyValueData key{};
+	key.szKeyName = (char *) "map";
+	key.szValue = (char *) "nextmap";
+	trigger->KeyValue( &key );
+	key.szKeyName = (char *) "item_name_required";
+	key.szValue = (char *) "keycard";
+	key.fHandled = FALSE;
+	trigger->KeyValue( &key );
+	assert( key.fHandled );
+	trigger->Spawn();
+	auto player = GetClassPtr( (CBasePlayer *)&playerEd.v );
+	playerEd.v.solid = SOLID_SLIDEBOX;
+	assert( trigger->m_pfnUse );
+	trigger->Use( player, player, USE_ON, 0 );
+	assert( 0 == ed.v.dmgtime );
+	gpGlobals->time = start;
+	g_engfuncs = savedEngine;
+}
+
+static void TestDecalFilter()
+{
+	TestEdict surface;
+	GetClassPtr( (CBaseEntity *)&surface.v );
+	surface.v.solid = SOLID_BSP;
+	TraceResult trace{};
+	trace.pHit = &surface;
+	const int before = messages;
+	const int index = gDecals[DECAL_GUNSHOT1].index;
+	gDecals[DECAL_GUNSHOT1].index = 1;
+	surface.v.effects = EF_NODECALS;
+	UTIL_DecalTrace( &trace, DECAL_GUNSHOT1 );
+	UTIL_PlayerDecalTrace( &trace, 1, DECAL_GUNSHOT1, FALSE );
+	assert( before == messages );
+	surface.v.effects = 0;
+	UTIL_DecalTrace( &trace, DECAL_GUNSHOT1 );
+	UTIL_PlayerDecalTrace( &trace, 1, DECAL_GUNSHOT1, FALSE );
+	assert( before + 2 == messages );
+	gDecals[DECAL_GUNSHOT1].index = index;
+}
+
 int main()
 {
 	globalvars_t globals{};
@@ -1865,5 +2006,10 @@ int main()
 	engine->Initialize();
 	TestModels( monster_robogrunt, "models/rgrunt.mdl" );
 	TestShockTrooper();
+	TestSharedRandomAndMessages();
+	TestLadder();
+	TestMaterialAndSpeaker();
+	TestChangeLevelInventory();
+	TestDecalFilter();
 	g_pGameRules = nullptr;
 }

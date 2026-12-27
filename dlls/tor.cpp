@@ -97,6 +97,7 @@ private:
 	EHANDLE	m_hFriends[3];
 	float	m_flNextTeleportTime;
 	CEntityHandle<CBeam>	m_hEffects[4];
+	int		m_iReserved; // Preserve the 5.26 entity layout.
 	int		m_iShockwave;
 	int		m_iEnergyBeam;
 

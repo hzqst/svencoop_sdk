@@ -62,6 +62,7 @@ extern "C" void monster_human_torch_ally( entvars_t * );
 extern "C" void monster_bodyguard( entvars_t * );
 extern "C" void monster_miniturret( entvars_t * );
 extern "C" void monster_sentry( entvars_t * );
+extern "C" void monster_gargantua( entvars_t * );
 
 static edict_t *nextEntity;
 static int alerts;
@@ -908,6 +909,64 @@ static void TestTurretLifecycle()
 	g_engfuncs = savedEngine;
 }
 
+static void TestGargantuaSlash()
+{
+	auto savedEngine = g_engfuncs;
+	const globalvars_t savedGlobals = *gpGlobals;
+	gpGlobals->time = 1;
+	gpGlobals->v_right = Vector( 1, 0, 0 );
+	gpGlobals->v_up = Vector( 0, 0, 1 );
+	TestEdict ed, target;
+	monster_gargantua( &ed.v );
+	CBaseMonster *garg = CBaseEntity::Instance( &ed )->MyMonsterPointer();
+	ed.v.scale = 2;
+	garg->SetObjectCollisionBox();
+	assert( Vector( 160, 160, 428 ) == ed.v.absmax );
+	assert( Vector( -160, -160, 0 ) == ed.v.absmin );
+
+	CBaseMonster *enemy = GetClassPtr( (CBaseMonster *)&target.v );
+	target.v.classname = MAKE_STRING( "monster_shocktrooper" );
+	target.v.health = 100;
+	target.v.flags = FL_MONSTER | FL_ONGROUND;
+	assert( R_HT == garg->IRelationship( enemy ) );
+	garg->m_hEnemy = enemy;
+	assert( R_NM == garg->IRelationship( enemy ) );
+	garg->m_hEnemy = nullptr;
+
+	static edict_t *hit;
+	hit = &target;
+	g_engfuncs.pfnTraceHull = []( const float *start, const float *end, int, int, edict_t *, TraceResult *trace ) {
+		assert( 288 == ( Vector( end ) - Vector( start ) ).Length() );
+		*trace = {};
+		trace->pHit = hit;
+	};
+	constexpr int GARG_AE_SLASH_LEFT = 1;
+	MonsterEvent_t event{};
+	event.event = GARG_AE_SLASH_LEFT;
+	target.v.movetype = MOVETYPE_FLY;
+	garg->HandleAnimEvent( &event );
+	assert( g_vecZero == target.v.velocity );
+	target.v.movetype = MOVETYPE_STEP;
+	garg->HandleAnimEvent( &event );
+	assert( Vector( -600, 0, 600 ) == target.v.velocity );
+	assert( !( target.v.flags & FL_ONGROUND ) );
+
+	hit = nullptr;
+	garg->ClearSchedule();
+	garg->HandleAnimEvent( &event );
+	assert( !garg->TaskIsComplete() );
+	Task_t melee = { TASK_MELEE_ATTACK1, 0 };
+	Schedule_t schedule{};
+	schedule.pTasklist = &melee;
+	schedule.cTasks = 1;
+	garg->m_pSchedule = &schedule;
+	garg->TaskBegin();
+	garg->HandleAnimEvent( &event );
+	assert( garg->TaskIsComplete() );
+	*gpGlobals = savedGlobals;
+	g_engfuncs = savedEngine;
+}
+
 int main()
 {
 	globalvars_t globals{};
@@ -971,5 +1030,7 @@ int main()
 	TestTurretLifecycle();
 	TestModels( monster_miniturret, "models/miniturret.mdl" );
 	TestModels( monster_sentry, "models/sentry.mdl" );
+	TestGargantuaSlash();
+	TestModels( monster_gargantua, "models/garg.mdl" );
 	g_pGameRules = nullptr;
 }

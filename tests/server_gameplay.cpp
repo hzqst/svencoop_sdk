@@ -12,6 +12,7 @@
 #include "cbase.h"
 #include "monsters.h"
 #include "schedule.h"
+#include "hwgrunt.h"
 #include "player.h"
 #include "weapons.h"
 #include "gamerules.h"
@@ -49,6 +50,7 @@ extern "C" void monster_blkop_osprey( entvars_t * );
 extern "C" void monster_barney( entvars_t * );
 extern "C" void monster_tentacle( entvars_t * );
 extern "C" void monster_tentaclemaw( entvars_t * );
+extern "C" void monster_hwgrunt( entvars_t * );
 
 static edict_t *nextEntity;
 static int alerts;
@@ -125,6 +127,11 @@ static void InitEngine()
 	g_engfuncs.pfnWriteByte = []( int ) {};
 	g_engfuncs.pfnWriteShort = []( int ) {};
 	g_engfuncs.pfnWriteCoord = []( float ) {};
+	g_engfuncs.pfnWriteAngle = []( float ) {};
+	g_engfuncs.pfnGetAttachment = []( const edict_t *, int, float *origin, float *angles ) {
+		std::fill_n( origin, 3, 0.0f );
+		std::fill_n( angles, 3, 0.0f );
+	};
 	g_engfuncs.pfnMessageEnd = []() {};
 }
 
@@ -534,6 +541,94 @@ static void TestTentacleCycle()
 	engine->Initialize();
 }
 
+static void TestHeavyGruntTargets()
+{
+	struct Gunner : CHWGrunt
+	{
+		int IRelationship( CBaseEntity *, bool ) override { return R_HT; }
+	};
+
+	TestEdict shooter, target;
+	Gunner *gunner = GetClassPtr( (Gunner *)&shooter.v );
+	CBaseEntity *enemy = GetClassPtr( (CBaseEntity *)&target.v );
+	gunner->m_pLink = enemy;
+	auto traceLine = g_engfuncs.pfnTraceLine;
+	g_engfuncs.pfnTraceLine = []( const float *, const float *, int, edict_t *, TraceResult *trace ) {
+		*trace = {};
+		trace->flFraction = 1;
+	};
+
+	target.v.waterlevel = 3;
+	assert( enemy == gunner->BestVisibleEnemySpecial() );
+	target.v.waterlevel = 0;
+	target.v.deadflag = DEAD_DEAD;
+	assert( !gunner->BestVisibleEnemySpecial() );
+	g_engfuncs.pfnTraceLine = traceLine;
+}
+
+static void TestMinigunDamage()
+{
+	struct Target : CBaseEntity
+	{
+		int Classify() override { return CLASS_PLAYER; }
+		void TraceAttack( entvars_t *, float damage, Vector, TraceResult *, int ) override { received += damage; }
+		float received = 0;
+	};
+
+	TestEdict shooter, target;
+	CHWGrunt *gunner = GetClassPtr( (CHWGrunt *)&shooter.v );
+	Target *enemy = GetClassPtr( (Target *)&target.v );
+	gunner->m_hEnemy = enemy;
+	auto savedEngine = g_engfuncs;
+	g_engfuncs.pfnRandomFloat = []( float low, float high ) { return ( low + high ) * 0.5f; };
+	g_engfuncs.pfnTraceLine = []( const float *, const float *, int, edict_t *ignore, TraceResult *trace ) {
+		*trace = {};
+		trace->flFraction = 0.5f;
+		trace->vecEndPos = Vector( 2048, 0, 0 );
+		trace->pHit = CBaseEntity::Instance( ignore )->MyMonsterPointer()->m_hEnemy->edict();
+	};
+
+	extern cvar_t sk_hwgrunt_minipellets, sk_556_bullet;
+	const float pellets = sk_hwgrunt_minipellets.value;
+	const float damage = sk_556_bullet.value;
+	sk_hwgrunt_minipellets.value = 1;
+	sk_556_bullet.value = 17;
+	gunner->Shoot( Vector( 2048, 0, 0 ) );
+	assert( sk_556_bullet.value == enemy->received );
+	sk_hwgrunt_minipellets.value = pellets;
+	sk_556_bullet.value = damage;
+	g_engfuncs = savedEngine;
+}
+
+static void TestMinigunDrop()
+{
+	struct Minigun : CBasePlayerItem
+	{
+		void Spawn() override {}
+	};
+
+	TestEdict shooter, weapon;
+	monster_hwgrunt( &shooter.v );
+	GetClassPtr( (Minigun *)&weapon.v );
+	weapon.ExpectCreation( "weapon_minigun" );
+	auto savedEngine = g_engfuncs;
+	static const Vector hit( 12, 0, 24 );
+	g_engfuncs.pfnGetAttachment = []( const edict_t *, int, float *origin, float * ) {
+		( hit * 2 ).CopyToArray( origin );
+	};
+	g_engfuncs.pfnTraceLine = []( const float *, const float *, int, edict_t *, TraceResult *trace ) {
+		*trace = {};
+		trace->flFraction = 0.5f;
+		trace->vecEndPos = hit;
+	};
+	constexpr int HWGRUNT_AE_DROP_MINIGUN = 11;
+	MonsterEvent_t event{};
+	event.event = HWGRUNT_AE_DROP_MINIGUN;
+	CBaseEntity::Instance( &shooter )->MyMonsterPointer()->HandleAnimEvent( &event );
+	assert( hit == weapon.v.origin );
+	g_engfuncs = savedEngine;
+}
+
 int main()
 {
 	globalvars_t globals{};
@@ -574,5 +669,9 @@ int main()
 	TestTentacleCycle();
 	TestModels( monster_tentacle, "models/tentacle2.mdl" );
 	TestModels( monster_tentaclemaw, "models/maw.mdl" );
+	TestMinigunDamage();
+	TestHeavyGruntTargets();
+	TestModels( monster_hwgrunt, "models/hwgrunt.mdl" );
+	TestMinigunDrop();
 	g_pGameRules = nullptr;
 }

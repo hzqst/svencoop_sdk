@@ -8,6 +8,7 @@
 #include "CConCommand.h"
 #include "CServer.h"
 #include "CVoteManager.h"
+#include <limits.h>
 
 #define SURVIVAL_STATE_INACTIVE		0
 #define SURVIVAL_STATE_ACTIVATING	1
@@ -227,10 +228,17 @@ bool CSurvivalMode::HasInfiniteRetries( void ) const
 
 int CSurvivalMode::GetRetriesAllowed( void ) const
 {
-	// ScriptedSnark: not sure if it's right
-	float allowed = HasInfiniteRetries() ? 4294967295.0f : mp_survival_retries.value;
+	if ( HasInfiniteRetries() )
+	{
+#ifdef _WIN32
+		// The original Win32 conversion of 2^32 with CVTTSS2SI yields INT_MIN.
+		return INT_MIN;
+#else
+		return INT_MAX;
+#endif
+	}
 
-	return (int) allowed;
+	return (int) mp_survival_retries.value;
 }
 
 int CSurvivalMode::GetRetriesLeft( void ) const
@@ -426,7 +434,11 @@ bool CSurvivalMode::CheckIfActivationNeeded( bool activateNow )
 	else
 	{
 		m_iState = SURVIVAL_STATE_ACTIVATING;
+#ifdef _WIN32
 		m_flActivationTime = fmaxf( 0.0f, mp_survival_startdelay.value ) + gpGlobals->time;
+#else
+		m_flActivationTime = (float) (int) mp_survival_startdelay.value + gpGlobals->time;
+#endif
 		ScheduleActivation();
 	}
 

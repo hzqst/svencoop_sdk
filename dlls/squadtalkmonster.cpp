@@ -32,7 +32,23 @@ TYPEDESCRIPTION CSquadTalkMonster::m_SaveData[] = {
 	DEFINE_FIELD( CSquadTalkMonster, m_hTalkTarget, FIELD_EHANDLE )
 };
 
-IMPLEMENT_SAVERESTORE( CSquadTalkMonster, CSquadMonster );
+int CSquadTalkMonster::Save( CSave &save )
+{
+	if ( !CBaseMonster::Save( save ) )
+		return 0;
+
+	return save.WriteFields( "CSquadTalkMonster", this, m_SaveData, ARRAYSIZE( m_SaveData ) );
+}
+
+int CSquadTalkMonster::Restore( CRestore &restore )
+{
+	if ( !CBaseMonster::Restore( restore ) )
+		return 0;
+
+	// Earlier SDK saves included a CSquadMonster block that the stock server omits.
+	RestoreLegacySquadFields( restore );
+	return restore.ReadFields( "CSquadTalkMonster", this, m_SaveData, ARRAYSIZE( m_SaveData ) );
+}
 
 static Task_t tlSquadTalkIdleResponse[] = {
 	{ TASK_SET_ACTIVITY, (float) ACT_IDLE },

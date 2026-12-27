@@ -104,7 +104,7 @@ void CFuncTank :: Spawn( void )
 {
 	Precache();
 	m_hUseProxy = NULL;
-	pev->takedamage = DAMAGE_YES;
+	pev->scale = 1.0f;
 
 	pev->movetype	= MOVETYPE_PUSH;  // so it doesn't get pushed by anything
 	pev->solid		= SOLID_BSP;

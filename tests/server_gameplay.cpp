@@ -51,6 +51,7 @@ extern "C" void monster_barney( entvars_t * );
 extern "C" void monster_tentacle( entvars_t * );
 extern "C" void monster_tentaclemaw( entvars_t * );
 extern "C" void monster_hwgrunt( entvars_t * );
+extern "C" void monster_human_assassin( entvars_t * );
 
 static edict_t *nextEntity;
 static int alerts;
@@ -629,6 +630,43 @@ static void TestMinigunDrop()
 	g_engfuncs = savedEngine;
 }
 
+static void TestAssassinJump()
+{
+	TestEdict ed, target;
+	monster_human_assassin( &ed.v );
+	CBaseMonster *assassin = CBaseEntity::Instance( &ed )->MyMonsterPointer();
+	assassin->m_hEnemy = GetClassPtr( (CBaseEntity *)&target.v );
+	ed.v.flags = FL_ONGROUND;
+	assassin->SetConditions( bits_COND_CAN_MELEE_ATTACK1 );
+	Schedule_t *jump = assassin->GetScheduleOfType( SCHED_MELEE_ATTACK1 );
+	assert( jump == assassin->GetScheduleOfType( SCHED_LOSE_ENEMY ) );
+	assassin->ClearConditions( bits_COND_CAN_MELEE_ATTACK1 );
+	assert( jump != assassin->GetScheduleOfType( SCHED_LOSE_ENEMY ) );
+
+	auto savedEngine = g_engfuncs;
+	g_engfuncs.pfnCVarGetFloat = []( const char *name ) {
+		assert( !std::strcmp( "sv_gravity", name ) );
+		return 800.0f;
+	};
+	g_engfuncs.pfnTraceHull = []( const float *, const float *, int, int, edict_t *, TraceResult *trace ) {
+		*trace = {};
+		trace->flFraction = 1;
+	};
+	const float start = gpGlobals->time;
+	gpGlobals->time = start + 1;
+	assassin->m_fCheckCreatureDanger = true;
+	assert( assassin->CheckMeleeAttack1( 1, 128 ) );
+	assert( !assassin->m_fCheckCreatureDanger );
+	ed.v.flags &= ~FL_ONGROUND;
+	assert( !assassin->CheckMeleeAttack1( 1, 256 ) );
+	assert( !assassin->m_fCheckCreatureDanger );
+	ed.v.flags |= FL_ONGROUND;
+	assert( !assassin->CheckMeleeAttack1( 1, 256 ) );
+	assert( assassin->m_fCheckCreatureDanger );
+	gpGlobals->time = start;
+	g_engfuncs = savedEngine;
+}
+
 int main()
 {
 	globalvars_t globals{};
@@ -673,5 +711,7 @@ int main()
 	TestHeavyGruntTargets();
 	TestModels( monster_hwgrunt, "models/hwgrunt.mdl" );
 	TestMinigunDrop();
+	TestAssassinJump();
+	TestModels( monster_human_assassin, "models/hassassin.mdl" );
 	g_pGameRules = nullptr;
 }

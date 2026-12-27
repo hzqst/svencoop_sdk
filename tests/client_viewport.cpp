@@ -7,6 +7,8 @@
 #include "cl_util.h"
 #include "cl_entity.h"
 #include "vgui_VotePanel.h"
+#include "vgui_MediaSelect.h"
+#include "vgui_ScorePanel.h"
 #include "client_sound.h"
 #include <cassert>
 #include <cstring>
@@ -22,6 +24,8 @@ void TeamFortressViewport::CreateVoteMenu() {}
 void TeamFortressViewport::CreateCameraMenu() {}
 void TeamFortressViewport::CreateInventoryMenu() {}
 void TeamFortressViewport::HideTopMenu() {}
+// Resizing does not need a playlist or the game filesystem.
+void CMediaSelect::Rebuild() {}
 
 class HeadlessInventory : public CInventoryPanel
 {
@@ -44,6 +48,35 @@ void CClient_SoundEngine::Play2DSound(const char *sample, float volume)
 	assert(!std::strcmp("misc/talk.wav", sample));
 	assert(1.0f == volume);
 	++sounds;
+}
+
+static void CheckResize(TeamFortressViewport &viewport)
+{
+	cvar_t draw{};
+	gHUD.m_pCvarDraw = &draw;
+	gEngfuncs.pfnGetScreenInfo = [](SCREENINFO *info) {
+		info->iWidth = 1280;
+		info->iHeight = 720;
+		return 1;
+	};
+	CMediaSelect media(210, false, 0, 0, ScreenWidth, ScreenHeight);
+	CVotePanel vote(210, false, 0, 0, ScreenWidth, ScreenHeight);
+	viewport.m_pMediaSelect = &media;
+	viewport.m_pVotePanel = &vote;
+	gHUD.Redraw(1, 0);
+	assert(1280 == media.getWide() && 720 == media.getTall());
+	assert(1280 == vote.getWide() && 720 == vote.getTall());
+	assert(960 == viewport.GetScoreBoard()->getWide());
+	viewport.m_pMediaSelect = nullptr;
+	viewport.m_pVotePanel = nullptr;
+	gEngfuncs.pfnGetScreenInfo = [](SCREENINFO *info) {
+		info->iWidth = 640;
+		info->iHeight = 480;
+		return 1;
+	};
+	gHUD.Redraw(2, 0);
+	assert(640 == viewport.getWide() && 480 == viewport.getTall());
+	gHUD.m_pCvarDraw = nullptr;
 }
 
 static void CheckVotes(TeamFortressViewport &viewport)
@@ -139,6 +172,7 @@ extern "C" void TestClientViewport()
 	gEngfuncs.pfnPlaySoundByName = [](char *, float) { assert(false); };
 
 	TeamFortressViewport viewport(0, 0, ScreenWidth, ScreenHeight);
+	CheckResize(viewport);
 	CheckVotes(viewport);
 	assert(1 == stops);
 	viewport.Initialize();

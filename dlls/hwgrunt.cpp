@@ -282,17 +282,17 @@ float CHWGrunt::GetPointsForDamage( float damage )
 
 void CHWGrunt::SetupFriendly( void )
 {
-	UTIL_SetModel( this, IsPlayerAlly() ? "models/hwgruntf.mdl" : "models/hwgrunt.mdl" );
+	SetModel_Intercept( edict(), IsPlayerAlly() ? "models/hwgruntf.mdl" : "models/hwgrunt.mdl" );
 }
 
 void CHWGrunt::Precache( void )
 {
 	CSquadMonster::Precache();
 
-	if ( !pev->model )
-		UTIL_PrecacheModel( this, IsPlayerAlly() ? "models/hwgruntf.mdl" : "models/hwgrunt.mdl" );
+	if ( NeedsDefaultModelAfterReplacement( pev ) )
+		PrecacheModel_Intercept( this, IsPlayerAlly() ? "models/hwgruntf.mdl" : "models/hwgrunt.mdl" );
 
-	m_iBrassShell = UTIL_PrecacheModel( this, "models/shell.mdl" );
+	m_iBrassShell = PrecacheModel_Intercept( this, "models/shell.mdl" );
 	PrecacheSound_Intercept( this, g_HWGruntShootSounds[0] );
 
 	for ( int i = 0; i < ARRAYSIZE( g_HWGruntPainSounds ); i++ )
@@ -441,7 +441,7 @@ void CHWGrunt::RunAI( void )
 {
 	if ( pev->waterlevel == 3 && gpGlobals->time > pev->pain_finished )
 	{
-		TakeDamage( VARS( INDEXENT( 0 ) ), VARS( INDEXENT( 0 ) ), 10, DMG_DROWN );
+		TakeDamage( VARS( ENT( 0 ) ), VARS( ENT( 0 ) ), 10, DMG_DROWN );
 		pev->pain_finished = gpGlobals->time + 1;
 	}
 
@@ -686,13 +686,13 @@ CBaseEntity *CHWGrunt::BestVisibleEnemySpecial( void )
 {
 	float nearest = 65536.0f;
 	int relationship = 0;
-	int waterlevel = 2;
+	int deadflag = DEAD_DEAD;
 	CBaseEntity *best = NULL;
 	CBaseEntity *candidate = HWGruntEntity( m_pLink );
 
 	while ( candidate )
 	{
-		if ( !candidate->IsBSPModel() && candidate->pev->waterlevel <= waterlevel
+		if ( !candidate->IsDead() && candidate->pev->deadflag <= deadflag
 			&& CheckMinigunAttack( candidate ) && NoFriendlyFire( pev->origin, candidate ) )
 		{
 			int candidateRelationship = IRelationship( candidate, false );
@@ -701,7 +701,7 @@ CBaseEntity *CHWGrunt::BestVisibleEnemySpecial( void )
 			{
 				relationship = candidateRelationship;
 				nearest = ( candidate->pev->origin - pev->origin ).Length();
-				waterlevel = candidate->pev->waterlevel;
+				deadflag = candidate->pev->deadflag;
 				best = candidate;
 			}
 			else if ( candidateRelationship == relationship && candidateRelationship > 0 )
@@ -711,7 +711,7 @@ CBaseEntity *CHWGrunt::BestVisibleEnemySpecial( void )
 				if ( nearest > distance )
 				{
 					nearest = distance;
-					waterlevel = candidate->pev->waterlevel;
+					deadflag = candidate->pev->deadflag;
 					best = candidate;
 				}
 			}
@@ -1073,7 +1073,7 @@ bool CHWGrunt::UpdateShootTarget( bool grounded, CBaseEntity *&enemy, bool canFi
 
 	CBaseEntity *currentEnemy = HWGruntEntity( m_hEnemy.m_Handle );
 
-	if ( currentEnemy && !currentEnemy->IsBSPModel() && grounded && canFire )
+	if ( currentEnemy && !currentEnemy->IsDead() && grounded && canFire )
 	{
 		SetSequenceByName( "small_pain" );
 		m_fSequenceFinished = TRUE;
@@ -1162,7 +1162,7 @@ void CHWGrunt::ExecuteShootTask( void )
 				{
 					CBaseEntity *enemy = HWGruntEntity( m_hEnemy.m_Handle );
 
-					if ( !enemy || enemy->IsBSPModel() || !grounded )
+					if ( !enemy || enemy->IsDead() || !grounded )
 					{
 						SetSequenceByName( "spindown" );
 						EMIT_SOUND_DYN( edict(), CHAN_ITEM, "hassault/hw_spindown.wav", 1, ATTN_NORM, 0, RANDOM_LONG( -5, 5 ) + 100 );
@@ -1184,7 +1184,7 @@ void CHWGrunt::ExecuteShootTask( void )
 			bool canAttack = CheckMinigunAttack( HWGruntEntity( m_hEnemy.m_Handle ) );
 			CBaseEntity *enemy = HWGruntEntity( m_hEnemy.m_Handle );
 
-			if ( !enemy || enemy->IsBSPModel() || !canFire || !grounded )
+			if ( !enemy || enemy->IsDead() || !canFire || !grounded )
 			{
 				UpdateShootTarget( grounded, newEnemy, canFire );
 				return;
@@ -1378,7 +1378,7 @@ void CHWGrunt::Shoot( Vector target )
 	{
 		case 0:
 			FireBullets( (ULONG) sk_hwgrunt_minipellets.value, source, direction, VECTOR_CONE_4DEGREES,
-				4096, BULLET_MONSTER_12MM, 4, -1, NULL, FBDM_DRAW );
+				4096, BULLET_MONSTER_SAW, 4, -1, NULL, FBDM_DRAW );
 			AttackSound();
 			CSoundEnt::InsertSound( bits_SOUND_WORLD, pev->origin, 1536, 0.3f, this );
 			CSoundEnt::InsertSound( bits_SOUND_DANGER, target, 64, 0.1f, this );
@@ -1433,7 +1433,7 @@ void CHWGrunt::DropMinigun( float angleDirection )
 
 	GetAttachment( 1, position, angles );
 	UTIL_TraceLine( pev->origin, position, ignore_monsters, dont_ignore_glass, edict(), &trace );
-	DROP_TO_FLOOR( weapon->edict() );
+	UTIL_SetOrigin( weapon->pev, trace.vecEndPos );
 
 	Vector displacement = position - m_vecGunReference;
 	Vector direction = displacement.Normalize();
@@ -1448,10 +1448,10 @@ void CHWGrunt::DropMinigun( float angleDirection )
 	weapon->pev->angles.y = UTIL_AngleMod( weapon->pev->angles.y + angleDirection * 90 );
 	weapon->pev->angles.x = UTIL_AngleMod( weapon->pev->angles.x + angleDirection * 45 );
 
-	float yawSign = RANDOM_LONG( 0, 1 ) ? -1.0f : 1.0f;
-	float yawSpeed = RANDOM_FLOAT( 100, 400 ) * yawSign;
-	float pitchSign = RANDOM_LONG( 0, 1 ) ? -1.0f : 1.0f;
-	float pitchSpeed = RANDOM_FLOAT( 100, 400 ) * pitchSign;
+	float yawSpeed = RANDOM_FLOAT( 100, 400 );
+	yawSpeed *= RANDOM_LONG( 0, 1 ) ? -1.0f : 1.0f;
+	float pitchSpeed = RANDOM_FLOAT( 100, 400 );
+	pitchSpeed *= RANDOM_LONG( 0, 1 ) ? -1.0f : 1.0f;
 
 	weapon->pev->avelocity = Vector( pitchSpeed, yawSpeed, 0 );
 	m_iArmedWeapon = HWGRUNT_ARMED_NONE;
@@ -1512,12 +1512,7 @@ void CHWGrunt::Killed( entvars_t *attacker, int gib )
 
 int CHWGrunt::TakeDamage( entvars_t *inflictor, entvars_t *attacker, float damage, int damageType )
 {
-	edict_t *attackerEdict = attacker ? ENT( attacker ) : NULL;
-
-	if ( !attackerEdict )
-		attackerEdict = INDEXENT( 0 );
-
-	CBaseEntity *attackerEntity = attackerEdict && !attackerEdict->free ? CBaseEntity::Instance( attackerEdict ) : NULL;
+	CBaseEntity *attackerEntity = CBaseEntity::Instance( attacker );
 
 	if ( attackerEntity && CheckAttacker( attackerEntity ) )
 		return 0;

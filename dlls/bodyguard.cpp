@@ -239,8 +239,8 @@ void CBodyGuard::Precache( void )
 	TalkInit();
 	CTalkMonster::Precache();
 
-	if ( !pev->modelindex )
-		UTIL_PrecacheModel( this, "models/bgman.mdl" );
+	if ( NeedsDefaultModelAfterReplacement( pev ) )
+		PrecacheModel_Intercept( this, "models/bgman.mdl" );
 
 	static const char *sounds[] =
 	{
@@ -265,13 +265,13 @@ void CBodyGuard::Precache( void )
 	for ( int i = 0; i < ARRAYSIZE( sounds ); i++ )
 		PrecacheSound_Intercept( this, sounds[i] );
 
-	m_iShell = UTIL_PrecacheModel( this, "models/shell.mdl" );
-	m_iShotgunShell = UTIL_PrecacheModel( this, "models/shotgunshell.mdl" );
+	m_iShell = PrecacheModel_Intercept( this, "models/shell.mdl" );
+	m_iShotgunShell = PrecacheModel_Intercept( this, "models/shotgunshell.mdl" );
 }
 
 void CBodyGuard::SetupFriendly( void )
 {
-	UTIL_SetModel( this, "models/bgman.mdl" );
+	SetModel_Intercept( edict(), "models/bgman.mdl" );
 }
 
 int CBodyGuard::Classify( void )
@@ -635,15 +635,10 @@ void CBodyGuard::HandleAnimEvent( MonsterEvent_t *event )
 
 Vector BodyGuardShellVelocity( void )
 {
-	float up = RANDOM_FLOAT( 40, 90 );
-	Vector velocity = gpGlobals->v_up * up;
-	float right = RANDOM_FLOAT( 75, 200 );
-
-	velocity = gpGlobals->v_right * right + velocity;
-
-	float forward = RANDOM_FLOAT( -40, 40 );
-
-	return velocity + gpGlobals->v_forward * forward;
+	const float forward = RANDOM_FLOAT( -40, 40 );
+	const float up = RANDOM_FLOAT( 75, 200 );
+	const float right = RANDOM_FLOAT( 40, 90 );
+	return gpGlobals->v_right * right + gpGlobals->v_up * up + gpGlobals->v_forward * forward;
 }
 
 void CBodyGuard::FirePistol( void )
@@ -1124,13 +1119,7 @@ int CBodyGuard::TakeDamage( entvars_t *inflictor, entvars_t *attacker, float dam
 	if ( !attacker )
 		return 0;
 
-	edict_t *attackerEdict = ENT( attacker );
-
-	if ( !attackerEdict )
-		attackerEdict = INDEXENT( 0 );
-
-	CBaseEntity *attackerEntity =
-	    attackerEdict && !attackerEdict->free ? (CBaseEntity *) GET_PRIVATE( attackerEdict ) : NULL;
+	CBaseEntity *attackerEntity = Instance( attacker );
 
 	if ( CheckAttacker( attackerEntity ) )
 		return 0;

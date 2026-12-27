@@ -19,7 +19,6 @@
 #include "triangleapi.h"
 #include "Exports.h"
 
-#include "particleman.h"
 #include "tri.h"
 #include "particle_engine.h"
 #include "client_sound.h"

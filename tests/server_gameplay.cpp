@@ -18,6 +18,7 @@
 #include "gamerules.h"
 #include "squeakgrenade.h"
 #include "squadtalkmonster.h"
+#include "item_inventory.h"
 #include "saverestore.h"
 #include "CBasePickupObject.h"
 #include "server_sound.h"
@@ -37,6 +38,8 @@
 
 extern "C" void monster_bigmomma( entvars_t * );
 extern "C" void env_beverage( entvars_t * );
+extern "C" void game_counter( entvars_t * );
+extern "C" void game_slot_counter( entvars_t * );
 extern "C" void item_sodacan( entvars_t * );
 extern "C" void monster_rat( entvars_t * );
 extern "C" void monster_cockroach( entvars_t * );
@@ -139,6 +142,54 @@ static void InitEngine()
 		std::fill_n( angles, 3, 0.0f );
 	};
 	g_engfuncs.pfnMessageEnd = []() {};
+}
+
+static void TestMapCounters()
+{
+	TestEdict slot, count;
+	game_slot_counter( &slot.v );
+	auto slots = CBaseEntity::Instance( &slot );
+	slots->Spawn();
+	assert( slots->m_pfnThink && gpGlobals->time == slot.v.nextthink );
+
+	constexpr int resetOnFire = 2, fireAtOrAbove = 4;
+	game_counter( &count.v );
+	auto counter = CBaseEntity::Instance( &count );
+	count.v.health = 3;
+	count.v.frags = 1;
+	count.v.spawnflags = resetOnFire;
+	counter->Spawn();
+	counter->Use( nullptr, nullptr, USE_SET, 4 );
+	assert( 4 == count.v.frags );
+	counter->Use( nullptr, nullptr, USE_SET, 3 );
+	assert( 1 == count.v.frags );
+	count.v.spawnflags |= fireAtOrAbove;
+	counter->Use( nullptr, nullptr, USE_SET, 2 );
+	assert( 2 == count.v.frags );
+	counter->Use( nullptr, nullptr, USE_SET, 4 );
+	assert( 1 == count.v.frags );
+}
+
+static void TestInventoryCallbacks( bool useOnly )
+{
+	TestEdict ed, owner;
+	auto item = GetClassPtr( (CItemInventory *)&ed.v );
+	ed.v.movetype = MOVETYPE_FLY;
+	ed.v.spawnflags = useOnly ? SF_ITEM_USE_ONLY : 0;
+	item->Spawn();
+	assert( item->m_pfnUse && ( !useOnly == bool( item->m_pfnTouch ) ) );
+	assert( !std::strcmp( "models/key.mdl", STRING( ed.v.model ) ) );
+	item->SetUse( NULL );
+	item->SetTouch( NULL );
+	item->Materialize();
+	assert( item->m_pfnUse && ( !useOnly == bool( item->m_pfnTouch ) ) );
+
+	// A valid owner edict need not have private data when the item is removed.
+	ed.v.owner = &owner;
+	item->SetUse( NULL );
+	item->SetTouch( NULL );
+	item->UpdateOnRemove();
+	assert( !ed.v.owner && item->m_pfnUse && item->m_pfnTouch );
 }
 
 static void TestKillVoteAfterDisconnect()
@@ -826,6 +877,7 @@ int main()
 	TestSounds();
 	TestLayHeadcrab();
 	engine->m_Sounds.emplace_back( "weapons/g_bounce3.wav" );
+	engine->m_Sounds.emplace_back( "tfc/items/itembk2.wav" );
 	TestBeverage( nullptr, 0 );
 	TestBeverage( "models/custom_can.mdl", 15 );
 	TestMonsterDrop( g_vecZero );
@@ -833,6 +885,9 @@ int main()
 	TestRemovedDrop();
 	CHalfLifeRules rules;
 	g_pGameRules = &rules;
+	TestMapCounters();
+	TestInventoryCallbacks( false );
+	TestInventoryCallbacks( true );
 	TestSquadEnemySharing();
 	TestSquadTalkSave( false );
 	TestSquadTalkSave( true );

@@ -47,6 +47,8 @@ extern "C" void monster_babygarg( entvars_t * );
 extern "C" void monster_osprey( entvars_t * );
 extern "C" void monster_blkop_osprey( entvars_t * );
 extern "C" void monster_barney( entvars_t * );
+extern "C" void monster_tentacle( entvars_t * );
+extern "C" void monster_tentaclemaw( entvars_t * );
 
 static edict_t *nextEntity;
 static int alerts;
@@ -502,6 +504,36 @@ static void TestOspreyExplosion( void (*create)( entvars_t * ) )
 	engine->Initialize();
 }
 
+static void TestTentacleCycle()
+{
+	auto engine = CServer_SoundEngine::GetSoundEngine();
+	engine->m_bSoundListGenerated = true;
+	TestEdict ed;
+	monster_tentacle( &ed.v );
+	CBaseMonster *tentacle = CBaseEntity::Instance( &ed )->MyMonsterPointer();
+	ed.v.health = 220;
+	KeyValueData height{};
+	height.szKeyName = (char *) "level0height";
+	height.szValue = (char *) "32";
+	tentacle->KeyValue( &height );
+	tentacle->Spawn();
+	assert( 64 == ed.v.yaw_speed );
+	assert( !std::strcmp( "Tentacle", STRING( tentacle->m_FormattedName ) ) );
+
+	tentacle->Think(); // Start
+	tentacle->TakeDamage( &ed.v, &ed.v, 300, DMG_BULLET );
+	assert( tentacle->HasConditions( bits_COND_LIGHT_DAMAGE ) );
+	tentacle->m_fSequenceFinished = true;
+	const float start = gpGlobals->time;
+	gpGlobals->time = start + 0.25f;
+	tentacle->Think(); // Finish the pit idle sequence
+	assert( 220 == ed.v.health );
+	assert( 32 + 128 == ed.v.view_ofs.z );
+	assert( gpGlobals->time == tentacle->m_flLastThinkTime );
+	gpGlobals->time = start;
+	engine->Initialize();
+}
+
 int main()
 {
 	globalvars_t globals{};
@@ -539,5 +571,8 @@ int main()
 	TestOspreyExplosion( monster_osprey );
 	TestOspreyExplosion( monster_blkop_osprey );
 	TestModels( monster_barney, "models/barney.mdl" );
+	TestTentacleCycle();
+	TestModels( monster_tentacle, "models/tentacle2.mdl" );
+	TestModels( monster_tentaclemaw, "models/maw.mdl" );
 	g_pGameRules = nullptr;
 }

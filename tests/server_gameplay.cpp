@@ -44,6 +44,8 @@ extern "C" void monster_bigmomma( entvars_t * );
 extern "C" void env_beverage( entvars_t * );
 extern "C" void game_counter( entvars_t * );
 extern "C" void game_slot_counter( entvars_t * );
+extern "C" void func_tanklaser( entvars_t * );
+extern "C" void env_laser( entvars_t * );
 extern "C" void item_sodacan( entvars_t * );
 extern "C" void monster_rat( entvars_t * );
 extern "C" void monster_cockroach( entvars_t * );
@@ -155,6 +157,31 @@ static void InitEngine()
 		std::fill_n( angles, 3, 0.0f );
 	};
 	g_engfuncs.pfnMessageEnd = []() {};
+}
+
+static void TestTankLaserSelection()
+{
+	TestEdict tank, impostor, laser;
+	func_tanklaser( &tank.v );
+	GetClassPtr( (CBaseEntity *)&impostor.v );
+	env_laser( &laser.v );
+	tank.v.message = MAKE_STRING( "laser_target" );
+	impostor.v.classname = laser.v.classname = MAKE_STRING( "env_laser" );
+
+	// A matching classname alone does not guarantee a CLaser instance.
+	static edict_t *first, *second;
+	first = &impostor;
+	second = &laser;
+	auto find = g_engfuncs.pfnFindEntityByString;
+	g_engfuncs.pfnFindEntityByString = []( edict_t *start, const char *, const char *name ) -> edict_t * {
+		assert( !std::strcmp( "laser_target", name ) );
+		return !start ? first : start == first ? second : nullptr;
+	};
+	CBaseEntity::Instance( &tank )->Activate();
+	g_engfuncs.pfnFindEntityByString = find;
+	assert( !( impostor.v.effects & EF_NODRAW ) );
+	assert( laser.v.effects & EF_NODRAW );
+	assert( !( tank.v.flags & FL_KILLME ) );
 }
 
 static void TestMapCounters()
@@ -1138,7 +1165,7 @@ static void TestWorldModels()
 
 	StandardWeaponModels &weapon = g_pStandardWeaponModels[1];
 	const auto original = weapon;
-	weapon = { "models/v_test.mdl", "models/w_test.mdl", "models/p_test.mdl" };
+	weapon = StandardWeaponModels{ "models/v_test.mdl", "models/w_test.mdl", "models/p_test.mdl" };
 	models.clear();
 	world.PrecacheStandardWeaponModels();
 	const auto view = std::find( models.begin(), models.end(), weapon.view );
@@ -1195,6 +1222,7 @@ int main()
 	TestRemovedDrop();
 	CHalfLifeRules rules;
 	g_pGameRules = &rules;
+	TestTankLaserSelection();
 	TestMapCounters();
 	TestInventoryCallbacks( false );
 	TestInventoryCallbacks( true );

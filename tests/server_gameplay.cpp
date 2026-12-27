@@ -26,11 +26,13 @@
 #include "studio.h"
 #include "animation.h"
 #include "scriptevent.h"
+#include "scripted.h"
 #include "server_support.h"
 #include "CHashStringPool.h"
 #include "CVoteManager.h"
 #include <algorithm>
 #include <cassert>
+#include <climits>
 #include <cstdlib>
 #include <cstring>
 #include <string>
@@ -65,6 +67,9 @@ extern "C" void monster_sentry( entvars_t * );
 extern "C" void monster_gargantua( entvars_t * );
 extern "C" void monster_nihilanth( entvars_t * );
 extern "C" void nihilanth_energy_ball( entvars_t * );
+extern "C" void scripted_sequence( entvars_t * );
+extern "C" void aiscripted_sequence( entvars_t * );
+extern "C" void monster_furniture( entvars_t * );
 
 static edict_t *nextEntity;
 static int alerts;
@@ -1043,6 +1048,74 @@ static void TestNihilanthProjectiles()
 	g_engfuncs = savedEngine;
 }
 
+static void TestScriptExit()
+{
+	struct Owner : CBaseEntity
+	{
+		void DeathNotice( entvars_t * ) override { ++notices; }
+		int notices = 0;
+	};
+
+	TestEdict script, actor, owner;
+	auto parent = GetClassPtr( (Owner *)&owner.v );
+	auto monster = GetClassPtr( (CBaseMonster *)&actor.v );
+	actor.v.owner = &owner;
+	actor.v.health = 10;
+	scripted_sequence( &script.v );
+	auto cine = static_cast<CCineMonster *>( CBaseEntity::Instance( &script ) );
+	script.v.classname = MAKE_STRING( "scripted_sequence" );
+	script.v.targetname = MAKE_STRING( "group" );
+	script.v.spawnflags = SF_SCRIPT_NOINTERRUPT;
+	cine->Spawn();
+	assert( script.v.flags & FL_NOTARGET );
+	cine->m_hTargetEnt = monster;
+	cine->PossessEntity();
+	assert( monster->m_fInAIScript );
+
+	auto find = g_engfuncs.pfnFindEntityByString;
+	static edict_t *group;
+	group = &script;
+	g_engfuncs.pfnFindEntityByString = []( edict_t *prev, const char *, const char * ) {
+		return prev ? nullptr : group;
+	};
+	cine->DelayStart( 1 );
+	cine->DelayStart( 1 );
+	assert( 1 == cine->m_iDelay );
+	cine->DelayStart( 0 );
+	assert( !cine->m_iDelay && fabs( cine->m_startTime - gpGlobals->time - 0.05 ) < 0.0001 );
+
+	monster->m_MonsterState = MONSTERSTATE_SCRIPT;
+	actor.v.deadflag = DEAD_DYING;
+	assert( !monster->ExitScriptedSequence() );
+	assert( DEAD_DEAD == actor.v.deadflag && MONSTERSTATE_DEAD == monster->m_IdealMonsterState );
+	assert( !monster->m_pCine && !monster->m_fInAIScript && !cine->m_hTargetEnt );
+	assert( 1 == parent->notices );
+	g_engfuncs.pfnFindEntityByString = find;
+	group = nullptr;
+}
+
+static void TestScriptEntities()
+{
+	TestEdict ed, actor, furniture;
+	aiscripted_sequence( &ed.v );
+	auto cine = static_cast<CCineMonster *>( CBaseEntity::Instance( &ed ) );
+	auto monster = GetClassPtr( (CBaseMonster *)&actor.v );
+	actor.v.health = 100;
+	cine->Spawn();
+	cine->m_hTargetEnt = monster;
+	cine->PossessEntity();
+	assert( monster->m_pCine == cine );
+	assert( !cine->StartSequence( monster, 0, TRUE ) );
+	assert( !monster->m_pCine && !monster->m_fInAIScript );
+
+	monster_furniture( &furniture.v );
+	furniture.v.model = MAKE_STRING( "models/furniture.mdl" );
+	CBaseEntity *prop = CBaseEntity::Instance( &furniture );
+	prop->Spawn();
+	assert( static_cast<float>( INT_MAX ) == furniture.v.health );
+	assert( DONT_BLEED == prop->BloodColor() );
+}
+
 int main()
 {
 	globalvars_t globals{};
@@ -1113,5 +1186,7 @@ int main()
 	engine->m_bSoundListGenerated = true;
 	TestNihilanthProjectiles();
 	engine->Initialize();
+	TestScriptExit();
+	TestScriptEntities();
 	g_pGameRules = nullptr;
 }

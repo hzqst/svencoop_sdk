@@ -20,6 +20,7 @@
 
 */
 
+#include <limits.h>
 #include "extdll.h"
 #include "server_sound.h"
 #include "server_support.h"
@@ -52,6 +53,8 @@
 #include "teamplay_gamerules.h"
 #include "monsters.h"
 #include "talkmonster.h"
+#include "squadtalkmonster.h"
+#include "osprey.h"
 
 #define MAX_MAP_GAME_VERSION	SVEN_GAME_VERSION_NUMBER
 
@@ -170,6 +173,11 @@ void CDecal :: Spawn( void )
 	}
 }
 
+static int DecalMessageIndex( int index )
+{
+	return V_min( V_max( index, 0 ), SHRT_MAX );
+}
+
 void CDecal :: TriggerDecal ( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
 {
 	// this is set up as a USE function for infodecals that have targetnames, so that the
@@ -184,11 +192,11 @@ void CDecal :: TriggerDecal ( CBaseEntity *pActivator, CBaseEntity *pCaller, USE
 		WRITE_COORD( pev->origin.x );
 		WRITE_COORD( pev->origin.y );
 		WRITE_COORD( pev->origin.z );
-		WRITE_SHORT( (int)pev->skin );
-		entityIndex = (short)ENTINDEX(trace.pHit);
+		WRITE_SHORT( DecalMessageIndex( pev->skin ) );
+		entityIndex = trace.pHit ? DecalMessageIndex( ENTINDEX( trace.pHit ) ) : 0;
 		WRITE_SHORT( entityIndex );
 		if ( entityIndex )
-			WRITE_SHORT( (int)VARS(trace.pHit)->modelindex );
+			WRITE_SHORT( DecalMessageIndex( VARS( trace.pHit )->modelindex ) );
 	MESSAGE_END();
 
 	SetThink( &CDecal::SUB_Remove );
@@ -203,7 +211,7 @@ void CDecal :: StaticDecal( void )
 
 	UTIL_TraceLine( pev->origin - Vector(5,5,5), pev->origin + Vector(5,5,5),  ignore_monsters, ENT(pev), &trace );
 
-	entityIndex = (short)ENTINDEX(trace.pHit);
+	entityIndex = trace.pHit ? ENTINDEX( trace.pHit ) : 0;
 	if ( entityIndex )
 		modelIndex = (int)VARS(trace.pHit)->modelindex;
 	else
@@ -519,11 +527,11 @@ void CWorld::PrecacheStandardWeaponModels( void )
 		if ( strcmp( models.view, gszNoCustomMdl ) )
 			UTIL_PrecacheModel( this, models.view );
 
-		if ( strcmp( models.world, gszNoCustomMdl ) )
-			UTIL_PrecacheModel( this, models.world );
-
 		if ( strcmp( models.player, gszNoCustomMdl ) )
 			UTIL_PrecacheModel( this, models.player );
+
+		if ( strcmp( models.world, gszNoCustomMdl ) )
+			UTIL_PrecacheModel( this, models.world );
 	}
 }
 
@@ -623,11 +631,11 @@ void CWorld :: Spawn( void )
 
 static const char *g_szMapGenericFiles[] =
 {
-	"maps/%s_skl.cfg",
-	"maps/%s.cfg",
 	"maps/%s.res",
 	"maps/%s.txt",
 	"maps/%s_motd.txt",
+	"maps/%s.cfg",
+	"maps/%s_skl.cfg",
 	"maps/%s.gmr",
 	"maps/%s.gsr",
 };
@@ -655,8 +663,8 @@ void CWorld :: Precache( void )
 			g_engfuncs.pfnPrecacheGeneric( (char *) STRING( ALLOC_STRING( szFile ) ) );
 	}
 
-	PRECACHE_MODEL( "models/error.mdl" );
-	PRECACHE_MODEL( "sprites/error.spr" );
+	PrecacheModel_Intercept( this, "models/error.mdl" );
+	PrecacheModel_Intercept( this, "sprites/error.spr" );
 
 	CVAR_SET_FLOAT( "skill", 2 );
 	CVAR_SET_STRING( "mp_nomedkit", "0" );
@@ -694,11 +702,15 @@ void CWorld :: Precache( void )
 	// Cleared here, not in Spawn, as the official 5.26 server.dll does: loading a save restores the world
 	// with Precache alone, and a game over left from the previous map would change the level at once.
 	g_fGameOver = FALSE;
+	// Maps predating 4.0 can grant an M16 when the player picks up AR grenades.
+	const int firstVersionWithSeparateM16 = 400;
+	g_iARGrenadesHack = g_iMapForGameVersion < firstVersionWithSeparateM16 ? 0 : -1;
 
 	// Set up game rules
 	if (g_pGameRules)
 	{
 		delete g_pGameRules;
+		g_pGameRules = NULL;
 	}
 
 	CServer::GetInstance()->MapInit();
@@ -739,15 +751,15 @@ void CWorld :: Precache( void )
 	g_Language = (int)CVAR_GET_FLOAT( "sv_language" );
 	if ( g_Language == LANGUAGE_GERMAN )
 	{
-		PRECACHE_MODEL( "models/germangibs.mdl" );
+		PrecacheModel_Intercept( this, "models/germangibs.mdl" );
 	}
 	else
 	{
-		PRECACHE_MODEL( "models/hgibs.mdl" );
-		PRECACHE_MODEL( "models/agibs.mdl" );
+		PrecacheModel_Intercept( this, "models/hgibs.mdl" );
+		PrecacheModel_Intercept( this, "models/agibs.mdl" );
 	}
 
-	PRECACHE_MODEL( "sprites/muzzleflash_saw.spr" );
+	PrecacheModel_Intercept( this, "sprites/muzzleflash_saw.spr" );
 
 	PrecacheSound_Intercept( this, "weapons/ric1.wav");
 	PrecacheSound_Intercept( this, "weapons/ric2.wav");
@@ -869,6 +881,10 @@ void CWorld :: Precache( void )
 		m_pSoundReplacementMap = CMap::GetInstance()->GetSoundReplacementMap( STRING( g_szSoundReplacement ), true );
 
 	CTalkMonster::g_talkWaitTime = 0;
+	CSquadTalkMonster::g_talkWaitTime = 0;
+	CSquadTalkMonster::g_talkWaitTimeEvil = 0;
+
+	COsprey::InitializePreData();
 
 	CString mapPath;
 	CMemory<unsigned int> mapData;
@@ -1003,6 +1019,8 @@ void CWorld :: KeyValue( KeyValueData *pkvd )
 		}
 		pkvd->fHandled = TRUE;
 	}
+	else if ( CMap::GetInstance() && CMap::GetInstance()->KeyValue( pkvd->szKeyName, pkvd->szValue ) )
+		pkvd->fHandled = TRUE;
 	else
 		CBaseEntity::KeyValue( pkvd );
 

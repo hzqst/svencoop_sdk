@@ -19,6 +19,7 @@
 
 */
 
+#include <limits.h>
 #include "extdll.h"
 #include "util.h"
 #include "cbase.h"
@@ -137,6 +138,7 @@ void CCineMonster :: Spawn( void )
 	// pev->solid = SOLID_TRIGGER;
 	// UTIL_SetSize(pev, Vector(-8, -8, -8), Vector(8, 8, 8));
 	pev->solid = SOLID_NOT;
+	pev->flags |= FL_NOTARGET;
 
 
 	// REMOVE: The old side-effect
@@ -346,6 +348,7 @@ void CCineMonster :: PossessEntity( void )
 		pTarget->m_hGoalEnt = this;
 		pTarget->m_pCine = this;
 		pTarget->m_hTargetEnt = this;
+		pTarget->m_fInAIScript = !m_interruptable;
 		pTarget->m_flMoveToRadius = m_flMoveToRadius;
 
 		m_saved_movetype = pTarget->pev->movetype;
@@ -543,7 +546,7 @@ BOOL CCineAI :: StartSequence( CBaseMonster *pTarget, int iszSeq, BOOL completeO
 
 		SequenceDone ( pTarget );
 
-		return TRUE;
+		return FALSE;
 	}
 
 	pTarget->pev->sequence = pTarget->LookupSequence( STRING( iszSeq ) );
@@ -635,17 +638,18 @@ void CCineAI :: FixScriptMonsterSchedule( CBaseMonster *pMonster )
 
 BOOL CBaseMonster :: ExitScriptedSequence( )
 {
-	if ( pev->deadflag == DEAD_DYING )
+	// CancelScript can finish a dying actor without calling Killed.
+	if ( m_pCine )
+		m_pCine->CancelScript();
+
+	if ( pev->deadflag == DEAD_DEAD )
 	{
-		// is this legal?
-		// BUGBUG -- This doesn't call Killed()
+		CBaseEntity *owner = pev->owner ? CBaseEntity::Instance( pev->owner ) : NULL;
+		if ( owner )
+			owner->DeathNotice( pev );
+
 		m_IdealMonsterState = MONSTERSTATE_DEAD;
 		return FALSE;
-	}
-
-	if (m_pCine)
-	{
-		m_pCine->CancelScript( );
 	}
 
 	return TRUE;
@@ -750,16 +754,9 @@ void CCineMonster :: DelayStart( int state )
 		if (FClassnameIs( pentCine, "scripted_sequence" ))
 		{
 			CCineMonster *pTarget = GetClassPtr((CCineMonster *)VARS(pentCine));
-			if (state)
-			{
-				pTarget->m_iDelay++;
-			}
-			else
-			{
-				pTarget->m_iDelay--;
-				if (pTarget->m_iDelay <= 0)
-					pTarget->m_startTime = gpGlobals->time + 0.05;
-			}
+			pTarget->m_iDelay = state ? 1 : 0;
+			if ( !state )
+				pTarget->m_startTime = gpGlobals->time + 0.05;
 		}
 		pentCine = FIND_ENTITY_BY_TARGETNAME(pentCine, STRING(pev->targetname));
 	}
@@ -836,6 +833,7 @@ BOOL CBaseMonster :: CineCleanup( )
 	}
 	m_pCine = NULL;
 	m_hGoalEnt = NULL;
+	m_fInAIScript = false;
 	if (pev->deadflag == DEAD_DYING)
 	{
 		// last frame of death animation?
@@ -954,7 +952,6 @@ BOOL CBaseMonster :: CineCleanup( )
 
 	//	SetAnimation( m_MonsterState );
 	ClearBits(pev->spawnflags, SF_MONSTER_WAIT_FOR_SCRIPT );
-	m_fInAIScript = false;
 
 	return TRUE;
 }
@@ -1170,6 +1167,9 @@ BOOL CScriptedSentence :: AcceptableSpeaker( CBaseMonster *pMonster )
 			override = FALSE;
 		if ( pMonster->CanPlaySentence( override ) )
 			return TRUE;
+		// monsters in a script may speak until they are completely dead
+		if ( pMonster->m_MonsterState == MONSTERSTATE_SCRIPT && pMonster->pev->deadflag <= DEAD_DYING )
+			return TRUE;
 	}
 	return FALSE;
 }
@@ -1285,23 +1285,22 @@ void CFurniture :: Die ( void )
 //=========================================================
 void CFurniture :: Spawn( )
 {
-	PRECACHE_MODEL((char *)STRING(pev->model));
+	PrecacheModel_Intercept( this, STRING(pev->model) );
 	SET_MODEL(ENT(pev),	STRING(pev->model));
 
 	pev->movetype	= MOVETYPE_NONE;
 	pev->solid		= SOLID_BBOX;
-	pev->health		= 80000;
+	pev->health		= static_cast<float>( INT_MAX );
 	pev->takedamage = DAMAGE_AIM;
 	pev->effects		= 0;
 	pev->yaw_speed		= 0;
 	pev->sequence		= 0;
-	pev->frame			= 0;
+	m_bloodColor		= DONT_BLEED;
 
 //	pev->nextthink += 1.0;
 //	SetThink (WalkMonsterDelay);
 
 	ResetSequenceInfo( );
-	pev->frame = 0;
 	MonsterInit();
 }
 

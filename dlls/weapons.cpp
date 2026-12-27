@@ -228,7 +228,7 @@ void EjectBrass ( const Vector &vecOrigin, const Vector &vecVelocity, float rota
 		WRITE_ANGLE( rotation );
 		WRITE_SHORT( model );
 		WRITE_BYTE ( soundtype);
-		WRITE_BYTE ( 25 );// 2.5 seconds
+		WRITE_BYTE ( 50 );// 5 seconds
 	MESSAGE_END();
 }
 
@@ -879,17 +879,17 @@ void CBasePlayerItem::PostSpawn( void )
 
 void CBasePlayerItem::KeyValue( KeyValueData *data )
 {
-	if ( FStrEq( data->szKeyName, "IsNotAmmoItem" ) )
+	if ( !stricmp( data->szKeyName, "IsNotAmmoItem" ) )
 	{
 		m_bIsNotAmmoItem = strtol( data->szValue, NULL, 10 ) != 0;
 		data->fHandled = TRUE;
 	}
-	else if ( FStrEq( data->szKeyName, "CustomSpriteDir" ) )
+	else if ( !stricmp( data->szKeyName, "CustomSpriteDir" ) )
 	{
 		m_iszCustomSpriteDir = AllocStringLocal( data->szValue );
 		data->fHandled = TRUE;
 	}
-	else if ( FStrEq( data->szKeyName, "exclusivehold" ) )
+	else if ( !stricmp( data->szKeyName, "exclusivehold" ) )
 	{
 		m_bExclusiveHold = strtol( data->szValue, NULL, 10 ) != 0;
 		data->fHandled = TRUE;
@@ -1610,7 +1610,7 @@ int CBasePlayerWeapon::PrimaryAmmoIndex( void ) { return m_iPrimaryAmmoType;
 
 //=========================================================
 //=========================================================
-int CBasePlayerWeapon::SecondaryAmmoIndex( void ) {	return -1; }
+int CBasePlayerWeapon::SecondaryAmmoIndex( void ) { return m_iSecondaryAmmoType; }
 
 void CBasePlayerWeapon::Holster( int skiplocal /* = 0 */ )
 { 
@@ -1862,9 +1862,8 @@ void CWeaponBox :: KeyValue( KeyValueData *data )
 
 	if ( m_cAmmoTypes >= MAX_AMMO_SLOTS )
 	{
-		ALERT( at_console, alias ? "WeaponBox too full! Only %d ammo types allowed (X%f Y%f Z%f)\n"
-		                        : "WeaponBox too full! Only %d ammo types allowed at (X%f Y%f Z%f)\n",
-		       MAX_AMMO_SLOTS, pev->origin.x, pev->origin.y, pev->origin.z );
+		ALERT( at_console, "WeaponBox too full! Only %d ammo types allowed%s (X%f Y%f Z%f)\n",
+		       MAX_AMMO_SLOTS, alias ? "" : " at", pev->origin.x, pev->origin.y, pev->origin.z );
 		return;
 	}
 
@@ -2214,17 +2213,6 @@ void PackAmmo( CBasePlayer *player, CWeaponBox *box )
 
 void CBasePlayerWeapon::PrintState( void )
 {
-	ALERT( at_console, "primary:  %f\n", m_flNextPrimaryAttack );
-	ALERT( at_console, "idle   :  %f\n", m_flTimeWeaponIdle );
-
-//	ALERT( at_console, "nextrl :  %f\n", m_flNextReload );
-//	ALERT( at_console, "nextpum:  %f\n", m_flPumpTime );
-
-//	ALERT( at_console, "m_frt  :  %f\n", m_fReloadTime );
-	ALERT( at_console, "m_finre:  %i\n", m_fInReload );
-//	ALERT( at_console, "m_finsr:  %i\n", m_fInSpecialReload );
-
-	ALERT( at_console, "m_iclip:  %i\n", m_iClip );
 }
 
 

@@ -221,7 +221,7 @@ void CGib :: SpawnRandomGibs( entvars_t *pevVictim, int cGibs, int human )
 	velocity.y += RANDOM_FLOAT ( -0.25, 0.25 );
 	velocity.z += RANDOM_FLOAT ( -0.25, 0.25 );
 
-	velocity = velocity * RANDOM_FLOAT ( 320, 400 );
+	velocity = velocity * RANDOM_FLOAT ( 300, 400 );
 
 			if ( pevVictim->health > -50)
 			{
@@ -803,7 +803,7 @@ void CBaseMonster :: Killed( entvars_t *pevAttacker, int iGib )
 		g_MonsterKilledHook.Call( 0, this, pevAttacker ? CBaseEntity::Instance( pevAttacker ) : NULL, iGib );
 
 	pev->gaitsequence = 255;
-	m_LastHitGroup = HITGROUP_GENERIC;
+	m_GaitActivity = ACT_RESET;
 
 	if ( HasMemory( bits_MEMORY_KILLED ) )
 	{
@@ -1133,6 +1133,16 @@ static bool HasLiveDamageSource( entvars_t *vars )
 	return entity && !entity->free && OFFSET( entity ) != 0;
 }
 
+static float MonsterKnockbackForce( float force )
+{
+	// Only the Linux server truncates monster knockback to whole units.
+#ifdef _WIN32
+	return force;
+#else
+	return truncf( force );
+#endif
+}
+
 /*
 ============
 TakeDamage
@@ -1276,7 +1286,7 @@ int CBaseMonster :: TakeDamage( entvars_t *pevInflictor, entvars_t *pevAttacker,
 			&& !FClassnameIs( pev, "monster_shocktrooper" )
 			&& !FClassnameIs( pev, "monster_barnacle" ) )
 		{
-			float flForce = DamageForce( flDamage, bitsDamageType );
+			float flForce = MonsterKnockbackForce( DamageForce( flDamage, bitsDamageType ) );
 
 			if ( bitsDamageType & DMG_BLAST )
 				flForce = V_max( 256.0f, flForce );
@@ -1319,7 +1329,7 @@ int CBaseMonster :: TakeDamage( entvars_t *pevInflictor, entvars_t *pevAttacker,
 		BOOL isPlayer = IsPlayer();
 		if ( ( bitsDamageType & ( DMG_BLAST | DMG_BUCKSHOT ) ) && !isPlayer )
 		{
-			float flForce = DamageForce( flDamage, bitsDamageType );
+			float flForce = MonsterKnockbackForce( DamageForce( flDamage, bitsDamageType ) );
 
 			if ( bitsDamageType & DMG_ENERGYBEAM )
 				flForce = V_min( 256.0f, flForce );
@@ -2062,6 +2072,10 @@ void CBaseEntity::FireBullets(ULONG cShots, Vector vecTracerSrc, Vector vecDirSh
 		{
 			for ( unsigned int i = 0; i < tr.m_Steps.size(); i++ )
 			{
+				// without a tracer only the last step is sent
+				if ( !DrawTracer && i + 1 != tr.m_Steps.size() )
+					continue;
+
 				PortalTraceStep *step = tr.m_Steps[ i ];
 
 				( *g_engfuncs.pfnMessageBegin )( MSG_PVS, gmsgTracerDecal, step->m_vecStart, NULL );

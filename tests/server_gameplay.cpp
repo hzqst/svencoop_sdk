@@ -53,6 +53,8 @@ extern "C" void monster_tentaclemaw( entvars_t * );
 extern "C" void monster_hwgrunt( entvars_t * );
 extern "C" void monster_human_assassin( entvars_t * );
 extern "C" void monster_human_grunt( entvars_t * );
+extern "C" void monster_human_torch_ally( entvars_t * );
+extern "C" void monster_bodyguard( entvars_t * );
 
 static edict_t *nextEntity;
 static int alerts;
@@ -684,6 +686,51 @@ static void TestGruntMovementTask()
 	assert( !grunt->HasMemory( bits_MEMORY_MOVE_FAILED ) );
 }
 
+static void TestTorchBeamAndDisarm()
+{
+	TestEdict soldier, beam;
+	monster_human_torch_ally( &soldier.v );
+	CBaseMonster *torch = CBaseEntity::Instance( &soldier )->MyMonsterPointer();
+	auto savedEngine = g_engfuncs;
+	static edict_t *owner, *created;
+	owner = &soldier;
+	created = &beam;
+	g_engfuncs.pfnCreateEntity = []() { return created; };
+	g_engfuncs.pfnPEntityOfEntIndex = []( int ) { return owner; };
+	constexpr int TORCH_AE_ACTIVATE_TORCH = 20;
+	MonsterEvent_t event{};
+	event.event = TORCH_AE_ACTIVATE_TORCH;
+	torch->HandleAnimEvent( &event );
+	assert( 5 == beam.v.body && 8 == beam.v.scale );
+	assert( 0 == beam.v.animtime );
+	g_engfuncs = savedEngine;
+	owner = created = nullptr;
+
+	constexpr int TASK_TORCH_DISARM = 135; // Sven Co-op 5.26 task ID
+	Task_t task = { TASK_TORCH_DISARM, 0 };
+	torch->TaskBegin();
+	torch->TaskFail();
+	torch->m_fSequenceFinished = true;
+	torch->RunTask( &task );
+	assert( torch->TaskIsComplete() && torch->HasConditions( bits_COND_TASK_FAILED ) );
+}
+
+static void TestBodyGuardShell()
+{
+	extern Vector BodyGuardShellVelocity();
+	const Vector forward = gpGlobals->v_forward;
+	const Vector right = gpGlobals->v_right;
+	const Vector up = gpGlobals->v_up;
+	gpGlobals->v_forward = Vector( 1, 0, 0 );
+	gpGlobals->v_right = Vector( 0, 1, 0 );
+	gpGlobals->v_up = Vector( 0, 0, 1 );
+	// The engine stub returns the lower bound for each component.
+	assert( Vector( -40, 40, 75 ) == BodyGuardShellVelocity() );
+	gpGlobals->v_forward = forward;
+	gpGlobals->v_right = right;
+	gpGlobals->v_up = up;
+}
+
 int main()
 {
 	globalvars_t globals{};
@@ -732,5 +779,9 @@ int main()
 	TestModels( monster_human_assassin, "models/hassassin.mdl" );
 	TestGruntMovementTask();
 	TestModels( monster_human_grunt, "models/hgrunt.mdl" );
+	TestTorchBeamAndDisarm();
+	TestBodyGuardShell();
+	TestModels( monster_human_torch_ally, "models/hgrunt_torchf.mdl" );
+	TestModels( monster_bodyguard, "models/bgman.mdl" );
 	g_pGameRules = nullptr;
 }

@@ -519,6 +519,20 @@ void IN_ScaleMouse( float *x, float *y )
 	}
 }
 
+// Keep fractional mouse angles instead of quantizing them to the network angle format.
+static float IN_WrapYaw(float angle)
+{
+	if (angle >= 0 && angle < 360.0f)
+		return angle;
+
+	angle = fmodf(angle, 360.0f);
+	if (angle < 0)
+		angle += 360.0f;
+
+	// Adding a very small negative remainder can round back to 360.
+	return angle == 360.0f ? 0.0f : angle;
+}
+
 /*
 ===========
 IN_MouseMove
@@ -630,10 +644,7 @@ void IN_MouseMove ( float frametime, usercmd_t *cmd)
 		else
 			viewangles[YAW] -= m_yaw->value * mouse_x;
 
-		if (viewangles[YAW] < 0)
-			viewangles[YAW] += 360.0f * (1 - (int)(viewangles[YAW] / -360.0f));
-		else if (viewangles[YAW] >= 360.0f)
-			viewangles[YAW] -= 360.0f * (int)(viewangles[YAW] / 360.0f);
+		viewangles[YAW] = IN_WrapYaw(viewangles[YAW]);
 
 		if ( (in_mlook.state & 1) && !(in_strafe.state & 1))
 		{
@@ -684,8 +695,6 @@ IN_CameraAccumulate
 Mouse movement collected for the third person look while the view angles are left alone
 ===========
 */
-float anglemod( float a );
-
 static int cam_mx_accum, cam_my_accum;
 static int cam_old_mx, cam_old_my;
 
@@ -784,7 +793,7 @@ void IN_CameraMouseLook( float *angles )
 
 	if ( cam_followaim->value > 0 )
 	{
-		angles[YAW] = anglemod( angles[YAW] );
+		angles[YAW] = IN_WrapYaw(angles[YAW]);
 
 		if ( angles[YAW] > 180.0f )
 			angles[YAW] -= 360.0f;
@@ -795,12 +804,13 @@ void IN_CameraMouseLook( float *angles )
 			angles[YAW] = -CAM_FOLLOWAIM_MAX_YAW;
 	}
 
-	angles[YAW] = anglemod( angles[YAW] );
-	angles[PITCH] = anglemod( angles[PITCH] + m_pitch->value * lookY );
+	angles[YAW] = IN_WrapYaw(angles[YAW]);
+	// Keep signed pitch near zero to avoid rounding small negative movements away.
+	angles[PITCH] = fmodf(angles[PITCH] + m_pitch->value * lookY, 360.0f);
 
 	if ( angles[PITCH] > 180.0f )
 		angles[PITCH] -= 360.0f;
-	else if ( angles[PITCH] < -180.0f )
+	else if ( angles[PITCH] <= -180.0f )
 		angles[PITCH] += 360.0f;
 
 	if ( angles[PITCH] > cl_pitchdown->value )

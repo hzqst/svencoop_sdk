@@ -6,6 +6,7 @@
 #include "hud.h"
 #include "cl_util.h"
 #include "usercmd.h"
+#include "camera.h"
 #include <cassert>
 #include <cmath>
 #include <cstdlib>
@@ -18,9 +19,11 @@ void IN_Init();
 void IN_Shutdown();
 extern "C" void IN_ClearStates();
 void IN_JoyMove(float frametime, usercmd_t *cmd);
+void IN_MouseMove(float frametime, usercmd_t *cmd);
 void Joy_AdvancedUpdate_f();
 extern int joy_avail, joy_advancedinit, pdwRawValue[];
 extern cvar_t *cl_pitchup, *cl_pitchdown;
+extern cvar_t *m_pitch, *m_yaw, *m_forward, *lookstrafe;
 
 static std::map<std::string, cvar_t> variables;
 static std::vector<int> events;
@@ -106,6 +109,47 @@ static void TestJoystick()
 	assert(events.empty());
 }
 
+static void TestAngles()
+{
+	// Zero sensitivity on both axes isolates normalization from physical mouse motion.
+	static cvar_t zero{}, follow{};
+	m_pitch = m_yaw = m_forward = lookstrafe = &zero;
+	cam_followaim = &follow;
+	gEngfuncs.GetClientTime = []() { return 1.0f; };
+	static float yaw;
+	gEngfuncs.GetViewAngles = [](float *angles) { angles[0] = angles[2] = 0; angles[1] = yaw; };
+	gEngfuncs.SetViewAngles = [](float *angles) { yaw = angles[1]; };
+
+	float small[] = {-0.001f, 0.002f, 0};
+	IN_CameraMouseLook(small);
+	assert(std::fabs(small[0] + 0.001f) < 0.000001f);
+	assert(std::fabs(small[1] - 0.002f) < 0.000001f);
+
+	struct Sample { float input, expected; };
+	const Sample cases[] = {
+		{-720, 0}, {-450, 270}, {-360, 0}, {-0.25f, 359.75f}, {-0.000001f, 0},
+		{0, 0}, {360, 0}, {720.25f, 0.25f}
+	};
+	for (const auto &sample : cases)
+	{
+		yaw = sample.input;
+		usercmd_t cmd{};
+		IN_MouseMove(0.01f, &cmd);
+		assert(sample.expected == yaw);
+		float camera[] = {0, sample.input, 0};
+		IN_CameraMouseLook(camera);
+		assert(sample.expected == camera[1]);
+	}
+
+	follow.value = 1;
+	float right[] = {480, 450, 0};
+	float left[] = {-480, -450, 0};
+	IN_CameraMouseLook(right);
+	IN_CameraMouseLook(left);
+	assert(90 == right[0] && 60 == right[1]);
+	assert(-90 == left[0] && 300 == left[1]);
+}
+
 extern "C" void TestClientInput()
 {
 	gEngfuncs.pfnRandomLong = [](int32 low, int32) { return low; };
@@ -124,6 +168,7 @@ extern "C" void TestClientInput()
 	limit.value = 90;
 	cl_pitchup = cl_pitchdown = &limit;
 	IN_Init();
+	TestAngles();
 	TestJoystick();
 	pdwRawValue[4] = 32767;
 	Move();

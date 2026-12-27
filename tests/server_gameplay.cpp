@@ -51,6 +51,8 @@ extern "C" void monster_bigmomma( entvars_t * );
 extern "C" void env_beverage( entvars_t * );
 extern "C" void game_counter( entvars_t * );
 extern "C" void game_slot_counter( entvars_t * );
+extern "C" void func_tank( entvars_t * );
+extern "C" void func_tankrocket( entvars_t * );
 extern "C" void func_tanklaser( entvars_t * );
 extern "C" void env_laser( entvars_t * );
 extern "C" void env_lightning( entvars_t * );
@@ -594,6 +596,34 @@ static void TestVehicleTank()
 	assert( 1 == tank->shots && !tank->GetController() );
 	g_engfuncs.pfnAngleVectors = vectors;
 	player->m_pVehicleSlot = nullptr;
+}
+
+static void TestTankSpawn()
+{
+	auto savedEngine = g_engfuncs;
+	g_engfuncs.pfnCreateNamedEntity = []( int ) -> edict_t * { return nullptr; };
+	g_engfuncs.pfnAngleVectors = []( const float *, float *forward, float *right, float *up ) {
+		Vector( 1, 0, 0 ).CopyToArray( forward );
+		if ( right ) Vector( 0, -1, 0 ).CopyToArray( right );
+		if ( up ) Vector( 0, 0, 1 ).CopyToArray( up );
+	};
+
+	for ( auto create : { func_tank, func_tankrocket } )
+	{
+		TestEdict gun, attacker;
+		create( &gun.v );
+		auto tank = static_cast<CFuncTank *>( CBaseEntity::Instance( &gun ) );
+		gun.v.spawnflags = SF_TANK_ACTIVE | SF_TANK_PLAYER;
+		tank->Spawn();
+		assert( DAMAGE_NO == gun.v.takedamage );
+		assert( 1.0f == gun.v.scale );
+
+		auto other = GetClassPtr( (CBaseEntity *)&attacker.v );
+		tank->TakeDamage( &attacker.v, &attacker.v, 1, DMG_BULLET );
+		tank->Use( other, other, USE_TOGGLE, 0 );
+		assert( !tank->IsActive() && !( gun.v.flags & FL_KILLME ) );
+	}
+	g_engfuncs = savedEngine;
 }
 
 static void TestTankLaserSelection()
@@ -2540,6 +2570,7 @@ int main()
 	TestRemovedDrop();
 	CHalfLifeRules rules;
 	g_pGameRules = &rules;
+	TestTankSpawn();
 	TestTankLaserSelection();
 	TestMultiplayerRules();
 	TestCombatAndWeapons();

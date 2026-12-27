@@ -13,6 +13,7 @@
 #include "monsters.h"
 #include "schedule.h"
 #include "hwgrunt.h"
+#include "robotgrunt.h"
 #include "player.h"
 #include "weapons.h"
 #include "gamerules.h"
@@ -80,6 +81,13 @@ extern "C" void infodecal( entvars_t * );
 extern "C" void monster_human_grunt_ally( entvars_t * );
 extern "C" void monster_human_medic_ally( entvars_t * );
 extern "C" void monster_male_assassin( entvars_t * );
+extern "C" void monster_grunt_ally_repel( entvars_t * );
+extern "C" void monster_medic_ally_repel( entvars_t * );
+extern "C" void monster_torch_ally_repel( entvars_t * );
+extern "C" void monster_hwgrunt_repel( entvars_t * );
+extern "C" void monster_robogrunt_repel( entvars_t * );
+extern "C" void monster_robogrunt( entvars_t * );
+extern "C" void monster_shocktrooper( entvars_t * );
 
 static edict_t *nextEntity;
 static int alerts;
@@ -1411,6 +1419,169 @@ static void TestGruntVariants()
 	g_engfuncs = savedEngine;
 }
 
+static void TestGruntRepel()
+{
+	struct Child : CBaseMonster
+	{
+		int head = -1;
+		void Spawn() override {}
+		void SetActivity( Activity ) override {}
+		void KeyValue( KeyValueData *key ) override
+		{
+			if ( !std::strcmp( key->szKeyName, "head" ) )
+				head = std::atoi( key->szValue );
+		}
+	};
+
+	auto savedEngine = g_engfuncs;
+	static edict_t *spawned, *rope;
+	g_engfuncs.pfnCreateNamedEntity = []( int ) { return spawned; };
+	g_engfuncs.pfnPEntityOfEntIndex = []( int ) { return spawned; };
+	g_engfuncs.pfnCreateEntity = []() { return rope; };
+	g_engfuncs.pfnTraceLine = []( const float *, const float *end, int, edict_t *, TraceResult *trace ) {
+		*trace = {};
+		trace->flFraction = 1;
+		trace->vecEndPos = Vector( end );
+	};
+
+	for ( auto create : { monster_grunt_ally_repel, monster_medic_ally_repel, monster_torch_ally_repel,
+	                      monster_hwgrunt_repel, monster_robogrunt_repel } )
+	{
+		TestEdict ed, child, beam;
+		create( &ed.v );
+		auto owner = CBaseEntity::Instance( &ed )->MyMonsterPointer();
+		ed.v.targetname = MAKE_STRING( "drop" );
+		ed.v.model = MAKE_STRING( "models/custom.mdl" );
+		ed.v.health = 123;
+		owner->m_fOverrideClass = true;
+		owner->m_iClassSelection = CLASS_HUMAN_MILITARY;
+		if ( create == monster_grunt_ally_repel || create == monster_medic_ally_repel )
+		{
+			KeyValueData head{};
+			head.szKeyName = (char *) "head";
+			head.szValue = (char *) "2";
+			owner->KeyValue( &head );
+			assert( head.fHandled );
+		}
+		spawned = nullptr;
+		owner->Spawn();
+		spawned = &child;
+		rope = &beam;
+		auto monster = GetClassPtr( (Child *)&child.v );
+		owner->Use( owner, owner, USE_ON, 0 );
+		assert( ed.v.flags & FL_KILLME );
+		assert( beam.pvPrivateData && MOVETYPE_FLY == child.v.movetype );
+		const bool robot = create == monster_robogrunt_repel;
+		const bool copyClass = !robot && create != monster_hwgrunt_repel;
+		assert( ( robot ? 0 : ed.v.model ) == child.v.model );
+		assert( ( robot ? 0 : 123 ) == child.v.health );
+		assert( ( copyClass ? CLASS_HUMAN_MILITARY : 0 ) == monster->m_iClassSelection );
+		assert( copyClass == monster->m_fOverrideClass );
+		assert( ( create == monster_medic_ally_repel ? 2 : -1 ) == monster->head );
+		assert( ( create == monster_torch_ally_repel ? 1 : 0 ) == child.v.weapons );
+	}
+
+	for ( bool rejectSpawn : { false, true } )
+	{
+		TestEdict ed, child, beam;
+		monster_grunt_ally_repel( &ed.v );
+		ed.v.targetname = MAKE_STRING( "drop" );
+		auto owner = CBaseEntity::Instance( &ed );
+		spawned = nullptr;
+		owner->Spawn();
+		rope = &beam;
+		if ( rejectSpawn )
+		{
+			spawned = &child;
+			GetClassPtr( (Child *)&child.v );
+			child.v.flags |= FL_KILLME;
+		}
+		owner->Use( owner, owner, USE_ON, 0 );
+		assert( ed.v.flags & FL_KILLME );
+		assert( !beam.pvPrivateData );
+		assert( !rejectSpawn || child.free );
+	}
+	spawned = rope = nullptr;
+	g_engfuncs = savedEngine;
+}
+
+static void TestRobotGrunt()
+{
+	TestEdict ed;
+	monster_robogrunt( &ed.v );
+	auto robot = static_cast<CRobotGrunt *>( CBaseEntity::Instance( &ed ) );
+	auto allocString = g_engfuncs.pfnAllocString;
+	g_engfuncs.pfnAllocString = []( const char *value ) { return (int) MAKE_STRING( value ); };
+	KeyValueData key{};
+	key.szKeyName = (char *) "m_iszTargetOnDeath";
+	key.szValue = (char *) "death";
+	robot->KeyValue( &key );
+	assert( key.fHandled );
+	key.szKeyName = (char *) "TriggerTarget";
+	key.szValue = (char *) "trigger";
+	key.fHandled = FALSE;
+	robot->KeyValue( &key );
+	assert( key.fHandled );
+	g_engfuncs.pfnAllocString = allocString;
+	ed.v.health = 100;
+	robot->Spawn();
+	assert( !std::strcmp( STRING( robot->m_iszTargetOnDeath ), "death" ) );
+	assert( !std::strcmp( STRING( robot->m_iszTriggerTarget ), "trigger" ) );
+
+	constexpr int TASK_RGRUNT_FACE_ROCKET = LAST_COMMON_TASK + 4;
+	Task_t task = { TASK_RGRUNT_FACE_ROCKET, 0 };
+	robot->StartTask( &task );
+	assert( ACT_CROUCH == robot->m_IdealActivity );
+}
+
+static void TestShockTrooper()
+{
+	auto savedEngine = g_engfuncs;
+	g_engfuncs.pfnCreateNamedEntity = []( int ) -> edict_t * { return nullptr; };
+
+	TestEdict ed, enemy;
+	monster_shocktrooper( &ed.v );
+	auto trooper = CBaseEntity::Instance( &ed )->MyMonsterPointer();
+	auto target = GetClassPtr( (CBaseEntity *)&enemy.v );
+	static edict_t *hit;
+	hit = &enemy;
+	g_engfuncs.pfnTraceHull = []( const float *, const float *, int, int, edict_t *, TraceResult *trace ) {
+		*trace = {};
+		trace->pHit = hit;
+	};
+	const Vector up = gpGlobals->v_up, right = gpGlobals->v_right;
+	gpGlobals->v_up = Vector( 0, 0, 1 );
+	gpGlobals->v_right = Vector( 1, 0, 0 );
+	auto kick = [&]( int flags, int movement, float punch, const Vector &velocity ) {
+		enemy.v.flags = flags;
+		enemy.v.movetype = movement;
+		enemy.v.velocity = enemy.v.punchangle = g_vecZero;
+		constexpr int HGRUNT_AE_KICK = 3;
+		MonsterEvent_t event{};
+		event.event = HGRUNT_AE_KICK;
+		trooper->HandleAnimEvent( &event );
+		assert( punch == enemy.v.punchangle.x );
+		assert( velocity == enemy.v.velocity );
+	};
+
+	enemy.v.classname = MAKE_STRING( "monster_alien_grunt" );
+	assert( R_NM == trooper->IRelationship( target ) );
+	kick( FL_MONSTER, MOVETYPE_STEP, 15, Vector( 0, 100, 50 ) );
+	kick( FL_MONSTER, MOVETYPE_FLY, 0, g_vecZero );
+	enemy.v.classname = MAKE_STRING( "player" );
+	kick( FL_CLIENT, MOVETYPE_WALK, 15, g_vecZero );
+	for ( const char *name : { "monster_gargantua", "monster_bigmomma", "monster_alien_voltigore" } )
+	{
+		enemy.v.classname = MAKE_STRING( name );
+		kick( FL_MONSTER, MOVETYPE_STEP, 0, g_vecZero );
+	}
+	hit = nullptr;
+	gpGlobals->v_up = up;
+	gpGlobals->v_right = right;
+	TestModels( monster_shocktrooper, "models/strooper.mdl" );
+	g_engfuncs = savedEngine;
+}
+
 int main()
 {
 	globalvars_t globals{};
@@ -1498,5 +1669,11 @@ int main()
 	TestModels( monster_human_grunt_ally, "models/hgrunt_opforf.mdl" );
 	TestModels( monster_human_medic_ally, "models/hgrunt_medicf.mdl" );
 	TestModels( monster_male_assassin, "models/massn.mdl" );
+	TestGruntRepel();
+	engine->m_bSoundListGenerated = true;
+	TestRobotGrunt();
+	engine->Initialize();
+	TestModels( monster_robogrunt, "models/rgrunt.mdl" );
+	TestShockTrooper();
 	g_pGameRules = nullptr;
 }

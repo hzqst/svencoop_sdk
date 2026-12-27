@@ -13,6 +13,23 @@
 #include "weaponinfo.h"
 #include "hud_iface.h"
 #include <cassert>
+#include <cstring>
+#include <new>
+
+static void TestBaseEntityConstruction()
+{
+	// Static prediction entities start in zeroed storage, which can hide missing initializers.
+	alignas( CBaseEntity ) unsigned char storage[sizeof( CBaseEntity )];
+	memset( storage, 0xA5, sizeof( storage ) );
+	CBaseEntity *entity = ::new ( storage ) CBaseEntity;
+
+	// Compare the handle without following a potentially stale edict pointer.
+	const CEntityHandle<CBaseEntity> empty{};
+	assert( 0 == memcmp( &empty, &entity->m_hGoalEnt, sizeof( empty ) ) );
+	assert( NULL == entity->m_pLink );
+	assert( g_vecZero == entity->m_vecOriginalRenderColor );
+	entity->~CBaseEntity();
+}
 
 static void TestTwoStageReload( CBasePlayerWeapon &weapon, int endAnim )
 {
@@ -103,6 +120,7 @@ static void TestCrossbowHolster( CBasePlayer &player )
 
 extern "C" void TestClientWeapons()
 {
+	TestBaseEntityConstruction();
 	gEngfuncs.pfnWeaponAnim = []( int, int ) {};
 	edict_t owner{};
 	CBasePlayer player{};

@@ -43,7 +43,11 @@ void EMIT_SOUND_DYN( edict_t *entity, int channel, const char *sample, float vol
 int AllocStringLocal( const char *text ) { return 0; }
 
 // CBaseEntity Stubs
-CBaseEntity::CBaseEntity() { }
+CBaseEntity::CBaseEntity()
+	: m_hGoalEnt(), m_pLink( NULL ), m_vecOriginalRenderColor( 0, 0, 0 )
+{
+}
+
 CBaseEntity::~CBaseEntity() { }
 bool CBaseEntity::SetupModel( void ) { return false; }
 void CBaseEntity::OnCreate( void ) { }

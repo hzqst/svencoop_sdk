@@ -106,6 +106,9 @@ void CCrossbow::Holster( int skiplocal /* = 0 */ )
 {
 	m_fInReload = false;// cancel any reload in progress.
 
+	if ( !m_hPlayer )
+		return;
+
 	if ( m_fInZoom )
 		SecondaryAttack();
 

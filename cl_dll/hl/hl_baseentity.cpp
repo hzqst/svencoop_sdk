@@ -143,7 +143,7 @@ struct skilldata_t  gSkillData;
 void UTIL_SetSize( entvars_t *pev, const Vector &vecMin, const Vector &vecMax ){ }
 CBaseEntity *UTIL_FindEntityInSphere( CBaseEntity *pStartEntity, const Vector &vecCenter, float flRadius ){ return 0;}
 
-Vector UTIL_VecToAngles( const Vector &vec ){ return 0; }
+Vector UTIL_VecToAngles( const Vector &vec ){ return g_vecZero; }
 
 
 CBaseEntity* CBaseMonster :: CheckTraceHullAttack( float flDist, int iDamage, int iDmgType ) { return NULL; }

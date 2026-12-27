@@ -592,7 +592,7 @@ UTIL_SharedRandomFloat
 float UTIL_SharedRandomFloat( unsigned int seed, float low, float high )
 {
 	//
-	unsigned int range;
+	float range;
 
 	U_Srand( (int)seed + *(int *)&low + *(int *)&high );
 
@@ -1485,6 +1485,9 @@ void UTIL_ClientPrintAll( int msg_dest, const char *msg_name, const char *param1
 
 void ClientPrint( entvars_t *client, int msg_dest, const char *msg_name, const char *param1, const char *param2, const char *param3, const char *param4 )
 {
+	if ( !client )
+		return;
+
 	MESSAGE_BEGIN( MSG_ONE, gmsgTextMsg, NULL, client );
 		WRITE_BYTE( msg_dest );
 		WRITE_STRING( msg_name );
@@ -1503,7 +1506,7 @@ void ClientPrint( entvars_t *client, int msg_dest, const char *msg_name, const c
 
 void UTIL_SayText( const char *pText, CBaseEntity *pEntity )
 {
-	if ( !pEntity->IsNetClient() )
+	if ( !pText || !pEntity || !pEntity->IsNetClient() )
 		return;
 
 	MESSAGE_BEGIN( MSG_ONE, gmsgSayText, NULL, pEntity->edict() );
@@ -1514,8 +1517,11 @@ void UTIL_SayText( const char *pText, CBaseEntity *pEntity )
 
 void UTIL_SayTextAll( const char *pText, CBaseEntity *pEntity )
 {
+	if ( !pText || ( pEntity && !pEntity->IsNetClient() ) )
+		return;
+
 	MESSAGE_BEGIN( MSG_ALL, gmsgSayText, NULL );
-		WRITE_BYTE( pEntity->entindex() );
+		WRITE_BYTE( pEntity ? pEntity->entindex() : 0 );
 		WRITE_STRING( pText );
 	MESSAGE_END();
 }
@@ -1997,7 +2003,7 @@ Vector UTIL_RandomBloodVector( void )
 
 	direction.x = RANDOM_FLOAT ( -1, 1 );
 	direction.y = RANDOM_FLOAT ( -1, 1 );
-	direction.z = RANDOM_FLOAT ( 0, 1 );
+	direction.z = RANDOM_FLOAT ( -1, 1 );
 
 	return direction;
 }
@@ -2036,7 +2042,7 @@ void UTIL_DecalTrace( TraceResult *pTrace, int decalNumber )
 	if ( pTrace->pHit )
 	{
 		CBaseEntity *pEntity = CBaseEntity::Instance( pTrace->pHit );
-		if ( pEntity && !pEntity->IsBSPModel() )
+		if ( pEntity && ( !pEntity->IsBSPModel() || ( pTrace->pHit->v.effects & EF_NODECALS ) ) )
 			return;
 		entityIndex = ENTINDEX( pTrace->pHit );
 	}
@@ -2099,6 +2105,9 @@ void UTIL_PlayerDecalTrace( TraceResult *pTrace, int playernum, int decalNumber,
 		index = decalNumber;
 
 	if (pTrace->flFraction == 1.0)
+		return;
+
+	if ( !FNullEnt( pTrace->pHit ) && !pTrace->pHit->free && ( pTrace->pHit->v.effects & EF_NODECALS ) )
 		return;
 
 	MESSAGE_BEGIN( MSG_BROADCAST, SVC_TEMPENTITY );
@@ -2576,7 +2585,7 @@ void UTIL_LogPrintf( const char *fmt, ... )
 	static char		string[1024];
 	
 	va_start ( argptr, fmt );
-	vsprintf ( string, fmt, argptr );
+	vsnprintf( string, sizeof( string ), fmt, argptr );
 	va_end   ( argptr );
 
 	// Print to server console
@@ -3183,12 +3192,14 @@ void EntvarsKeyvalue( entvars_t *pev, KeyValueData *pkvd )
 
 		if ( !stricmp( pField->fieldName, pkvd->szKeyName ) )
 		{
+			pkvd->fHandled = TRUE;
+
 			switch( pField->fieldType )
 			{
 			case FIELD_MODELNAME:
 			case FIELD_SOUNDNAME:
 			case FIELD_STRING:
-				(*(int *)((char *)pev + pField->fieldOffset)) = ALLOC_STRING( pkvd->szValue );
+				(*(int *)((char *)pev + pField->fieldOffset)) = AllocStringLocal( pkvd->szValue );
 				break;
 
 			case FIELD_TIME:
@@ -3202,7 +3213,7 @@ void EntvarsKeyvalue( entvars_t *pev, KeyValueData *pkvd )
 
 			case FIELD_POSITION_VECTOR:
 			case FIELD_VECTOR:
-				UTIL_StringToVector( (float *)((char *)pev + pField->fieldOffset), pkvd->szValue );
+				pkvd->fHandled = UTIL_StringToVector( (float *)((char *)pev + pField->fieldOffset), pkvd->szValue );
 				break;
 
 			default:
@@ -3214,7 +3225,6 @@ void EntvarsKeyvalue( entvars_t *pev, KeyValueData *pkvd )
 				ALERT( at_error, "Bad field in entity!!\n" );
 				break;
 			}
-			pkvd->fHandled = TRUE;
 			return;
 		}
 	}

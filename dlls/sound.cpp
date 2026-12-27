@@ -1554,15 +1554,7 @@ void TEXTURETYPE_Init()
 
 char TEXTURETYPE_Find(char *name)
 {
-	// CONSIDER: pre-sort texture names and perform faster binary search here
-
-	for (int i = 0; i < gcTextures; i++)
-	{
-		if (!strnicmp(name, &(grgszTextureName[i][0]), CBTEXTURENAMEMAX-1))
-			return (grgchTextureType[i]);
-	}
-
-	return CHAR_TEX_CONCRETE;
+	return CServer_SoundEngine::GetSoundEngine()->m_Materials.FindMaterialType( name );
 }
 
 // play a strike sound based on the texture that was hit by the attack traceline.  VecSrc/VecEnd are the
@@ -1576,7 +1568,7 @@ float TEXTURETYPE_PlaySound(TraceResult *ptr,  Vector vecSrc, Vector vecEnd, int
 	char chTextureType;
 	float fvol;
 	float fvolbar;
-	char szbuffer[64];
+	char szbuffer[MAX_MATERIAL_NAME];
 	const char *pTextureName;
 	float rgfl1[3];
 	float rgfl2[3];
@@ -1617,8 +1609,8 @@ float TEXTURETYPE_PlaySound(TraceResult *ptr,  Vector vecSrc, Vector vecEnd, int
 			if (*pTextureName == '{' || *pTextureName == '!' || *pTextureName == '~' || *pTextureName == ' ')
 				pTextureName++;
 			// '}}'
-			strcpy(szbuffer, pTextureName);
-			szbuffer[CBTEXTURENAMEMAX - 1] = 0;
+			strncpy( szbuffer, pTextureName, sizeof( szbuffer ) - 1 );
+			szbuffer[sizeof( szbuffer ) - 1] = 0;
 				
 			// ALERT ( at_console, "texture hit: %s\n", szbuffer);
 
@@ -1836,6 +1828,10 @@ void CSpeaker :: SpeakerThink( void )
 		case 10: szSoundFile = "C2A5_"; break;
 		case 11: szSoundFile = "C3A1_"; break;
 		case 12: szSoundFile = "C3A2_"; break;
+		default:
+			ALERT( at_console, "SPEAKER has invalid preset %d\n", m_preset );
+			pev->nextthink = 0;
+			return;
 		}
 	} else
 		szSoundFile = STRING(pev->message);

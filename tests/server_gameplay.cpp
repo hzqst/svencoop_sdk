@@ -11,6 +11,7 @@
 #include "util.h"
 #include "cbase.h"
 #include "monsters.h"
+#include "decals.h"
 #include "schedule.h"
 #include "hwgrunt.h"
 #include "robotgrunt.h"
@@ -90,6 +91,9 @@ extern "C" void monster_hwgrunt_repel( entvars_t * );
 extern "C" void monster_robogrunt_repel( entvars_t * );
 extern "C" void monster_robogrunt( entvars_t * );
 extern "C" void monster_shocktrooper( entvars_t * );
+extern "C" void func_ladder( entvars_t * );
+extern "C" void speaker( entvars_t * );
+extern "C" void trigger_changelevel( entvars_t * );
 
 static edict_t *nextEntity;
 static int alerts;
@@ -1904,6 +1908,240 @@ static void TestShockTrooper()
 	g_engfuncs = savedEngine;
 }
 
+void EntvarsKeyvalue( entvars_t *pev, KeyValueData *pkvd );
+
+static void TestSharedRandomAndMessages()
+{
+	const float low = 0.02f, high = 0.05f;
+	const float first = UTIL_SharedRandomFloat( 0, low, high );
+	assert( low < first && first < high );
+	assert( first != UTIL_SharedRandomFloat( 1, low, high ) );
+	assert( first == UTIL_SharedRandomFloat( 0, low, high ) );
+	assert( low == UTIL_SharedRandomFloat( 1, low, low ) );
+
+	TestEdict ed;
+	KeyValueData key{};
+	key.szKeyName = (char *) "origin";
+	key.szValue = (char *) "1 2";
+	EntvarsKeyvalue( &ed.v, &key );
+	assert( !key.fHandled && Vector( 1, 2, 0 ) == ed.v.origin );
+	key.szValue = (char *) "1 2 3";
+	EntvarsKeyvalue( &ed.v, &key );
+	assert( key.fHandled && Vector( 1, 2, 3 ) == ed.v.origin );
+
+	auto savedEngine = g_engfuncs;
+	static int sender;
+	sender = -1;
+	g_engfuncs.pfnWriteByte = []( int value ) { sender = value; };
+	g_engfuncs.pfnWriteString = []( const char * ) {};
+	const int before = messages;
+	ClientPrint( nullptr, HUD_PRINTCENTER, "test" );
+	UTIL_SayText( "test", nullptr );
+	UTIL_SayTextAll( nullptr, nullptr );
+	UTIL_SayTextAll( "test", GetClassPtr( (CBaseEntity *)&ed.v ) );
+	assert( before == messages );
+	UTIL_SayTextAll( "test", nullptr );
+	assert( before + 1 == messages && 0 == sender );
+	g_engfuncs = savedEngine;
+}
+
+static void TestLadder()
+{
+	constexpr int startOff = 1;
+	for ( int flags : { 0, startOff } )
+	{
+		TestEdict ed;
+		func_ladder( &ed.v );
+		auto ladder = CBaseEntity::Instance( &ed );
+		ed.v.model = MAKE_STRING( "*1" );
+		ed.v.spawnflags = flags;
+		ladder->Spawn();
+		assert( ( flags ? CONTENTS_EMPTY : CONTENTS_LADDER ) == ed.v.skin );
+		ladder->Use( nullptr, nullptr, USE_TOGGLE, 0 );
+		assert( ( flags ? CONTENTS_LADDER : CONTENTS_EMPTY ) == ed.v.skin );
+		ladder->Use( nullptr, nullptr, USE_OFF, 0 );
+		assert( CONTENTS_EMPTY == ed.v.skin );
+		ladder->Use( nullptr, nullptr, USE_ON, 0 );
+		assert( CONTENTS_LADDER == ed.v.skin );
+	}
+}
+
+static void TestMaterialAndSpeaker()
+{
+	auto &list = CServer_SoundEngine::GetSoundEngine()->m_Materials;
+	char name[] = "metal_custom001";
+	std::strcpy( list.m_Materials[0].name, name );
+	list.m_Materials[0].type = 'M';
+	list.m_iMaterialCount = 1;
+	assert( 'M' == TEXTURETYPE_Find( name ) );
+	list.Reset();
+
+	TestEdict ed;
+	speaker( &ed.v );
+	auto entity = CBaseEntity::Instance( &ed );
+	KeyValueData key{};
+	key.szKeyName = (char *) "preset";
+	key.szValue = (char *) "13";
+	entity->KeyValue( &key );
+	entity->Spawn();
+	const float start = gpGlobals->time;
+	gpGlobals->time = ed.v.nextthink;
+	entity->Think();
+	assert( 0 == ed.v.nextthink );
+	gpGlobals->time = start;
+}
+
+static void TestChangeLevelInventory()
+{
+	auto savedEngine = g_engfuncs;
+	const float start = gpGlobals->time;
+	gpGlobals->time = 10;
+	g_engfuncs.pfnCVarGetString = []( const char *name ) {
+		assert( !std::strcmp( name, "sv_notransition" ) );
+		return "";
+	};
+	TestEdict ed, playerEd;
+	trigger_changelevel( &ed.v );
+	auto trigger = CBaseEntity::Instance( &ed );
+	ed.v.model = MAKE_STRING( "*1" );
+	ed.v.targetname = MAKE_STRING( "exit" );
+	KeyValueData key{};
+	key.szKeyName = (char *) "map";
+	key.szValue = (char *) "nextmap";
+	trigger->KeyValue( &key );
+	key.szKeyName = (char *) "item_name_required";
+	key.szValue = (char *) "keycard";
+	key.fHandled = FALSE;
+	trigger->KeyValue( &key );
+	assert( key.fHandled );
+	trigger->Spawn();
+	auto player = GetClassPtr( (CBasePlayer *)&playerEd.v );
+	playerEd.v.solid = SOLID_SLIDEBOX;
+	assert( trigger->m_pfnUse );
+	trigger->Use( player, player, USE_ON, 0 );
+	assert( 0 == ed.v.dmgtime );
+	gpGlobals->time = start;
+	g_engfuncs = savedEngine;
+}
+
+static void TestDecalFilter()
+{
+	TestEdict surface;
+	GetClassPtr( (CBaseEntity *)&surface.v );
+	surface.v.solid = SOLID_BSP;
+	TraceResult trace{};
+	trace.pHit = &surface;
+	const int before = messages;
+	const int index = gDecals[DECAL_GUNSHOT1].index;
+	gDecals[DECAL_GUNSHOT1].index = 1;
+	surface.v.effects = EF_NODECALS;
+	UTIL_DecalTrace( &trace, DECAL_GUNSHOT1 );
+	UTIL_PlayerDecalTrace( &trace, 1, DECAL_GUNSHOT1, FALSE );
+	assert( before == messages );
+	surface.v.effects = 0;
+	UTIL_DecalTrace( &trace, DECAL_GUNSHOT1 );
+	UTIL_PlayerDecalTrace( &trace, 1, DECAL_GUNSHOT1, FALSE );
+	assert( before + 2 == messages );
+	gDecals[DECAL_GUNSHOT1].index = index;
+}
+
+static void TestMonsterAttackChecks()
+{
+	struct Attacker : CBaseMonster
+	{
+		float distance = 0;
+		bool tankAvailable = true;
+		bool CheckTankUsage() override { return tankAvailable; }
+		BOOL CheckRangeAttack1( float, float range ) override
+		{
+			distance = range;
+			return TRUE;
+		}
+	};
+
+	TestEdict ed, enemy;
+	auto monster = GetClassPtr( (Attacker *)&ed.v );
+	auto target = GetClassPtr( (CBaseEntity *)&enemy.v );
+	enemy.v.classname = MAKE_STRING( "monster_alien_voltigore" );
+	monster->m_afCapability = bits_CAP_USE_TANK | bits_CAP_RANGE_ATTACK1;
+	monster->CheckAttacks( target, 200 );
+	assert( monster->HasConditions( bits_COND_CAN_USE_TANK ) );
+	assert( 125 == monster->distance );
+	assert( !monster->NoFriendlyFire( g_vecZero, nullptr ) );
+
+	monster->tankAvailable = false;
+	enemy.v.classname = MAKE_STRING( "func_breakable" );
+	enemy.v.solid = SOLID_BSP;
+	monster->m_vecEnemyLKP = Vector( 200, 0, 0 );
+	auto trace = g_engfuncs.pfnTraceLine;
+	static edict_t *hit;
+	hit = &enemy;
+	g_engfuncs.pfnTraceLine = []( const float *, const float *, int, edict_t *, TraceResult *result ) {
+		*result = {};
+		result->pHit = hit;
+		result->flFraction = 0.25f;
+		result->vecEndPos = Vector( 50, 0, 0 );
+	};
+	monster->CheckAttacks( target, 200 );
+	assert( !monster->HasConditions( bits_COND_CAN_USE_TANK ) );
+	assert( 50 == monster->distance );
+	hit = nullptr;
+	g_engfuncs.pfnTraceLine = trace;
+	monster->m_afCapability = bits_CAP_SQUAD;
+	assert( monster->NoFriendlyFire( g_vecZero, nullptr ) );
+}
+
+static void TestMonsterLocalRoutes()
+{
+	struct Walker : CBaseMonster
+	{
+		float limit = 256;
+		Schedule_t loseEnemy{};
+		Schedule_t *GetScheduleOfType( int ) override { return &loseEnemy; }
+		int CheckLocalMove( const Vector &, const Vector &end, CBaseEntity *, float *, Vector *reached, bool ) override
+		{
+			if ( reached )
+				*reached = Vector( std::min( limit, end.x ), 0, 0 );
+			return end.x > limit ? LOCALMOVE_INVALID : LOCALMOVE_VALID;
+		}
+	};
+
+	TestEdict ed, guard;
+	auto walker = GetClassPtr( (Walker *)&ed.v );
+	assert( MOVEGOAL_COVER == walker->RouteClassify( bits_MF_TO_COVER ) );
+	walker->m_Route[0].vecJumpVelocity = Vector( 0, 0, 100 );
+	const Vector nearGoal( 128, 0, 0 ), farGoal( 512, 0, 0 );
+	assert( walker->BuildNearestRoute( nearGoal, g_vecZero, 0, 600 ) );
+	assert( nearGoal == walker->m_vecMoveGoal );
+	assert( walker->MoveToCover( ACT_RUN, 0, nearGoal, 0 ) );
+	assert( MOVEGOAL_COVER == walker->m_movementGoal );
+	assert( walker->FRefreshRoute() && MOVEGOAL_COVER == walker->m_movementGoal );
+	assert( g_vecZero == walker->m_Route[0].vecJumpVelocity );
+	assert( walker->BuildNearestRoute( farGoal, g_vecZero, 0, 600 ) );
+	assert( Vector( 256, 0, 0 ) == walker->m_vecMoveGoal );
+	walker->limit = 128;
+	assert( !walker->BuildNearestRoute( farGoal, g_vecZero, 0, 600 ) );
+
+	walker->limit = 512;
+	walker->m_hGuardEnt = GetClassPtr( (CBaseEntity *)&guard.v );
+	assert( walker->BuildRoute( Vector( 256, 0, 0 ), bits_MF_TO_LOCATION, nullptr ) );
+	assert( !walker->BuildRoute( farGoal, bits_MF_TO_LOCATION, nullptr ) );
+	assert( walker->MovementIsComplete() && !walker->m_Route[0].iType );
+	walker->m_pSchedule = &walker->loseEnemy;
+	assert( walker->BuildRoute( farGoal, bits_MF_TO_LOCATION, nullptr ) );
+
+	// Ground contact takes precedence over water level when descending.
+	walker->m_flMoveWaitFinished = gpGlobals->time + 1;
+	ed.v.velocity.z = -10;
+	ed.v.groundentity = &guard;
+	walker->Move( 0.1f );
+	assert( MOVETYPE_STEP == ed.v.movetype );
+	ed.v.groundentity = nullptr;
+	ed.v.waterlevel = 1;
+	walker->Move( 0.1f );
+	assert( MOVETYPE_TOSS == ed.v.movetype );
+}
+
 int main()
 {
 	globalvars_t globals{};
@@ -2002,5 +2240,12 @@ int main()
 	engine->Initialize();
 	TestModels( monster_robogrunt, "models/rgrunt.mdl" );
 	TestShockTrooper();
+	TestSharedRandomAndMessages();
+	TestLadder();
+	TestMaterialAndSpeaker();
+	TestChangeLevelInventory();
+	TestDecalFilter();
+	TestMonsterAttackChecks();
+	TestMonsterLocalRoutes();
 	g_pGameRules = nullptr;
 }

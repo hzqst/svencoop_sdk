@@ -10,6 +10,7 @@
 #include "ev_sven_events.h"
 #include "client_sound.h"
 #include "particle_engine.h"
+#include "ammohistory.h"
 #include <cassert>
 #include <cstring>
 
@@ -101,6 +102,33 @@ static void TestMapReset()
 	ParticleEngine_Shutdown();
 }
 
+static void TestSharedAmmoSprites()
+{
+	gWR.Init();
+	const int ammo = 7;
+	WEAPON &first = *gWR.GetWeapon(1);
+	WEAPON &last = *gWR.GetWeapon(MAX_WEAPONS - 1);
+	first.iAmmoType = first.iAmmo2Type = last.iAmmoType = ammo;
+	last.hAmmo = 10;
+	last.rcAmmo.left = 8;
+	wrect_t rect{};
+	assert(&last.hAmmo == gWR.GetAmmoPicFromWeapon(ammo, rect));
+	assert(8 == rect.left);
+
+	first.hAmmo2 = 11;
+	first.rcAmmo2.left = 12;
+	assert(&first.hAmmo2 == gWR.GetAmmoPicFromWeapon(ammo, rect));
+	assert(12 == rect.left);
+	first.hAmmo = 12;
+	first.rcAmmo.left = 16;
+	assert(&first.hAmmo == gWR.GetAmmoPicFromWeapon(ammo, rect));
+	assert(16 == rect.left);
+
+	first.hAmmo = first.hAmmo2 = last.hAmmo = 0;
+	assert(!gWR.GetAmmoPicFromWeapon(ammo, rect));
+	assert(16 == rect.left);
+}
+
 extern "C" void TestClientHud()
 {
 	gEngfuncs.pfnRandomLong = [](int32 low, int32) { return low; };
@@ -110,4 +138,5 @@ extern "C" void TestClientHud()
 	gEngfuncs.Cvar_SetValue = [](char *, float) {};
 	TestViewMode();
 	TestMapReset();
+	TestSharedAmmoSprites();
 }

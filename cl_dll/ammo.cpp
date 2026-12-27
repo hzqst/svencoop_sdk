@@ -284,12 +284,12 @@ int CHudAmmo::Init(void)
 	HOOK_MESSAGE(CurWeapon);
 	HOOK_MESSAGE(WeaponList);
 	HOOK_MESSAGE(CustWeapon);
-	HOOK_MESSAGE(WeaponSpr);
 	HOOK_MESSAGE(AmmoPickup);
 	HOOK_MESSAGE(WeapPickup);
 	HOOK_MESSAGE(ItemPickup);
 	HOOK_MESSAGE(HideHUD);
 	HOOK_MESSAGE(AmmoX);
+	HOOK_MESSAGE(WeaponSpr);
 
 	HOOK_COMMAND("slot1", Slot1);
 	HOOK_COMMAND("slot2", Slot2);
@@ -412,12 +412,12 @@ HSPRITE* WeaponsResource :: GetAmmoPicFromWeapon( int iAmmoId, wrect_t& rect )
 {
 	for ( int i = 0; i < MAX_WEAPONS; i++ )
 	{
-		if ( rgWeapons[i].iAmmoType == iAmmoId )
+		if ( rgWeapons[i].iAmmoType == iAmmoId && rgWeapons[i].hAmmo )
 		{
 			rect = rgWeapons[i].rcAmmo;
 			return &rgWeapons[i].hAmmo;
 		}
-		else if ( rgWeapons[i].iAmmo2Type == iAmmoId )
+		else if ( rgWeapons[i].iAmmo2Type == iAmmoId && rgWeapons[i].hAmmo2 )
 		{
 			rect = rgWeapons[i].rcAmmo2;
 			return &rgWeapons[i].hAmmo2;

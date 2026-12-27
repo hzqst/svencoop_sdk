@@ -119,7 +119,7 @@ public:
 };
 
 #define SF_PUSH_HOVER 1024
-#define SF_PUSH_START_IN_SOLID ( 1 << 25 )
+#define SF_PUSH_START_IN_SOLID SF_FORCE_LEFT_ALIGNED_HULL_FOR_BRUSH_MODEL_COLLISIONS
 
 class CPushable : public CBreakable
 {

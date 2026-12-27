@@ -2372,7 +2372,7 @@ void CBaseTrigger :: TeleportTouch( CBaseEntity *pOther )
 		pevToucher->v_angle = pentTarget->v.angles;
 	}
 
-	pevToucher->fixangle = TRUE;
+	pevToucher->fixangle = FAM_FORCEVIEWANGLES;
 	pevToucher->velocity = pevToucher->basevelocity = g_vecZero;
 }
 

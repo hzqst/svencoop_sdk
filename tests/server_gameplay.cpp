@@ -878,7 +878,8 @@ static void TestMonsterDrop( const Vector &velocity )
 	assert( pickup == item && &parent == child.v.owner );
 	assert( MOVETYPE_BOUNCE == child.v.movetype );
 	assert( ( SF_DELAYREMOVE | SF_CREATEDWEAPON ) == child.v.spawnflags );
-	constexpr int DROP_NPC_DEATH = 3;
+	static_assert( 0 == DROP_DEFAULT && 1 == DROP_PLAYER_CMD && 2 == DROP_PLAYER_DEATH && 3 == DROP_NPC_DEATH,
+		"Drop types must match the original server" );
 	assert( DROP_NPC_DEATH == pickup->m_dropType );
 	assert( position == child.v.origin && angles == child.v.angles );
 	if ( velocity == g_vecZero )

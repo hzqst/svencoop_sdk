@@ -205,7 +205,7 @@ void CSqueakGrenade::HuntThink( void )
 	}
 
 	// float
-	if (pev->waterlevel != 0)
+	if (pev->waterlevel != WATERLEVEL_DRY)
 	{
 		if (pev->movetype == MOVETYPE_BOUNCE)
 		{
@@ -429,7 +429,7 @@ void CSqueak::Spawn( void )
 void CSqueak::OnCreate( void )
 {
 	CBasePlayerWeapon::OnCreate();
-	m_iBounceMaterial = 2;
+	m_iBounceMaterial = BOUNCE_MATERIAL_FLESH;
 }
 
 void CSqueak::Precache( void )

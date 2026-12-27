@@ -157,7 +157,7 @@ void CMP5::PrimaryAttack( void )
 	}
 
 	// don't fire underwater
-	if ( m_hPlayer->pev->waterlevel == 3 || m_iClip <= 0 )
+	if ( m_hPlayer->pev->waterlevel == WATERLEVEL_HEAD || m_iClip <= 0 )
 	{
 		PlayEmptySound();
 		m_flNextPrimaryAttack = UTIL_WeaponTimeBase() + 0.15;
@@ -203,7 +203,7 @@ void CMP5::PrimaryAttack( void )
 void CMP5::ClassicPrimaryAttack( void )
 {
 	// don't fire underwater
-	if ( m_hPlayer->pev->waterlevel == 3 || m_iClip <= 0 )
+	if ( m_hPlayer->pev->waterlevel == WATERLEVEL_HEAD || m_iClip <= 0 )
 	{
 		PlayEmptySound();
 		m_flNextPrimaryAttack = UTIL_WeaponTimeBase() + 0.15;
@@ -239,7 +239,7 @@ void CMP5::ClassicPrimaryAttack( void )
 void CMP5::ClassicSecondaryAttack( void )
 {
 	// don't fire underwater
-	if ( m_hPlayer->pev->waterlevel == 3 )
+	if ( m_hPlayer->pev->waterlevel == WATERLEVEL_HEAD )
 	{
 		PlayEmptySound();
 		m_flNextPrimaryAttack = UTIL_WeaponTimeBase() + 0.15;

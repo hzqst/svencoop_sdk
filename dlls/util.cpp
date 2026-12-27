@@ -302,7 +302,7 @@ bool UTIL_TeleportEntity( CBaseEntity *entity, CBaseEntity *destination, int fla
 		if ( entity->IsPlayer() )
 			vars->angles.x = vars->v_angle.x;
 
-		vars->fixangle = 1;
+		vars->fixangle = FAM_FORCEVIEWANGLES;
 
 		if ( flags & SF_TELEPORT_KEEP_VELOCITY )
 		{
@@ -321,7 +321,7 @@ bool UTIL_TeleportEntity( CBaseEntity *entity, CBaseEntity *destination, int fla
 		if ( !( flags & SF_TELEPORT_KEEP_ANGLES ) )
 		{
 			vars->angles = destination->pev->angles;
-			vars->fixangle = 1;
+			vars->fixangle = FAM_FORCEVIEWANGLES;
 		}
 
 		if ( !( flags & SF_TELEPORT_KEEP_VELOCITY ) )
@@ -1762,7 +1762,7 @@ void AlignToGroundStatic( CBaseEntity *entity, float speed )
 
 	entvars_t *pev = entity->pev;
 
-	if ( pev->movetype == -1 || pev->movetype == MOVETYPE_FLY || pev->movetype == MOVETYPE_NOCLIP )
+	if ( pev->movetype == MOVETYPE_NONE_EXPLICIT || pev->movetype == MOVETYPE_FLY || pev->movetype == MOVETYPE_NOCLIP )
 		return;
 
 	if ( entity->m_vecLastOrigin == pev->origin && pev->velocity.z < 0 && !pev->groundentity )

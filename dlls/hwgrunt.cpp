@@ -439,7 +439,7 @@ int CHWGrunt::IgnoreConditions( void )
 
 void CHWGrunt::RunAI( void )
 {
-	if ( pev->waterlevel == 3 && gpGlobals->time > pev->pain_finished )
+	if ( pev->waterlevel == WATERLEVEL_HEAD && gpGlobals->time > pev->pain_finished )
 	{
 		TakeDamage( VARS( ENT( 0 ) ), VARS( ENT( 0 ) ), 10, DMG_DROWN );
 		pev->pain_finished = gpGlobals->time + 1;
@@ -641,7 +641,7 @@ BOOL CHWGrunt::CheckRangeAttack1( float dot, float distance )
 
 	if ( m_iArmedWeapon == HWGRUNT_ARMED_MINIGUN )
 	{
-		if ( pev->waterlevel != 3 && m_flNextShot <= gpGlobals->time && distance <= 2048 && NoFriendlyFire() )
+		if ( pev->waterlevel != WATERLEVEL_HEAD && m_flNextShot <= gpGlobals->time && distance <= 2048 && NoFriendlyFire() )
 			return CheckMinigunAttack( HWGruntEntity( m_hEnemy.m_Handle ) );
 
 		return FALSE;

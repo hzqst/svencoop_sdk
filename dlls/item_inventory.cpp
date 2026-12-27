@@ -9,9 +9,6 @@
 #include "PickupUtils.h"
 #include "user_messages.h"
 
-#define SF_ITEM_TOUCH_ONLY		128
-#define SF_ITEM_USE_WITHOUT_LOS	512
-#define SF_ITEM_START_IN_SOLID	( 1 << 24 )
 
 LINK_ENTITY_TO_CLASS( item_inventory, CItemInventory );
 
@@ -649,7 +646,7 @@ void CItemInventory::Spawn( void )
 			UTIL_TraceModel( position, position, head_hull, world, &trace );
 
 			if ( trace.fStartSolid )
-				pev->spawnflags |= SF_ITEM_START_IN_SOLID;
+				pev->spawnflags |= SF_FORCE_POINT_HULL_FOR_BRUSH_MODEL_COLLISIONS;
 		}
 
 		if ( !DROP_TO_FLOOR( edict() ) )

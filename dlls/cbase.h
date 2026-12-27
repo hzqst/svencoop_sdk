@@ -1017,6 +1017,8 @@ public:
 // generic Toggle entity.
 //
 #define	SF_ITEM_USE_ONLY	256 //  ITEM_USE_ONLY = BUTTON_USE_ONLY = DOOR_USE_ONLY!!! 
+#define SF_ITEM_TOUCH_ONLY		128
+#define SF_ITEM_USE_WITHOUT_LOS	512
 
 class CInventoryRules;
 
@@ -1205,6 +1207,7 @@ public:
 #define GIB_NORMAL			0// gib if entity was overkilled
 #define GIB_NEVER			1// never gib, no matter how much death damage is done ( freezing, etc )
 #define GIB_ALWAYS			2// always gib ( Houndeye Shock, Barnacle Bite )
+#define GIB_NOPENALTY		3// no penalty applied to players that died
 
 class CBaseMonster;
 class CCineMonster;

@@ -769,10 +769,10 @@ void CBaseDoor::KeyValue( KeyValueData *pkvd )
 	{
 		int weapon = atoi( pkvd->szValue );
 
-		if ( weapon == 1 || weapon == 19 || weapon == 20 )
+		if ( weapon == WEAPON_CROWBAR || weapon == WEAPON_CROWBAR_ELECTRIC || weapon == WEAPON_PIPEWRENCH )
 			m_instantBreakWeapon = weapon;
 		else
-			m_instantBreakWeapon = 1;
+			m_instantBreakWeapon = WEAPON_CROWBAR;
 
 		pkvd->fHandled = TRUE;
 	}

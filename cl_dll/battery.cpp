@@ -73,7 +73,7 @@ int CHudBattery:: MsgFunc_Battery(const char *pszName,  int iSize, void *pbuf )
 
 int CHudBattery::Draw(float flTime)
 {
-	if ( gHUD.m_iHideHUDDisplay & HIDEHUD_ARMOR)
+	if ( gHUD.m_iHideHUDDisplay & HIDEHUD_SUITPOWER)
 		return 1;
 
 	wrect_t rc = *m_prc2;

@@ -364,7 +364,7 @@ void CHudAmmo::CloseSelection(bool bSelected)
 
 void CHudAmmo::Think(void)
 {
-	if ( gpActiveSel && ( gHUD.m_iHideHUDDisplay & HIDEHUD_WEAPONSELECT) )
+	if ( gpActiveSel && ( gHUD.m_iHideHUDDisplay & HIDEHUD_WEAPON_SELECT) )
 		CloseSelection(false);
 
 	if (!gpActiveSel)
@@ -441,10 +441,10 @@ void WeaponsResource :: SelectSlot( int iSlot, int fAdvance, int iDirection )
 	if ( iSlot > MAX_WEAPON_SLOTS )
 		return;
 
-	if ( gHUD.m_iHideHUDDisplay & HIDEHUD_WEAPONSELECT )
+	if ( gHUD.m_iHideHUDDisplay & HIDEHUD_WEAPON_SELECT )
 		gEngfuncs.Con_NPrintf(1, "You must drop this weapon before selecting another weapon.\n\n");
 
-	if ( gHUD.m_iHideHUDDisplay & ( HIDEHUD_WEAPONS | HIDEHUD_WEAPONSELECT ) )
+	if ( gHUD.m_iHideHUDDisplay & ( HIDEHUD_WEAPONS | HIDEHUD_WEAPON_SELECT ) )
 		return;
 
 	if (!(gHUD.m_iWeaponBits & (1<<(WEAPON_SUIT)) ))
@@ -798,10 +798,10 @@ void CHudAmmo::UserCmd_Close(void)
 // Selects the next item in the weapon menu
 void CHudAmmo::UserCmd_NextWeapon(void)
 {
-	if ( gHUD.m_iHideHUDDisplay & HIDEHUD_WEAPONSELECT )
+	if ( gHUD.m_iHideHUDDisplay & HIDEHUD_WEAPON_SELECT )
 		gEngfuncs.Con_NPrintf(1, "You must drop this weapon before selecting another weapon.\n\n");
 
-	if (gHUD.m_iHideHUDDisplay & (HIDEHUD_WEAPONS | HIDEHUD_WEAPONSELECT) )
+	if (gHUD.m_iHideHUDDisplay & (HIDEHUD_WEAPONS | HIDEHUD_WEAPON_SELECT) )
 		return;
 
 	m_flSelectionTime = gHUD.m_flTime;
@@ -857,10 +857,10 @@ void CHudAmmo::UserCmd_NextWeapon(void)
 // Selects the previous item in the menu
 void CHudAmmo::UserCmd_PrevWeapon(void)
 {
-	if ( gHUD.m_iHideHUDDisplay & HIDEHUD_WEAPONSELECT )
+	if ( gHUD.m_iHideHUDDisplay & HIDEHUD_WEAPON_SELECT )
 		gEngfuncs.Con_NPrintf(1, "You must drop this weapon before selecting another weapon.\n\n");
 
-	if (gHUD.m_iHideHUDDisplay & (HIDEHUD_WEAPONS | HIDEHUD_WEAPONSELECT) )
+	if (gHUD.m_iHideHUDDisplay & (HIDEHUD_WEAPONS | HIDEHUD_WEAPON_SELECT) )
 		return;
 
 	m_flSelectionTime = gHUD.m_flTime;

@@ -153,7 +153,7 @@ void CShockRifle::PrimaryAttack( void )
 	if ( m_fInAttack )
 		EndBeamAttack();
 
-	if ( m_hPlayer->pev->waterlevel == 3 )
+	if ( m_hPlayer->pev->waterlevel == WATERLEVEL_HEAD )
 	{
 		// discharges the whole battery under water
 		UseAmmo( SHOCKRIFLE_WATER_DISCHARGE );

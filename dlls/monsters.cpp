@@ -2379,9 +2379,9 @@ BOOL CBaseMonster :: FTriangulate ( const Vector &vecStart , const Vector &vecFa
 	float		flDist2D;
 
 	// a swimmer won't chase a target out of the water
-	if ( pTargetEnt && ( pev->flags & FL_SWIM ) && pev->waterlevel != 0 )
+	if ( pTargetEnt && ( pev->flags & FL_SWIM ) && pev->waterlevel != WATERLEVEL_DRY )
 	{
-		if ( ( pTargetEnt->pev->flags & FL_ONGROUND ) || pTargetEnt->pev->waterlevel <= 1 )
+		if ( ( pTargetEnt->pev->flags & FL_ONGROUND ) || pTargetEnt->pev->waterlevel <= WATERLEVEL_FEET )
 			return FALSE;
 	}
 
@@ -2483,7 +2483,7 @@ BOOL CBaseMonster :: FTriangulate ( const Vector &vecStart , const Vector &vecFa
 
 		// an enemy out of sight can be fought from an apex that sees it
 		if ( pTargetEnt && !pTargetEnt->IsBSPModel() && !FVisible( pTargetEnt, true )
-			&& pTargetEnt->pev->waterlevel <= 1 && (CBaseEntity *) m_hEnemy == pTargetEnt )
+			&& pTargetEnt->pev->waterlevel <= WATERLEVEL_FEET && (CBaseEntity *) m_hEnemy == pTargetEnt )
 		{
 			Vector vecTargetEyes = pTargetEnt->pev->origin + pTargetEnt->pev->view_ofs;
 			TraceResult tr;
@@ -3656,10 +3656,10 @@ bool SV_movestep( edict_t *ent, Vector vecMove, bool relink, edict_t *pentTarget
 		Vector vecFeet = tr.vecEndPos + Vector( 0, 0, ent->v.mins.z + 1 );
 
 		// the contents are masked with ~2 here, which no engine contents value passes
-		if ( ( ent->v.flags & FL_SWIM ) && ent->v.waterlevel <= 1 && !( UTIL_PointContents( vecFeet ) & CONTENTS_WATER ) )
+		if ( ( ent->v.flags & FL_SWIM ) && ent->v.waterlevel <= WATERLEVEL_FEET && !( UTIL_PointContents( vecFeet ) & CONTENTS_WATER ) )
 			return false;
 
-		if ( ( ent->v.flags & FL_FLY ) && ent->v.waterlevel == 0 && ( UTIL_PointContents( vecFeet ) & CONTENTS_WATER ) )
+		if ( ( ent->v.flags & FL_FLY ) && ent->v.waterlevel == WATERLEVEL_DRY && ( UTIL_PointContents( vecFeet ) & CONTENTS_WATER ) )
 			return false;
 
 		if ( tr.flFraction != 1.0 )
@@ -5796,7 +5796,7 @@ CBaseEntity *CBaseMonster::DropItem( CBaseEntity *item, const Vector &position, 
 	CBasePickupObject *pickup = dynamic_cast<CBasePickupObject *>( item );
 
 	if ( pickup )
-		pickup->m_dropType = 3;
+		pickup->m_dropType = DROP_NPC_DEATH;
 
 	return item;
 }

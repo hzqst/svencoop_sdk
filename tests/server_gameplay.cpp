@@ -94,6 +94,13 @@ extern "C" void monster_shocktrooper( entvars_t * );
 extern "C" void func_ladder( entvars_t * );
 extern "C" void speaker( entvars_t * );
 extern "C" void trigger_changelevel( entvars_t * );
+extern "C" void monster_alien_controller( entvars_t * );
+extern "C" void controller_head_ball( entvars_t * );
+extern "C" void controller_energy_ball( entvars_t * );
+extern "C" void monster_bullchicken( entvars_t * );
+extern "C" void squidspit( entvars_t * );
+extern "C" void monster_houndeye( entvars_t * );
+extern "C" void monster_ichthyosaur( entvars_t * );
 
 static edict_t *nextEntity;
 static int alerts;
@@ -2142,6 +2149,195 @@ static void TestMonsterLocalRoutes()
 	assert( MOVETYPE_TOSS == ed.v.movetype );
 }
 
+static void TestController()
+{
+	auto savedEngine = g_engfuncs;
+	g_engfuncs.pfnCreateNamedEntity = []( int ) -> edict_t * { return nullptr; };
+	TestEdict ed, enemy;
+	monster_alien_controller( &ed.v );
+	auto controller = CBaseEntity::Instance( &ed )->MyMonsterPointer();
+	struct Target : CBaseEntity
+	{
+		float received = 0;
+		void TraceAttack( entvars_t *, float damage, Vector, TraceResult *, int ) override { received = damage; }
+	};
+	auto target = GetClassPtr( (Target *)&enemy.v );
+	static edict_t *hit;
+	hit = nullptr;
+	g_engfuncs.pfnTraceHull = []( const float *start, const float *end, int, int hull, edict_t *, TraceResult *tr ) {
+		assert( human_hull == hull && 48 == start[2] );
+		*tr = {};
+		tr->flFraction = hit ? 0.5f : 1;
+		tr->pHit = hit;
+		tr->vecEndPos = Vector( end );
+	};
+	const Vector destination( 60, 0, 0 );
+	Vector reached;
+	float distance = 0;
+	assert( LOCALMOVE_VALID == controller->CheckLocalMove( g_vecZero, destination, nullptr, &distance, &reached ) );
+	// The retail controller adds 32 to the already raised hull endpoint for its distance check.
+	assert( 100 == distance && Vector( 60, 0, 48 ) == reached );
+	hit = &enemy;
+	assert( LOCALMOVE_VALID == controller->CheckLocalMove( g_vecZero, destination, target, nullptr ) );
+	assert( LOCALMOVE_INVALID == controller->CheckLocalMove( g_vecZero, destination, nullptr, nullptr ) );
+	hit = nullptr;
+
+	// A refused head ball must leave the controller alive.
+	constexpr int CONTROLLER_AE_BALL_SHOOT = 2;
+	MonsterEvent_t event{};
+	event.event = CONTROLLER_AE_BALL_SHOOT;
+	controller->HandleAnimEvent( &event );
+	assert( !( ed.v.flags & FL_KILLME ) );
+
+	for ( auto create : { controller_head_ball, controller_energy_ball } )
+	{
+		TestEdict ball;
+		create( &ball.v );
+		ball.v.owner = &ed;
+		auto projectile = CBaseEntity::Instance( &ball );
+		projectile->Spawn();
+		constexpr int EFLAG_IGNOREGRAVITY = 4;
+		assert( projectile->HasEntityFlag( EFLAG_IGNOREGRAVITY ) );
+		if ( create == controller_head_ball )
+		{
+			projectile->MyMonsterPointer()->m_hEnemy = target;
+			ball.v.origin.x = 65536;
+			projectile->Think();
+			assert( !( ball.v.flags & FL_KILLME ) );
+			ball.v.origin.x += 1;
+			projectile->Think();
+			assert( ball.v.flags & FL_KILLME );
+		}
+		else
+		{
+			extern cvar_t sk_controller_dmgball;
+			const float oldDamage = sk_controller_dmgball.value;
+			sk_controller_dmgball.value = 7;
+			enemy.v.takedamage = DAMAGE_YES;
+			projectile->Touch( target );
+			assert( 21 == target->received );
+			sk_controller_dmgball.value = oldDamage;
+		}
+	}
+	g_engfuncs = savedEngine;
+}
+
+static void TestSquidSpit()
+{
+	struct Victim : CBaseEntity
+	{
+		entvars_t *attacker = nullptr;
+		int TakeDamage( entvars_t *, entvars_t *source, float, int ) override
+		{
+			attacker = source;
+			return 1;
+		}
+	};
+
+	auto frames = g_engfuncs.pfnModelFrames;
+	g_engfuncs.pfnModelFrames = []( int ) { return 1; };
+	TestEdict owner, victim;
+	monster_bullchicken( &owner.v );
+	auto target = GetClassPtr( (Victim *)&victim.v );
+	victim.v.takedamage = DAMAGE_YES;
+	auto squid = CBaseEntity::Instance( &owner );
+	owner.v.health = 100;
+	owner.v.takedamage = DAMAGE_YES;
+	victim.v.health = -1;
+	squid->TakeDamage( &victim.v, &victim.v, 20, DMG_GENERIC );
+	assert( 90 == owner.v.health );
+	for ( bool removed : { false, true } )
+	{
+		TestEdict spit;
+		squidspit( &spit.v );
+		auto projectile = CBaseEntity::Instance( &spit );
+		projectile->Spawn();
+		assert( MOVETYPE_BOUNCE == spit.v.movetype && fabs( 0.7f - spit.v.gravity ) < 0.0001f );
+		spit.v.owner = &owner;
+		owner.free = removed;
+		projectile->Touch( target );
+		assert( ( removed ? &spit.v : &owner.v ) == target->attacker );
+	}
+	g_engfuncs.pfnModelFrames = frames;
+}
+
+static void TestAlienMovement()
+{
+	auto savedEngine = g_engfuncs;
+	g_engfuncs.pfnCVarGetFloat = []( const char *name ) {
+		assert( !std::strcmp( name, "sv_gravity" ) );
+		return 600.0f;
+	};
+	TestEdict hound, fish;
+	monster_houndeye( &hound.v );
+	auto houndeye = CBaseEntity::Instance( &hound )->MyMonsterPointer();
+	constexpr int HOUND_AE_HOPBACK = 6;
+	MonsterEvent_t event{};
+	event.event = HOUND_AE_HOPBACK;
+	hound.v.flags |= FL_ONGROUND;
+	houndeye->HandleAnimEvent( &event );
+	assert( !( hound.v.flags & FL_ONGROUND ) && 180 == hound.v.velocity.z );
+	g_engfuncs = savedEngine;
+
+	monster_ichthyosaur( &fish.v );
+	auto icky = CBaseEntity::Instance( &fish )->MyMonsterPointer();
+	const float start = gpGlobals->time;
+	struct Prey : CBaseEntity
+	{
+		int hits = 0;
+		Vector BodyTarget( const Vector & ) override { return pev->origin; }
+		int TakeDamage( entvars_t *, entvars_t *, float, int ) override { return ++hits; }
+	};
+	TestEdict preyEd;
+	auto prey = GetClassPtr( (Prey *)&preyEd.v );
+	icky->m_hEnemy = prey;
+	preyEd.v.flags = FL_MONSTER;
+	preyEd.v.movetype = MOVETYPE_FLY;
+	gpGlobals->time = 10;
+	constexpr int ICHTHYOSAUR_AE_SHAKE_RIGHT = 1;
+	event.event = ICHTHYOSAUR_AE_SHAKE_RIGHT;
+	icky->m_vecEnemyLKP = preyEd.v.origin = Vector( 113, 0, 0 );
+	icky->HandleAnimEvent( &event );
+	assert( 0 == prey->hits );
+	icky->m_vecEnemyLKP = preyEd.v.origin = Vector( 112, 0, 0 );
+	icky->HandleAnimEvent( &event );
+	assert( 1 == prey->hits && g_vecZero == preyEd.v.punchangle );
+	preyEd.v.movetype = MOVETYPE_STEP;
+	icky->HandleAnimEvent( &event );
+	assert( 2 == prey->hits && -18 == preyEd.v.punchangle.z );
+	gpGlobals->time = start;
+	icky->m_fSequenceFinished = true;
+	fish.v.solid = SOLID_BBOX;
+	fish.v.waterlevel = 3;
+	Task_t die = { TASK_DIE, 0 };
+	icky->RunTask( &die );
+	assert( DEAD_DEAD == fish.v.deadflag && start + 30 == icky->m_flMaximumFadeWait );
+	constexpr int TASK_ICHTHYOSAUR_FLOAT = LAST_COMMON_TASK + 3;
+	Task_t drift = { TASK_ICHTHYOSAUR_FLOAT, 0 };
+	gpGlobals->time = start + 30;
+	icky->RunTask( &drift );
+	assert( SOLID_BBOX == fish.v.solid );
+	gpGlobals->time += 1;
+	icky->RunTask( &drift );
+	assert( SOLID_NOT == fish.v.solid && kRenderTransTexture == fish.v.rendermode );
+	gpGlobals->time = start;
+}
+
+static void TestAlienModels()
+{
+	auto savedEngine = g_engfuncs;
+	g_engfuncs.pfnCreateNamedEntity = []( int ) -> edict_t * { return nullptr; };
+	g_engfuncs.pfnAngleVectors = []( const float *, float *forward, float *, float * ) {
+		if ( forward )
+			Vector( 1, 0, 0 ).CopyToArray( forward );
+	};
+	TestModels( monster_alien_controller, "models/controller.mdl" );
+	TestModels( monster_bullchicken, "models/bullsquid.mdl" );
+	TestModels( monster_houndeye, "models/houndeye.mdl" );
+	TestModels( monster_ichthyosaur, "models/icky.mdl" );
+	g_engfuncs = savedEngine;
+}
+
 int main()
 {
 	globalvars_t globals{};
@@ -2247,5 +2443,11 @@ int main()
 	TestDecalFilter();
 	TestMonsterAttackChecks();
 	TestMonsterLocalRoutes();
+	engine->m_bSoundListGenerated = true;
+	TestController();
+	TestSquidSpit();
+	TestAlienMovement();
+	engine->Initialize();
+	TestAlienModels();
 	g_pGameRules = nullptr;
 }

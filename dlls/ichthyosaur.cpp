@@ -37,6 +37,8 @@ extern cvar_t sk_ichthyosaur_shake;
 #define SEARCH_RETRY	16
 
 #define ICHTHYOSAUR_SPEED 150
+#define ICHTHYOSAUR_SHAKE_REACH 112
+#define ICHTHYOSAUR_FADE_TIMEOUT 30
 
 extern CGraph WorldGraph;
 
@@ -116,8 +118,6 @@ public:
 	Vector DoProbe(const Vector &Probe);
 
 	float VectorToPitch( const Vector &vec);
-	float FlPitchDiff( void );
-	float ChangePitch( int speed );
 
 	Vector m_SaveVelocity;
 	float m_idealDist;
@@ -131,7 +131,9 @@ public:
 	float m_flMinSpeed;
 	float m_flMaxDist;
 
-	CBeam *m_pBeam;
+	float m_flAttackEndTime;	// when an attack with no visible enemy is given up
+
+	EHANDLE m_hBeam;
 
 	float m_flNextAlert;
 
@@ -454,22 +456,27 @@ void CIchthyosaur :: HandleAnimEvent( MonsterEvent_t *pEvent )
 	case ICHTHYOSAUR_AE_SHAKE_RIGHT:
 	case ICHTHYOSAUR_AE_SHAKE_LEFT:
 		{
-			if (m_hEnemy != NULL && FVisible( m_hEnemy ))
+			if (m_hEnemy != NULL)
 			{
 				CBaseEntity *pHurt = m_hEnemy;
 
-				if (m_flEnemyTouched < gpGlobals->time - 0.2 && (m_hEnemy->BodyTarget( pev->origin ) - pev->origin).Length() > (32+16+32))
+				if ( m_flEnemyTouched < gpGlobals->time - 0.2
+					&& ( pHurt->BodyTarget( pev->origin ) - pev->origin ).Length() > ICHTHYOSAUR_SHAKE_REACH )
 					break;
 
 				Vector vecShootDir = ShootAtEnemy( pev->origin );
 				UTIL_MakeAimVectors ( pev->angles );
 
-				if (DotProduct( vecShootDir, gpGlobals->v_forward ) > 0.707)
+				if (DotProduct( vecShootDir, gpGlobals->v_forward ) > -0.2)
 				{
 					m_bOnAttack = TRUE;
-					pHurt->pev->punchangle.z = -18;
-					pHurt->pev->punchangle.x = 5;
-					pHurt->pev->velocity = pHurt->pev->velocity - gpGlobals->v_right * 300;
+					if ( ( pHurt->pev->flags & FL_CLIENT )
+						|| ( ( pHurt->pev->flags & FL_MONSTER ) && pHurt->pev->movetype != MOVETYPE_FLY ) )
+					{
+						pHurt->pev->punchangle.z = -18;
+						pHurt->pev->punchangle.x = 5;
+						pHurt->pev->velocity = pHurt->pev->velocity - gpGlobals->v_right * 300;
+					}
 					if (pHurt->IsPlayer())
 					{
 						pHurt->pev->angles.x += RANDOM_FLOAT( -35, 35 );
@@ -477,6 +484,7 @@ void CIchthyosaur :: HandleAnimEvent( MonsterEvent_t *pEvent )
 						pHurt->pev->angles.z = 0;
 						pHurt->pev->fixangle = TRUE;
 					}
+					SpawnBlood( pHurt->Center(), pHurt->BloodColor(), sk_ichthyosaur_shake.value * 500 );
 					pHurt->TakeDamage( pev, pev, sk_ichthyosaur_shake.value, DMG_SLASH );
 				}
 			}
@@ -522,6 +530,7 @@ void CIchthyosaur :: Spawn()
 	SetFlyingMomentum( 2.5 );	// Set momentum constant
 
 	m_afCapability		= bits_CAP_RANGE_ATTACK1 | bits_CAP_SWIM;
+	m_afMoveShootCap	= 0;
 
 	if ( !m_FormattedName )
 		m_FormattedName = MAKE_STRING( "Ichthyosaur" );
@@ -548,7 +557,7 @@ void CIchthyosaur :: Spawn()
 	m_flMinSpeed = 80;
 	m_flMaxSpeed = 300;
 	m_flMaxDist = 384;
-	m_flNextAlert = gpGlobals->time;
+	m_flAttackEndTime = gpGlobals->time;
 
 	Vector Forward;
 	UTIL_MakeVectorsPrivate(pev->angles, Forward, 0, 0);
@@ -563,14 +572,26 @@ void CIchthyosaur :: Precache()
 {
 	CBaseEntity::Precache();
 
-	PRECACHE_MODEL("models/icky.mdl");
+	if ( NeedsDefaultModelAfterReplacement( pev ) )
+		UTIL_PrecacheModel( this, "models/icky.mdl");
 
-	PRECACHE_SOUND_ARRAY( pIdleSounds );
-	PRECACHE_SOUND_ARRAY( pAlertSounds );
-	PRECACHE_SOUND_ARRAY( pAttackSounds );
-	PRECACHE_SOUND_ARRAY( pBiteSounds );
-	PRECACHE_SOUND_ARRAY( pDieSounds );
-	PRECACHE_SOUND_ARRAY( pPainSounds );
+	for ( const char *sample : pIdleSounds )
+		PrecacheSound_Intercept( this, sample );
+
+	for ( const char *sample : pAlertSounds )
+		PrecacheSound_Intercept( this, sample );
+
+	for ( const char *sample : pAttackSounds )
+		PrecacheSound_Intercept( this, sample );
+
+	for ( const char *sample : pBiteSounds )
+		PrecacheSound_Intercept( this, sample );
+
+	for ( const char *sample : pDieSounds )
+		PrecacheSound_Intercept( this, sample );
+
+	for ( const char *sample : pPainSounds )
+		PrecacheSound_Intercept( this, sample );
 }
 
 //=========================================================
@@ -590,7 +611,7 @@ Schedule_t* CIchthyosaur::GetSchedule()
 		return GetScheduleOfType( SCHED_IDLE_WALK );
 
 	case MONSTERSTATE_COMBAT:
-		m_flNextAlert = gpGlobals->time + 15;
+		m_flAttackEndTime = gpGlobals->time + 15;
 		m_flMaxSpeed = 400;
 		// eat them
 		if ( HasConditions( bits_COND_CAN_MELEE_ATTACK1 ) )
@@ -625,7 +646,7 @@ Schedule_t* CIchthyosaur::GetSchedule()
 		if ( HasConditions( bits_COND_ENEMY_DEAD ) )
 		{
 			SetState( MONSTERSTATE_ALERT );
-			m_flNextAlert = gpGlobals->time + RANDOM_LONG( 4, 6 );
+			m_flAttackEndTime = gpGlobals->time + RANDOM_LONG( 4, 6 );
 
 			if ( m_hEnemy == NULL )
 				m_bOnAttack = FALSE;
@@ -846,6 +867,7 @@ void CIchthyosaur :: RunTask ( Task_t *pTask )
 		if ( m_fSequenceFinished )
 		{
 			pev->deadflag = DEAD_DEAD;
+			m_flMaximumFadeWait = gpGlobals->time + ICHTHYOSAUR_FADE_TIMEOUT;
 
 			TaskComplete( );
 		}
@@ -880,8 +902,9 @@ void CIchthyosaur :: RunTask ( Task_t *pTask )
 			pev->movetype = MOVETYPE_TOSS;
 		}
 
-		// A corpse that came to rest out of the water fades away
-		if ( ( pev->flags & FL_ONGROUND ) && pev->velocity == g_vecZero && pev->waterlevel <= 1 )
+		// A corpse that came to rest out of the water, or has been around too long, fades away
+		if ( ( ( pev->flags & FL_ONGROUND ) && pev->velocity == g_vecZero && pev->waterlevel <= 1 )
+		     || gpGlobals->time > m_flMaximumFadeWait )
 		{
 			if ( pev->rendermode == kRenderNormal )
 			{
@@ -1054,51 +1077,6 @@ void CIchthyosaur::Move(float flInterval)
 	}
 }
 
-float CIchthyosaur::FlPitchDiff( void )
-{
-	float	flPitchDiff;
-	float	flCurrentPitch;
-
-	flCurrentPitch = UTIL_AngleMod( pev->angles.z );
-
-	if ( flCurrentPitch == pev->idealpitch )
-	{
-		return 0;
-	}
-
-	flPitchDiff = pev->idealpitch - flCurrentPitch;
-
-	if ( pev->idealpitch > flCurrentPitch )
-	{
-		if (flPitchDiff >= 180)
-			flPitchDiff = flPitchDiff - 360;
-	}
-	else 
-	{
-		if (flPitchDiff <= -180)
-			flPitchDiff = flPitchDiff + 360;
-	}
-	return flPitchDiff;
-}
-
-float CIchthyosaur :: ChangePitch( int speed )
-{
-	if ( pev->movetype == MOVETYPE_BOUNCE )
-	{
-		float diff = FlPitchDiff();
-		float target = 0;
-		if ( m_IdealActivity != GetStoppedActivity() )
-		{
-			if (diff < -20)
-				target = 45;
-			else if (diff > 20)
-				target = -45;
-		}
-		pev->angles.x = UTIL_Approach(target, pev->angles.x, 220.0 * 0.1 );
-	}
-	return 0;
-}
-
 float CIchthyosaur::ChangeYaw( int speed )
 {
 	if ( pev->movetype == MOVETYPE_BOUNCE )
@@ -1134,7 +1112,7 @@ void CIchthyosaur::MoveExecute( CBaseEntity *pTargetEnt, const Vector &vecDir, f
 
 void CIchthyosaur::RunAI( void )
 {
-	if ( m_bOnAttack && ( m_hEnemy == NULL || !HasConditions( bits_COND_SEE_ENEMY ) ) && gpGlobals->time >= m_flNextAlert )
+	if ( m_bOnAttack && ( m_hEnemy == NULL || !HasConditions( bits_COND_SEE_ENEMY ) ) && gpGlobals->time >= m_flAttackEndTime )
 	{
 		SetState( MONSTERSTATE_IDLE );
 		m_bOnAttack = FALSE;
@@ -1242,16 +1220,6 @@ void CIchthyosaur::Swim( )
 		// ALERT( at_console, "run  %.2f\n", pev->framerate );
 	}
 
-/*
-	if (!m_pBeam)
-	{
-		m_pBeam = CBeam::BeamCreate( "sprites/laserbeam.spr", 80 );
-		m_pBeam->PointEntInit( pev->origin + m_SaveVelocity, entindex( ) );
-		m_pBeam->SetEndAttachment( 1 );
-		m_pBeam->SetColor( 255, 180, 96 );
-		m_pBeam->SetBrightness( 192 );
-	}
-*/
 #define PROBE_LENGTH 150
 	Angles = UTIL_VecToAngles( m_SaveVelocity );
 	Angles.x = -Angles.x;
@@ -1284,10 +1252,6 @@ void CIchthyosaur::Swim( )
 
 	// ALERT( at_console, "Steer %f %f %f\n", SteeringVector.x, SteeringVector.y, SteeringVector.z );
 
-/*
-	m_pBeam->SetStartPos( pev->origin + pev->velocity );
-	m_pBeam->RelinkBeam( );
-*/
 
 	// ALERT( at_console, "speed %f\n", m_flightSpeed );
 	

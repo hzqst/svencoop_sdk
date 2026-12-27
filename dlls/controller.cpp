@@ -34,6 +34,9 @@ extern cvar_t sk_controller_dmgzap;
 extern cvar_t sk_controller_health;
 extern cvar_t sk_controller_speedball;
 
+static const int EFLAG_IGNOREGRAVITY = 4;
+static const float CONTROLLER_WORLD_BOUNDARY = 65536.0f;
+
 //=========================================================
 // Monster's Anim Events Go Here
 //=========================================================
@@ -65,7 +68,6 @@ public:
 	BOOL CheckRangeAttack1 ( float flDot, float flDist );	// balls
 	BOOL CheckRangeAttack2 ( float flDot, float flDist );	// head
 	BOOL CheckMeleeAttack1 ( float flDot, float flDist );	// block, throw
-	Schedule_t* GetSchedule ( void );
 	Schedule_t* GetScheduleOfType ( int Type );
 	void StartTask ( Task_t *pTask );
 	void RunTask ( Task_t *pTask );
@@ -97,7 +99,6 @@ public:
 	static const char *pPainSounds[];
 	static const char *pDeathSounds[];
 
-	int TakeDamage( entvars_t *pevInflictor, entvars_t *pevAttacker, float flDamage, int bitsDamageType );
 	void RemoveBalls( void );
 	void FadeBalls( void );
 	void UpdateOnRemove( void );
@@ -112,7 +113,7 @@ public:
 	Vector m_vecEstVelocity;
 
 	Vector m_velocity;
-	int m_fInCombat;
+	bool m_fInCombat;
 	float m_flMoveSpeed;
 };
 
@@ -182,14 +183,6 @@ int	CController :: Classify ( void )
 void CController :: SetYawSpeed ( void )
 {
 	pev->yaw_speed = 270;
-}
-
-int CController :: TakeDamage( entvars_t *pevInflictor, entvars_t *pevAttacker, float flDamage, int bitsDamageType )
-{
-	// HACK HACK -- until we fix this.
-	if ( IsAlive() )
-		PainSound();
-	return CBaseMonster::TakeDamage( pevInflictor, pevAttacker, flDamage, bitsDamageType );
 }
 
 
@@ -324,6 +317,9 @@ void CController :: HandleAnimEvent( MonsterEvent_t *pEvent )
 
 			CBaseMonster *pBall = (CBaseMonster*)Create( "controller_head_ball", vecStart, pev->angles, false, edict() );
 
+			if ( !pBall )
+				break;
+
 			pBall->pev->velocity = Vector( 0, 0, 32 );
 			pBall->m_hEnemy = m_hEnemy;
 
@@ -370,7 +366,7 @@ void CController :: Spawn()
 
 	if ( !SetupModel() )
 		SET_MODEL(ENT(pev), "models/controller.mdl");
-	UTIL_SetSize( pev, Vector( -32, -32, 0 ), Vector( 32, 32, 64 ));
+	UTIL_SetSize( pev, Vector( -16, -16, 0 ), Vector( 16, 16, 64 ));
 	UTIL_SetOrigin( pev, pev->origin );
 
 	pev->solid			= SOLID_SLIDEBOX;
@@ -406,15 +402,21 @@ void CController :: Precache()
 {
 	CBaseEntity::Precache();
 
-	PRECACHE_MODEL("models/controller.mdl");
+	if ( NeedsDefaultModelAfterReplacement( pev ) )
+		UTIL_PrecacheModel( this, "models/controller.mdl" );
 
-	PRECACHE_SOUND_ARRAY( pAttackSounds );
-	PRECACHE_SOUND_ARRAY( pIdleSounds );
-	PRECACHE_SOUND_ARRAY( pAlertSounds );
-	PRECACHE_SOUND_ARRAY( pPainSounds );
-	PRECACHE_SOUND_ARRAY( pDeathSounds );
+	UTIL_PrecacheModel( this, "sprites/xspark4.spr" );
 
-	PRECACHE_MODEL( "sprites/xspark4.spr");
+	for ( const char *sample : pAttackSounds )
+		PrecacheSound_Intercept( this, sample );
+	for ( const char *sample : pIdleSounds )
+		PrecacheSound_Intercept( this, sample );
+	for ( const char *sample : pAlertSounds )
+		PrecacheSound_Intercept( this, sample );
+	for ( const char *sample : pPainSounds )
+		PrecacheSound_Intercept( this, sample );
+	for ( const char *sample : pDeathSounds )
+		PrecacheSound_Intercept( this, sample );
 
 	UTIL_PrecacheOther( "controller_energy_ball" );
 	UTIL_PrecacheOther( "controller_head_ball" );
@@ -755,7 +757,7 @@ void CController :: RunTask ( Task_t *pTask )
 			m_iBallTime[0] = m_flShootEnd;
 			m_iBall[1] = 64;
 			m_iBallTime[1] = m_flShootEnd;
-			m_fInCombat = FALSE;
+			m_fInCombat = false;
 		}
 	}
 
@@ -798,7 +800,7 @@ void CController :: RunTask ( Task_t *pTask )
 		if ( m_hEnemy != NULL && ( m_hEnemy->Center() - pev->origin ).Length() < 512 )
 		{
 			if ( m_fSequenceFinished )
-				m_fInCombat = FALSE;
+				m_fInCombat = false;
 
 			TaskComplete();
 			RouteClear();
@@ -813,7 +815,7 @@ void CController :: RunTask ( Task_t *pTask )
 
 		if (m_fSequenceFinished)
 		{
-			m_fInCombat = FALSE;
+			m_fInCombat = false;
 		}
 
 		CSquadMonster :: RunTask ( pTask );
@@ -828,7 +830,7 @@ void CController :: RunTask ( Task_t *pTask )
 			pev->sequence = LookupActivity( ACT_RANGE_ATTACK1 );
 			pev->frame = 0;
 			ResetSequenceInfo( );
-			m_fInCombat = TRUE;
+			m_fInCombat = true;
 		}
 		else if ( HasConditions( bits_COND_CAN_RANGE_ATTACK2 ) )
 		{
@@ -837,7 +839,7 @@ void CController :: RunTask ( Task_t *pTask )
 			pev->sequence = LookupActivity( ACT_RANGE_ATTACK2 );
 			pev->frame = 0;
 			ResetSequenceInfo( );
-			m_fInCombat = TRUE;
+			m_fInCombat = true;
 		}
 		else
 		{
@@ -863,44 +865,6 @@ void CController :: RunTask ( Task_t *pTask )
 		break;
 	}
 }
-
-
-//=========================================================
-// GetSchedule - Decides which type of schedule best suits
-// the monster's current state and conditions. Then calls
-// monster's member function to get a pointer to a schedule
-// of the proper type.
-//=========================================================
-Schedule_t *CController :: GetSchedule ( void )
-{
-	switch	( m_MonsterState )
-	{
-	case MONSTERSTATE_IDLE:
-		break;
-
-	case MONSTERSTATE_ALERT:
-		break;
-
-	case MONSTERSTATE_COMBAT:
-		{
-			Vector vecTmp = Intersect( Vector( 0, 0, 0 ), Vector( 100, 4, 7 ), Vector( 2, 10, -3 ), 20.0 );
-
-			// dead enemy
-			if ( HasConditions ( bits_COND_LIGHT_DAMAGE ) )
-			{
-				// m_iFrustration++;
-			}
-			if ( HasConditions ( bits_COND_HEAVY_DAMAGE ) )
-			{
-				// m_iFrustration++;
-			}
-		}
-		break;
-	}
-
-	return CSquadMonster :: GetSchedule();
-}
-
 
 
 //=========================================================
@@ -974,10 +938,10 @@ void CController :: SetActivity ( Activity NewActivity )
 //=========================================================
 void CController :: RunAI( void )
 {
-	CBaseMonster :: RunAI();
+	CSquadMonster :: RunAI();
 	Vector vecStart, angleGun;
 
-	if ( HasMemory( bits_MEMORY_KILLED ) )
+	if ( HasMemory( bits_MEMORY_KILLED ) || !IsAlive() )
 		return;
 
 	for (int i = 0; i < 2; i++)
@@ -985,6 +949,10 @@ void CController :: RunAI( void )
 		if (m_hBall[i] == NULL)
 		{
 			m_hBall[i] = CSprite::SpriteCreate( "sprites/xspark4.spr", pev->origin, TRUE );
+
+			if ( m_hBall[i] == NULL )
+				return;
+
 			m_hBall[i]->SetTransparency( kRenderGlow, 255, 255, 255, 255, kRenderFxNoDissipation );
 			m_hBall[i]->SetAttachment( edict(), (i + 3) );
 			m_hBall[i]->SetScale( 1.0 );
@@ -1235,20 +1203,25 @@ int CController :: CheckLocalMove ( const Vector &vecStart, const Vector &vecEnd
 {
 	TraceResult tr;
 
-	UTIL_TraceHull( vecStart + Vector( 0, 0, 32), vecEnd + Vector( 0, 0, 32), dont_ignore_monsters, large_hull, edict(), &tr );
+	const Vector offset( 0, 0, 48 );
+	UTIL_TraceHull( vecStart + offset, vecEnd + offset, dont_ignore_monsters, human_hull, edict(), &tr );
 
 	// ALERT( at_console, "%.0f %.0f %.0f : ", vecStart.x, vecStart.y, vecStart.z );
 	// ALERT( at_console, "%.0f %.0f %.0f\n", vecEnd.x, vecEnd.y, vecEnd.z );
 
 	if (pflDist)
 	{
-		*pflDist = ( (tr.vecEndPos - Vector( 0, 0, 32 )) - vecStart ).Length();// get the distance.
+		// The controller measures from the raised hull endpoint plus its eye height.
+		*pflDist = ( ( tr.vecEndPos + Vector( 0, 0, 32 ) ) - vecStart ).Length();
 	}
+
+	if ( pvecEndPosition )
+		*pvecEndPosition = tr.vecEndPos;
 
 	// ALERT( at_console, "check %d %d %f\n", tr.fStartSolid, tr.fAllSolid, tr.flFraction );
 	if (tr.fStartSolid || tr.flFraction < 1.0)
 	{
-		if ( pTarget && pTarget->edict() == gpGlobals->trace_ent )
+		if ( pTarget && pTarget->edict() == tr.pHit )
 			return LOCALMOVE_VALID;
 		return LOCALMOVE_INVALID;
 	}
@@ -1302,11 +1275,13 @@ LINK_ENTITY_TO_CLASS( controller_head_ball, CControllerHeadBall );
 void CControllerHeadBall :: Spawn( void )
 {
 	Precache( );
+
+	SET_MODEL(ENT(pev), "sprites/xspark4.spr");
+	AddEntityFlag( EFLAG_IGNOREGRAVITY );
+
 	// motor
 	pev->movetype = MOVETYPE_FLY;
 	pev->solid = SOLID_BBOX;
-
-	SET_MODEL(ENT(pev), "sprites/xspark4.spr");
 	pev->rendermode = kRenderTransAdd;
 	pev->rendercolor.x = 255;
 	pev->rendercolor.y = 255;
@@ -1358,7 +1333,10 @@ void CControllerHeadBall :: HuntThink( void  )
 	MESSAGE_END();
 
 	// check world boundaries
-	if (gpGlobals->time - pev->dmgtime > 5 || pev->renderamt < 64 || m_hEnemy == NULL || m_hOwner == NULL || pev->origin.x < -4096 || pev->origin.x > 4096 || pev->origin.y < -4096 || pev->origin.y > 4096 || pev->origin.z < -4096 || pev->origin.z > 4096)
+	if ( gpGlobals->time - pev->dmgtime > 5 || pev->renderamt < 64 || !m_hEnemy || !m_hOwner
+		|| fabs( pev->origin.x ) > CONTROLLER_WORLD_BOUNDARY
+		|| fabs( pev->origin.y ) > CONTROLLER_WORLD_BOUNDARY
+		|| fabs( pev->origin.z ) > CONTROLLER_WORLD_BOUNDARY )
 	{
 		SetTouch( NULL );
 		UTIL_Remove( this );
@@ -1495,11 +1473,13 @@ LINK_ENTITY_TO_CLASS( controller_energy_ball, CControllerZapBall );
 void CControllerZapBall :: Spawn( void )
 {
 	Precache( );
+
+	SET_MODEL(ENT(pev), "sprites/xspark4.spr");
+	AddEntityFlag( EFLAG_IGNOREGRAVITY );
+
 	// motor
 	pev->movetype = MOVETYPE_FLY;
 	pev->solid = SOLID_BBOX;
-
-	SET_MODEL(ENT(pev), "sprites/xspark4.spr");
 	pev->rendermode = kRenderTransAdd;
 	pev->rendercolor.x = 255;
 	pev->rendercolor.y = 255;
@@ -1521,7 +1501,7 @@ void CControllerZapBall :: Spawn( void )
 
 void CControllerZapBall :: Precache( void )
 {
-	PRECACHE_MODEL("sprites/xspark4.spr");
+	UTIL_PrecacheModel( this, "sprites/xspark4.spr" );
 	// PRECACHE_SOUND("debris/zap4.wav");
 	// PRECACHE_SOUND("weapons/electro4.wav");
 }
@@ -1558,7 +1538,7 @@ void CControllerZapBall::ExplodeTouch( CBaseEntity *pOther )
 		}
 
 		ClearMultiDamage( );
-		pOther->TraceAttack(pevOwner, sk_controller_dmgball.value, pev->velocity.Normalize(), &tr, DMG_ENERGYBEAM );
+		pOther->TraceAttack(pevOwner, 3.0f * sk_controller_dmgball.value, pev->velocity.Normalize(), &tr, DMG_ENERGYBEAM );
 		ApplyMultiDamage( pevOwner, pevOwner );
 
 		UTIL_EmitAmbientSound( ENT(pev), tr.vecEndPos, "weapons/electro4.wav", 0.3, ATTN_NORM, 0, RANDOM_LONG( 90, 99 ) );

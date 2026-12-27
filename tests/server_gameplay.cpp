@@ -87,6 +87,7 @@ extern "C" void monster_torch_ally_repel( entvars_t * );
 extern "C" void monster_hwgrunt_repel( entvars_t * );
 extern "C" void monster_robogrunt_repel( entvars_t * );
 extern "C" void monster_robogrunt( entvars_t * );
+extern "C" void monster_shocktrooper( entvars_t * );
 
 static edict_t *nextEntity;
 static int alerts;
@@ -1533,6 +1534,54 @@ static void TestRobotGrunt()
 	assert( ACT_CROUCH == robot->m_IdealActivity );
 }
 
+static void TestShockTrooper()
+{
+	auto savedEngine = g_engfuncs;
+	g_engfuncs.pfnCreateNamedEntity = []( int ) -> edict_t * { return nullptr; };
+
+	TestEdict ed, enemy;
+	monster_shocktrooper( &ed.v );
+	auto trooper = CBaseEntity::Instance( &ed )->MyMonsterPointer();
+	auto target = GetClassPtr( (CBaseEntity *)&enemy.v );
+	static edict_t *hit;
+	hit = &enemy;
+	g_engfuncs.pfnTraceHull = []( const float *, const float *, int, int, edict_t *, TraceResult *trace ) {
+		*trace = {};
+		trace->pHit = hit;
+	};
+	const Vector up = gpGlobals->v_up, right = gpGlobals->v_right;
+	gpGlobals->v_up = Vector( 0, 0, 1 );
+	gpGlobals->v_right = Vector( 1, 0, 0 );
+	auto kick = [&]( int flags, int movement, float punch, const Vector &velocity ) {
+		enemy.v.flags = flags;
+		enemy.v.movetype = movement;
+		enemy.v.velocity = enemy.v.punchangle = g_vecZero;
+		constexpr int HGRUNT_AE_KICK = 3;
+		MonsterEvent_t event{};
+		event.event = HGRUNT_AE_KICK;
+		trooper->HandleAnimEvent( &event );
+		assert( punch == enemy.v.punchangle.x );
+		assert( velocity == enemy.v.velocity );
+	};
+
+	enemy.v.classname = MAKE_STRING( "monster_alien_grunt" );
+	assert( R_NM == trooper->IRelationship( target ) );
+	kick( FL_MONSTER, MOVETYPE_STEP, 15, Vector( 0, 100, 50 ) );
+	kick( FL_MONSTER, MOVETYPE_FLY, 0, g_vecZero );
+	enemy.v.classname = MAKE_STRING( "player" );
+	kick( FL_CLIENT, MOVETYPE_WALK, 15, g_vecZero );
+	for ( const char *name : { "monster_gargantua", "monster_bigmomma", "monster_alien_voltigore" } )
+	{
+		enemy.v.classname = MAKE_STRING( name );
+		kick( FL_MONSTER, MOVETYPE_STEP, 0, g_vecZero );
+	}
+	hit = nullptr;
+	gpGlobals->v_up = up;
+	gpGlobals->v_right = right;
+	TestModels( monster_shocktrooper, "models/strooper.mdl" );
+	g_engfuncs = savedEngine;
+}
+
 int main()
 {
 	globalvars_t globals{};
@@ -1625,5 +1674,6 @@ int main()
 	TestRobotGrunt();
 	engine->Initialize();
 	TestModels( monster_robogrunt, "models/rgrunt.mdl" );
+	TestShockTrooper();
 	g_pGameRules = nullptr;
 }

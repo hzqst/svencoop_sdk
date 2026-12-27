@@ -84,7 +84,7 @@ void CShocktrooper::Spawn( void )
 	Precache();
 
 	if ( !SetupModel() )
-		UTIL_SetModel( this, "models/strooper.mdl" );
+		SetModel_Intercept( edict(), "models/strooper.mdl" );
 
 	UTIL_SetSize( pev, Vector( -16, -16, 0 ), Vector( 16, 16, 88 ) );
 
@@ -135,7 +135,7 @@ void CShocktrooper::Precache( void )
 	UTIL_PrecacheOther( "sporegrenade" );
 	UTIL_PrecacheOther( "shock_beam" );
 
-	if ( !pev->model )
+	if ( NeedsDefaultModelAfterReplacement( pev ) )
 		UTIL_PrecacheModel( this, "models/strooper.mdl" );
 
 	UTIL_PrecacheModel( this, "models/strooper_gibs.mdl" );
@@ -562,8 +562,8 @@ void CShocktrooper::HandleAnimEvent( MonsterEvent_t *event )
 			if ( !target )
 				break;
 
-			if ( ( ( target->pev->flags & FL_MONSTER )
-			       || ( ( target->pev->flags & FL_CLIENT ) && target->pev->movetype != MOVETYPE_WALK ) )
+			if ( ( ( target->pev->flags & FL_CLIENT )
+			       || ( ( target->pev->flags & FL_MONSTER ) && target->pev->movetype != MOVETYPE_FLY ) )
 			     && !FClassnameIs( target->pev, "monster_alien_voltigore" )
 			     && !FClassnameIs( target->pev, "monster_gargantua" )
 			     && !FClassnameIs( target->pev, "monster_bigmomma" ) )
@@ -571,8 +571,8 @@ void CShocktrooper::HandleAnimEvent( MonsterEvent_t *event )
 				UTIL_MakeVectors( pev->angles );
 				target->pev->punchangle.x = 15;
 
-				if ( target->pev->flags & FL_CLIENT )
-					target->pev->velocity = target->pev->velocity + gpGlobals->v_forward * 100.0f + gpGlobals->v_right * 50.0f;
+				if ( target->pev->flags & FL_MONSTER )
+					target->pev->velocity = target->pev->velocity + gpGlobals->v_forward * 100.0f + gpGlobals->v_up * 50.0f;
 			}
 
 			target->TakeDamage( pev, pev, sk_shocktrooper_kick.value, DMG_CLUB );
@@ -630,7 +630,7 @@ int CShocktrooper::IRelationship( CBaseEntity *target, bool ignoreNoTarget )
 	     && ( FClassnameIs( target->pev, "monster_alien_grunt" )
 	          || FClassnameIs( target->pev, "monster_gargantua" )
 	          || FClassnameIs( target->pev, "monster_bigmomma" ) ) )
-		return R_HT;
+		return R_NM;
 
 	return CBaseMonster::IRelationship( target, ignoreNoTarget );
 }

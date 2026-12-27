@@ -60,6 +60,8 @@ extern "C" void monster_human_assassin( entvars_t * );
 extern "C" void monster_human_grunt( entvars_t * );
 extern "C" void monster_human_torch_ally( entvars_t * );
 extern "C" void monster_bodyguard( entvars_t * );
+extern "C" void monster_miniturret( entvars_t * );
+extern "C" void monster_sentry( entvars_t * );
 
 static edict_t *nextEntity;
 static int alerts;
@@ -864,6 +866,48 @@ static void TestBodyGuardShell()
 	gpGlobals->v_up = up;
 }
 
+static void TestTurretLifecycle()
+{
+	auto savedEngine = g_engfuncs;
+	const globalvars_t savedGlobals = *gpGlobals;
+	gpGlobals->time = 1;
+	gpGlobals->v_up = Vector( 0, 0, 1 );
+	g_engfuncs.pfnPEntityOfEntIndex = []( int ) -> edict_t * { return nullptr; };
+
+	TestEdict mini, sentry;
+	monster_miniturret( &mini.v );
+	mini.v.classname = MAKE_STRING( "monster_miniturret" );
+	mini.v.health = 10;
+	CBaseMonster *turret = CBaseEntity::Instance( &mini )->MyMonsterPointer();
+	turret->Spawn();
+	assert( Vector( 0, 0, -0.1f ) == mini.v.origin );
+	turret->Think();
+	assert( fabs( mini.v.nextthink - 1.1f ) < 0.0001f );
+
+	monster_sentry( &sentry.v );
+	sentry.v.classname = MAKE_STRING( "monster_sentry" );
+	sentry.v.health = 100;
+	CBaseEntity *guard = CBaseEntity::Instance( &sentry );
+	guard->Spawn();
+	assert( g_vecZero == sentry.v.origin );
+	guard->Use( guard, guard, USE_ON, 1 );
+	guard->Think();
+	assert( MOVETYPE_STEP == sentry.v.movetype );
+
+	turret->TakeDamage( &sentry.v, &sentry.v, 200, DMG_BLAST );
+	assert( !mini.v.health && !( mini.v.flags & FL_MONSTER ) );
+	turret->Think();
+	turret->m_fSequenceFinished = true;
+	turret->m_flShockGlowTime = 10;
+	gpGlobals->time = mini.v.dmgtime + 5;
+	turret->Think();
+	assert( DEAD_DEAD == mini.v.deadflag && !turret->m_pfnThink );
+	assert( !turret->m_flShockGlowTime && !mini.v.framerate );
+
+	*gpGlobals = savedGlobals;
+	g_engfuncs = savedEngine;
+}
+
 int main()
 {
 	globalvars_t globals{};
@@ -923,5 +967,9 @@ int main()
 	TestBodyGuardShell();
 	TestModels( monster_human_torch_ally, "models/hgrunt_torchf.mdl" );
 	TestModels( monster_bodyguard, "models/bgman.mdl" );
+	engine->m_bSoundListGenerated = true;
+	TestTurretLifecycle();
+	TestModels( monster_miniturret, "models/miniturret.mdl" );
+	TestModels( monster_sentry, "models/sentry.mdl" );
 	g_pGameRules = nullptr;
 }

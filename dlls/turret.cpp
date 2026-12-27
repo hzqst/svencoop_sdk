@@ -83,6 +83,7 @@ public:
 	void EXPORT ActiveThink(void);
 	void EXPORT SearchThink(void);
 	void EXPORT AutoSearchThink(void);
+	virtual void StartDeploy(void) { SetThink(&CBaseTurret::Deploy); }
 	virtual void EXPORT TurretDeath(void);
 	void EXPORT CallTurretDeath( void ) { TurretDeath(); }
 
@@ -445,9 +446,9 @@ void CMiniTurret::Precache()
 {
 	CBaseTurret::Precache( );
 
-	if ( pev->modelindex == 0 )
-		UTIL_PrecacheModel( this, "models/miniturret.mdl");
-	PRECACHE_SOUND("weapons/hks_hl3.wav");
+	if ( NeedsDefaultModelAfterReplacement( pev ) )
+		UTIL_PrecacheModel( this, "models/miniturret.mdl" );
+	PrecacheSound_Intercept( this, "weapons/hks_hl3.wav" );
 }
 
 void CBaseTurret::Initialize(void)
@@ -485,9 +486,9 @@ void CBaseTurret::Initialize(void)
 		UTIL_MakeVectors( pev->angles );
 
 		if ( m_iOrientation == 1 )
-			pev->origin = pev->origin + gpGlobals->v_forward * 0.1f;
+			pev->origin = pev->origin + gpGlobals->v_up * 0.1f;
 		else
-			pev->origin = pev->origin - gpGlobals->v_forward * 0.1f;
+			pev->origin = pev->origin - gpGlobals->v_up * 0.1f;
 	}
 
 	if ( m_bAutoStart )
@@ -526,7 +527,7 @@ void CBaseTurret::TurretUse( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_
 			m_bAutoStart = TRUE;
 		}
 		
-		SetThink(&CBaseTurret::Deploy);
+		StartDeploy();
 	}
 }
 
@@ -1014,7 +1015,7 @@ void CBaseTurret::AutoSearchThink(void)
 {
 	// ensure rethink
 	StudioFrameAdvance( );
-	pev->nextthink = gpGlobals->time + 0.3;
+	pev->nextthink = gpGlobals->time + 0.1;
 
 	// If we have a target and we're still healthy
 
@@ -1034,7 +1035,7 @@ void CBaseTurret::AutoSearchThink(void)
 
 	if (m_hEnemy != NULL)
 	{
-		SetThink(&CBaseTurret::Deploy);
+		StartDeploy();
 		EMIT_SOUND(ENT(pev), CHAN_BODY, "turret/tu_alert.wav", TURRET_MACHINE_VOLUME, ATTN_NORM);
 	}
 }
@@ -1072,7 +1073,7 @@ void CBaseTurret ::	TurretDeath( void )
 		EyeOn( );	
 	}
 
-	EyeOff( );
+	RemoveEffects( );
 
 	if (pev->dmgtime + RANDOM_FLOAT( 0, 2 ) > gpGlobals->time)
 	{
@@ -1099,10 +1100,16 @@ void CBaseTurret ::	TurretDeath( void )
 		UTIL_Sparks( vecSrc );
 	}
 
-	if (m_fSequenceFinished && !MoveTurret( ) && pev->dmgtime + 5 < gpGlobals->time)
+	if (m_fSequenceFinished && (!MoveTurret( ) || gpGlobals->time >= pev->dmgtime + 5))
 	{
+		FCheckAITrigger();
+		m_bOn = false;
 		pev->framerate = 0;
 		SetThink( NULL );
+		m_flShockGlowTime = 0;
+
+		if (pev->deadflag != DEAD_DEAD)
+			pev->deadflag = DEAD_DEAD;
 	}
 }
 
@@ -1165,7 +1172,12 @@ bool CanRepairTurret( CBaseEntity *entity )
 	if ( !entity || !entity->IsPlayer() )
 		return false;
 
-	CBasePlayerItem *item = ( (CBasePlayer *) entity )->m_pActiveItem;
+	CBasePlayer *player = dynamic_cast<CBasePlayer *>( entity );
+
+	if ( !player )
+		return false;
+
+	CBasePlayerItem *item = player->m_pActiveItem;
 
 	if ( !item )
 		return false;
@@ -1224,11 +1236,10 @@ int CBaseTurret::TakeDamage(entvars_t *pevInflictor, entvars_t *pevAttacker, flo
 		pev->takedamage = DAMAGE_NO;
 		pev->dmgtime = gpGlobals->time;
 
-		ClearBits (pev->flags, FL_MONSTER); // why are they set in the first place???
-
 		SetUse(NULL);
 		SetThink(&CBaseTurret::CallTurretDeath);
 		SUB_UseTargets( this, USE_ON, 0 ); // wake up others
+		ClearBits( pev->flags, FL_MONSTER );
 		pev->nextthink = gpGlobals->time + 0.1;
 
 		return 0;
@@ -1365,6 +1376,7 @@ class CSentry : public CBaseTurret
 {
 public:
 	void EXPORT Deploy( void );
+	void StartDeploy( void ) override { SetThink( &CSentry::Deploy ); }
 	int BloodColor( void ) { return DONT_BLEED; }
 	void Spawn( );
 	void Precache(void);
@@ -1425,8 +1437,8 @@ void CSentry::Precache()
 {
 	CBaseTurret::Precache( );
 
-	if ( pev->model == 0 )
-		UTIL_PrecacheModel( this, "models/sentry.mdl");
+	if ( NeedsDefaultModelAfterReplacement( pev ) )
+		UTIL_PrecacheModel( this, "models/sentry.mdl" );
 
 	m_iChromeGibModel = UTIL_PrecacheModel( this, "models/chromegibs.mdl" );
 	m_iComputerGibModel = UTIL_PrecacheModel( this, "models/computergibs.mdl" );
@@ -1477,7 +1489,7 @@ int CSentry::TakeDamage(entvars_t *pevInflictor, entvars_t *pevAttacker, float f
 	if ( pev->health > 0 && !m_bOn
 		&& m_pfnThink != static_cast<void ( CBaseEntity::* )( void )>( &CSentry::Deploy ) )
 	{
-		SetThink( &CSentry::Deploy );
+		StartDeploy();
 		pev->nextthink = gpGlobals->time + 0.1;
 	}
 

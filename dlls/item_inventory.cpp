@@ -601,7 +601,7 @@ void CItemInventory::Spawn( void )
 	m_vecSpawnAngles = pev->angles;
 	bool customModel = SetupModel();
 
-	UTIL_SetModel( this, customModel ? STRING( pev->model ) : "models/key.mdl" );
+	SetModel_Intercept( edict(), customModel ? STRING( pev->model ) : "models/key.mdl" );
 	pev->solid = SOLID_TRIGGER;
 	Item_SetDefaultSize( pev, Vector( -7.9f, -7.9f, 0 ), Vector( 7.9f, 7.9f, 15.9f ) );
 	UTIL_SetOrigin( pev, pev->origin );
@@ -632,9 +632,9 @@ void CItemInventory::Spawn( void )
 		m_iCarriedSequence = m_iIdleSequence;
 
 	if ( !( pev->spawnflags & SF_ITEM_USE_ONLY ) )
-		SetTouch( NULL );
+		SetTouch( &CItemInventory::Touch );
 
-	SetUse( NULL );
+	SetUse( &CItemInventory::Use );
 
 	if ( pev->movetype != MOVETYPE_FLY && pev->movetype != MOVETYPE_NOCLIP )
 	{
@@ -662,7 +662,7 @@ void CItemInventory::Spawn( void )
 
 void CItemInventory::UpdateOnRemove( void )
 {
-	if ( GetHolder() != NULL || ( pev->owner && !pev->owner->free && GET_PRIVATE( pev->owner ) != NULL ) )
+	if ( GetHolder() != NULL || ( !FNullEnt( pev->owner ) && !pev->owner->free ) )
 		Drop( true, this, false );
 
 	CBaseEntity::UpdateOnRemove();
@@ -710,11 +710,11 @@ void CItemInventory::Materialize( void )
 	m_flCollectTime = 0;
 	m_flActivateTime = 0;
 	m_flDropTime = 0;
-	SetUse( NULL );
+	SetUse( &CItemInventory::Use );
 	SetThink( &CItemInventory::IdleThink );
 
 	if ( !( pev->spawnflags & SF_ITEM_USE_ONLY ) )
-		SetTouch( NULL );
+		SetTouch( &CItemInventory::Touch );
 }
 
 void CItemInventory::IdleThink( void )
@@ -833,7 +833,7 @@ void CItemInventory::Return( bool ignoreTriggers )
 	m_flMaximumHoldTime = -1;
 	m_flReturnTime = 0;
 
-	if ( GetHolder() != NULL || ( pev->owner && !pev->owner->free && GET_PRIVATE( pev->owner ) != NULL ) )
+	if ( GetHolder() != NULL || ( !FNullEnt( pev->owner ) && !pev->owner->free ) )
 	{
 		if ( !ignoreTriggers )
 			HandleTriggers( GetHolder(), m_szTriggerOnReturnSelf, m_szTriggerOnReturnTeam, m_szTriggerOnReturnOther );
@@ -939,8 +939,8 @@ bool CItemInventory::Drop( bool force, CBaseEntity *caller, bool ignoreTriggers 
 	pev->owner = NULL;
 	m_flDropTime = gpGlobals->time;
 	SetThink( &CItemInventory::IdleThink );
-	SetTouch( NULL );
-	SetUse( NULL );
+	SetTouch( &CItemInventory::Touch );
+	SetUse( &CItemInventory::Use );
 	pev->nextthink = gpGlobals->time + 0.01f;
 
 	if ( m_iCollectLimit > 0 && m_iCollectCount >= m_iCollectLimit )

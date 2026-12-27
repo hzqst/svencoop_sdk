@@ -22,6 +22,7 @@
 #include "StudioModelRenderer.h"
 #include "GameStudioModelRenderer.h"
 #include "client_sound.h"
+#include "client_support.h"
 #include "portal_manager.h"
 
 extern "C" int CL_IsThirdPerson(void);
@@ -399,25 +400,60 @@ mstudioanim_t *CStudioModelRenderer::StudioGetAnim( model_t *m_pSubModel, mstudi
 	mstudioseqgroup_t	*pseqgroup;
 	cache_user_t *paSequences;
 
-	pseqgroup = (mstudioseqgroup_t *)((byte *)m_pStudioHeader + m_pStudioHeader->seqgroupindex) + pseqdesc->seqgroup;
-
 	if (pseqdesc->seqgroup == 0)
 	{
 		return (mstudioanim_t *)((byte *)m_pStudioHeader + pseqdesc->animindex);
 	}
 
+	// Zero channel offsets use the default bone pose for all four possible blends.
+	static mstudioanim_t defaultPose[4 * MAXSTUDIOBONES] = {};
+	if (pseqdesc->seqgroup < 0 || pseqdesc->seqgroup >= m_pStudioHeader->numseqgroups || pseqdesc->seqgroup >= MAXSTUDIOGROUPS)
+		return defaultPose;
+
+	pseqgroup = (mstudioseqgroup_t *)((byte *)m_pStudioHeader + m_pStudioHeader->seqgroupindex) + pseqdesc->seqgroup;
 	paSequences = (cache_user_t *)m_pSubModel->submodels;
 
 	if (paSequences == NULL)
 	{
-		paSequences = (cache_user_t *)IEngineStudio.Mem_Calloc( 16, sizeof( cache_user_t ) ); // UNDONE: leak!
+		paSequences = (cache_user_t *)IEngineStudio.Mem_Calloc( MAXSTUDIOGROUPS, sizeof( cache_user_t ) );
+		if (!paSequences)
+			return defaultPose;
 		m_pSubModel->submodels = (dmodel_t *)paSequences;
 	}
 
 	if (!IEngineStudio.Cache_Check(&(paSequences[pseqdesc->seqgroup])))
 	{
-		gEngfuncs.Con_DPrintf("loading %s\n", pseqgroup->name);
-		IEngineStudio.LoadCacheFile(pseqgroup->name, &paSequences[pseqdesc->seqgroup]);
+		char modelname[MAX_PATH + 1];
+		char filename[MAX_PATH + 1];
+
+		// sequence group files sit next to the model, whatever path the model was compiled with
+		if (UTIL_CopyString(modelname, m_pSubModel->name, sizeof(modelname)))
+		{
+			char *extension = strrchr(modelname, '.');
+
+			if (extension)
+			{
+				*extension = 0;
+
+				if (UTIL_FormatString(filename, "%s%02d.%s", modelname, pseqdesc->seqgroup, extension + 1) >= 0)
+				{
+					gEngfuncs.Con_DPrintf("Loading sequence group file '%s'\n", filename);
+					IEngineStudio.LoadCacheFile(filename, &paSequences[pseqdesc->seqgroup]);
+				}
+			}
+		}
+
+		if (!paSequences[pseqdesc->seqgroup].data)
+		{
+			gEngfuncs.Con_DPrintf("Previous attempt failed. Loading sequence group file '%s'\n", pseqgroup->name);
+			IEngineStudio.LoadCacheFile(pseqgroup->name, &paSequences[pseqdesc->seqgroup]);
+
+			if (!paSequences[pseqdesc->seqgroup].data)
+			{
+				gEngfuncs.Con_DPrintf("Failed to load sequence group %02d for model '%s'\n", pseqdesc->seqgroup, m_pSubModel->name);
+				return defaultPose;
+			}
+		}
 	}
 	return (mstudioanim_t*)((byte*)paSequences[pseqdesc->seqgroup].data + pseqdesc->animindex);
 }
@@ -1174,7 +1210,7 @@ void CStudioModelRenderer::StudioSaveBones( void )
 
 	for (i = 0; i < m_pStudioHeader->numbones; i++) 
 	{
-		strcpy( m_nCachedBoneNames[i], pbones[i].name );
+		UTIL_CopyString( m_nCachedBoneNames[i], pbones[i].name, sizeof( m_nCachedBoneNames[i] ) );
 		MatrixCopy( (*m_pbonetransform)[i], m_rgCachedBoneTransform[i] );
 		MatrixCopy( (*m_plighttransform)[i], m_rgCachedLightTransform[i] );
 	}
@@ -1201,12 +1237,20 @@ void CStudioModelRenderer::StudioMergeBones ( model_t *m_pSubModel )
 	float				bonematrix[3][4];
 	static vec4_t		q[MAXSTUDIOBONES];
 
-	if (m_pCurrentEntity->curstate.sequence >=  m_pStudioHeader->numseq) 
+	if (m_pStudioHeader->numseq <= 0)
+		return;
+
+	if (m_pCurrentEntity->curstate.sequence < 0 || m_pCurrentEntity->curstate.sequence >= m_pStudioHeader->numseq)
 	{
 		m_pCurrentEntity->curstate.sequence = 0;
 	}
 
-	pseqdesc = (mstudioseqdesc_t *)((byte *)m_pStudioHeader + m_pStudioHeader->seqindex) + m_pCurrentEntity->curstate.sequence;
+	int sequence = m_pCurrentEntity->curstate.sequence;
+	int gait = m_pCurrentEntity->curstate.gaitsequence;
+	if (m_pCurrentEntity->curstate.iuser1 && gait != GAITSEQUENCE_NONE && gait >= 0 && gait < m_pStudioHeader->numseq)
+		sequence = gait;
+
+	pseqdesc = (mstudioseqdesc_t *)((byte *)m_pStudioHeader + m_pStudioHeader->seqindex) + sequence;
 
 	f = StudioEstimateFrame( pseqdesc );
 
@@ -1637,8 +1681,29 @@ void CStudioModelRenderer::StudioEstimateGait( entity_state_t *pplayer )
 	{
 		VectorSubtract( m_pCurrentEntity->origin, m_pPlayerInfo->prevgaitorigin, est_velocity );
 		VectorCopy( m_pCurrentEntity->origin, m_pPlayerInfo->prevgaitorigin );
+
+		// don't animate the legs for movement that comes from the entity the player stands on
+		if (m_pCurrentEntity->curstate.onground > 0)
+		{
+			cl_entity_t *ground = gEngfuncs.GetEntityByIndex( m_pCurrentEntity->curstate.onground );
+
+			if (ground)
+			{
+				vec3_t ground_movement;
+
+				VectorSubtract( ground->curstate.origin, ground->prevstate.origin, ground_movement );
+				VectorCopy( ground->curstate.origin, ground->prevstate.origin );
+				VectorSubtract( est_velocity, ground_movement, est_velocity );
+
+				if (fabs( est_velocity[0] ) < 0.25)
+					est_velocity[0] = 0;
+				if (fabs( est_velocity[1] ) < 0.25)
+					est_velocity[1] = 0;
+			}
+		}
+
 		m_flGaitMovement = Length( est_velocity );
-		if (dt <= 0 || m_flGaitMovement / dt < 5)
+		if (dt <= 0 || m_flGaitMovement / dt < 8)
 		{
 			m_flGaitMovement = 0;
 			est_velocity[0] = 0;

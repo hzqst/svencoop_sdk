@@ -23,6 +23,8 @@
 #include "WorldModels.h"
 #include "item_inventory.h"
 #include "effects.h"
+#include "func_tank.h"
+#include "CAdvFuncVehicle.h"
 #include "saverestore.h"
 #include "CBasePickupObject.h"
 #include "server_sound.h"
@@ -255,6 +257,78 @@ static void TestBeamDamage()
 	beamEd.v.owner = nullptr;
 	beam->BeamDamage( &trace );
 	assert( &beamEd.v == target->attacker );
+}
+
+static void TestVehicleSeats()
+{
+	TestEdict vehicleEd, client, firstUser, secondUser;
+	auto vehicle = GetClassPtr( (CAdvFuncVehicle *)&vehicleEd.v );
+	auto player = GetClassPtr( (CBasePlayer *)&client.v );
+	PlayerSlot first, second, third;
+	first.m_pNext = &second;
+	second.m_pNext = &third;
+	first.m_pUser = &firstUser;
+	second.m_pUser = &secondUser;
+	vehicle->m_pPlayerSlots = &first;
+
+	// Bound the search even if a regression keeps visiting the second slot.
+	auto offset = g_engfuncs.pfnEntOffsetOfPEntity;
+	static int visits;
+	visits = 0;
+	g_engfuncs.pfnEntOffsetOfPEntity = []( const edict_t * ) {
+		++visits;
+		assert( visits <= 3 );
+		return 1;
+	};
+	assert( &third == vehicle->FindFreeSlot( player ) );
+	assert( &client == third.m_pUser );
+	visits = 0;
+	assert( !vehicle->FindFreeSlot( player ) );
+	g_engfuncs.pfnEntOffsetOfPEntity = offset;
+	vehicle->m_pPlayerSlots = nullptr;
+}
+
+static void TestVehicleTank()
+{
+	struct Tank : CFuncTank
+	{
+		int shots = 0;
+		void Fire( const Vector &, const Vector &, entvars_t *attacker ) override
+		{
+			assert( GetController() && GetController()->pev == attacker );
+			++shots;
+		}
+		void Arm() { m_fireRate = 2; }
+	};
+
+	TestEdict vehicleEd, client, gun, other;
+	auto vehicle = GetClassPtr( (CAdvFuncVehicle *)&vehicleEd.v );
+	auto player = GetClassPtr( (CBasePlayer *)&client.v );
+	auto tank = GetClassPtr( (Tank *)&gun.v );
+	tank->Arm();
+	PlayerSlot slot;
+	player->m_pVehicleSlot = &slot;
+	player->m_hVehicle = vehicle;
+	client.v.button = IN_ATTACK;
+	auto vectors = g_engfuncs.pfnAngleVectors;
+	g_engfuncs.pfnAngleVectors = []( const float *, float *forward, float *right, float *up ) {
+		if ( forward ) std::fill_n( forward, 3, 0.0f );
+		if ( right ) std::fill_n( right, 3, 0.0f );
+		if ( up ) std::fill_n( up, 3, 0.0f );
+	};
+
+	slot.m_pTank = &other;
+	vehicle->PlayerUse( player, USE_ON, IN_ATTACK );
+	GetClassPtr( (CBaseEntity *)&other.v );
+	vehicle->PlayerUse( player, USE_ON, IN_ATTACK );
+	slot.m_pTank = &gun;
+	vehicle->PlayerUse( player, USE_ON, IN_ATTACK );
+	assert( 1 == tank->shots && !tank->GetController() );
+	// A second attack in the same frame must respect the fire interval.
+	vehicle->PlayerUse( player, USE_ON, IN_ATTACK );
+	assert( 1 == tank->shots && !tank->GetController() );
+	g_engfuncs.pfnAngleVectors = vectors;
+	player->m_pVehicleSlot = nullptr;
 }
 
 static void TestTankLaserSelection()
@@ -1604,6 +1678,8 @@ int main()
 	CHalfLifeRules rules;
 	g_pGameRules = &rules;
 	TestTankLaserSelection();
+	TestVehicleSeats();
+	TestVehicleTank();
 	TestLightningSave( true );
 	TestLightningSave( false );
 	TestBeamDamage();

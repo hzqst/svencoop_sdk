@@ -175,11 +175,7 @@ bool CUzi::AddDuplicate( CBasePlayerItem *pOriginal )
 
 	pUzi->SetLeftClip( iClip );
 
-#ifndef CLIENT_DLL
 	CBasePlayerWeapon::AddAmmoFromItem( pOriginal );
-#else
-	pUzi->CBasePlayerWeapon::AddAmmoFromItem( this );
-#endif
 
 	pUzi->SetAkimbo( true, false );
 
@@ -236,13 +232,12 @@ void CUzi::SecondaryAttack( void )
 
 	bool bAkimbo = !m_fIsAkimbo;
 
-#ifndef CLIENT_DLL
 	SetAkimbo( bAkimbo, true );
-	AkimboDeploy( m_fIsAkimbo );
-#else
-	SetAkimbo( bAkimbo, false );
-	AkimboDeploy( bAkimbo );
-#endif
+
+	if ( m_fIsAkimbo )
+		Deploy( UZI_AKIMBO_PULL, 1.8 );
+	else
+		Deploy( UZI_DRAW2, 0 );
 
 	m_fSwitchingAkimbo = false;
 
@@ -351,9 +346,7 @@ bool CUzi::Deploy( void )
 
 bool CUzi::Deploy( int iAnim, float flDelay )
 {
-#ifndef CLIENT_DLL
-	m_hPlayer->m_fGrappleActive = false;
-#endif
+	m_hPlayer->m_fGrappleFired = false;
 
 	m_iNextReloadAnim = -1;
 
@@ -382,7 +375,7 @@ void CUzi::AkimboDeploy( bool bAkimbo )
 	if ( bAkimbo )
 		Deploy( UZI_AKIMBO_PULL, 1.8 );
 	else
-		Deploy( UZI_DRAW2, 0 );
+		Deploy( UZI_AKIMBO_DRAW, 0 );
 }
 
 void CUzi::Reload( void )

@@ -13,6 +13,7 @@
 #include "monsters.h"
 #include "schedule.h"
 #include "hwgrunt.h"
+#include "robotgrunt.h"
 #include "player.h"
 #include "weapons.h"
 #include "gamerules.h"
@@ -85,6 +86,7 @@ extern "C" void monster_medic_ally_repel( entvars_t * );
 extern "C" void monster_torch_ally_repel( entvars_t * );
 extern "C" void monster_hwgrunt_repel( entvars_t * );
 extern "C" void monster_robogrunt_repel( entvars_t * );
+extern "C" void monster_robogrunt( entvars_t * );
 
 static edict_t *nextEntity;
 static int alerts;
@@ -1502,6 +1504,35 @@ static void TestGruntRepel()
 	g_engfuncs = savedEngine;
 }
 
+static void TestRobotGrunt()
+{
+	TestEdict ed;
+	monster_robogrunt( &ed.v );
+	auto robot = static_cast<CRobotGrunt *>( CBaseEntity::Instance( &ed ) );
+	auto allocString = g_engfuncs.pfnAllocString;
+	g_engfuncs.pfnAllocString = []( const char *value ) { return (int) MAKE_STRING( value ); };
+	KeyValueData key{};
+	key.szKeyName = (char *) "m_iszTargetOnDeath";
+	key.szValue = (char *) "death";
+	robot->KeyValue( &key );
+	assert( key.fHandled );
+	key.szKeyName = (char *) "TriggerTarget";
+	key.szValue = (char *) "trigger";
+	key.fHandled = FALSE;
+	robot->KeyValue( &key );
+	assert( key.fHandled );
+	g_engfuncs.pfnAllocString = allocString;
+	ed.v.health = 100;
+	robot->Spawn();
+	assert( !std::strcmp( STRING( robot->m_iszTargetOnDeath ), "death" ) );
+	assert( !std::strcmp( STRING( robot->m_iszTriggerTarget ), "trigger" ) );
+
+	constexpr int TASK_RGRUNT_FACE_ROCKET = LAST_COMMON_TASK + 4;
+	Task_t task = { TASK_RGRUNT_FACE_ROCKET, 0 };
+	robot->StartTask( &task );
+	assert( ACT_CROUCH == robot->m_IdealActivity );
+}
+
 int main()
 {
 	globalvars_t globals{};
@@ -1590,5 +1621,9 @@ int main()
 	TestModels( monster_human_medic_ally, "models/hgrunt_medicf.mdl" );
 	TestModels( monster_male_assassin, "models/massn.mdl" );
 	TestGruntRepel();
+	engine->m_bSoundListGenerated = true;
+	TestRobotGrunt();
+	engine->Initialize();
+	TestModels( monster_robogrunt, "models/rgrunt.mdl" );
 	g_pGameRules = nullptr;
 }

@@ -263,6 +263,142 @@ static void TestBeamDamage()
 	assert( &beamEd.v == target->attacker );
 }
 
+// The standalone test executable has no engine filesystem for map and plugin startup.
+// Supply only the constructor here and exercise the multiplayer methods in server.so.
+CHalfLifeMultiplay::CHalfLifeMultiplay() = default;
+
+static void TestMultiplayerRules()
+{
+	struct Rules : CHalfLifeMultiplay
+	{
+		using CHalfLifeMultiplay::ChangeLevel;
+		using CHalfLifeMultiplay::m_flIntermissionEndTime;
+		int PlayerRelationship( CBaseEntity *, CBaseEntity * ) override { return GR_TEAMMATE; }
+	} rules;
+
+	auto saved = g_engfuncs;
+	auto oldRules = g_pGameRules;
+	g_pGameRules = &rules;
+	TestEdict client, other, item;
+	auto player = GetClassPtr( (CBasePlayer *)&client.v );
+	auto ally = GetClassPtr( (CBasePlayer *)&other.v );
+	assert( !rules.FPlayerCanTakeDamage( player, ally ) );
+	assert( rules.FPlayerCanTakeDamage( player, player ) );
+	other.v.solid = SOLID_BSP;
+	assert( rules.FPlayerCanTakeDamage( player, ally ) );
+	client.v.flags |= FL_GODMODE;
+	assert( !rules.FPlayerCanTakeDamage( player, ally ) );
+	assert( rules.FPlayerCanTakeDamage( player, nullptr ) );
+
+	static float drop, delay, stay, chatTime;
+	g_engfuncs.pfnCVarGetFloat = []( const char *name ) {
+		if ( !std::strcmp( name, "mp_weapon_droprules" ) ) return drop;
+		if ( !std::strcmp( name, "mp_weapon_respawndelay" ) ) return delay;
+		if ( !std::strcmp( name, "mp_weaponstay" ) ) return stay;
+		if ( !std::strcmp( name, "mp_chattime" ) ) return chatTime;
+		if ( !std::strcmp( name, "mp_nextmap_parted_mapcfg_limit" ) ) return 1.0f;
+		return 0.0f;
+	};
+	for ( int policy : { 0, 1, 2, 3 } )
+	{
+		drop = policy;
+		assert( ( policy == 1 ? GR_PLR_DROP_GUN_ACTIVE : policy == 2 ? GR_PLR_DROP_GUN_ALL : GR_PLR_DROP_GUN_NO )
+		        == rules.DeadPlayerWeapons( player ) );
+		assert( ( policy == 1 ? GR_PLR_DROP_AMMO_ACTIVE : policy == 2 ? GR_PLR_DROP_AMMO_ALL : GR_PLR_DROP_AMMO_NO )
+		        == rules.DeadPlayerAmmo( player ) );
+	}
+	drop = 2;
+	client.v.iuser1 = 1;
+	assert( GR_PLR_DROP_GUN_NO == rules.DeadPlayerWeapons( player ) );
+	assert( GR_PLR_DROP_AMMO_NO == rules.DeadPlayerAmmo( player ) );
+
+	auto weapon = GetClassPtr( (CBasePlayerWeapon *)&item.v );
+	weapon->OnCreate();
+	weapon->m_iId = WEAPON_CROWBAR;
+	auto &flags = CBasePlayerItem::ItemInfoArray[weapon->m_iId].iFlags;
+	const int oldFlags = flags;
+	stay = 1;
+	delay = 7;
+	flags = 0;
+	assert( gpGlobals->time == rules.FlWeaponRespawnTime( weapon ) );
+	for ( int flag : { ITEM_FLAG_LIMITINWORLD, ITEM_FLAG_IGNOREWEAPONSTAY } )
+	{
+		flags = flag;
+		assert( gpGlobals->time + delay == rules.FlWeaponRespawnTime( weapon ) );
+	}
+	flags = oldFlags;
+	for ( int flag : { SF_NORESPAWN, SF_DELAYREMOVE, SF_GIVENITEM } )
+	{
+		item.v.spawnflags = flag;
+		assert( GR_WEAPON_RESPAWN_NO == rules.WeaponShouldRespawn( weapon ) );
+	}
+	item.v.spawnflags = 0;
+	delay = -1;
+	assert( GR_WEAPON_RESPAWN_NO == rules.WeaponShouldRespawn( weapon ) );
+	delay = -2;
+	stay = 0;
+	assert( GR_WEAPON_RESPAWN_YES == rules.WeaponShouldRespawn( weapon ) );
+	assert( gpGlobals->time + weapon->GetRespawnTime() == rules.FlWeaponRespawnTime( weapon ) );
+	KeyValueData custom{};
+	custom.szKeyName = (char *) "m_flCustomRespawnTime";
+	custom.szValue = (char *) "3.5";
+	weapon->KeyValue( &custom );
+	assert( custom.fHandled );
+	assert( gpGlobals->time + 3.5f == rules.FlWeaponRespawnTime( weapon ) );
+
+	extern bool g_fGameOver;
+	const bool oldGameOver = g_fGameOver;
+	static std::string cycle, commands, overrideMap, changed, executed;
+	g_engfuncs.pfnCVarGetString = []( const char *name ) {
+		if ( !std::strcmp( name, "mp_nextmap_cycle" ) ) return cycle.c_str();
+		if ( !std::strcmp( name, "mp_nextmap_cycle_cmds" ) ) return commands.c_str();
+		if ( !std::strcmp( name, "mp_nextmap" ) ) return overrideMap.c_str();
+		return "";
+	};
+	g_engfuncs.pfnCVarSetString = []( const char *name, const char *value ) {
+		if ( !std::strcmp( name, "mp_nextmap_cycle" ) ) cycle = value;
+		if ( !std::strcmp( name, "mp_nextmap_cycle_cmds" ) ) commands = value;
+		if ( !std::strcmp( name, "mp_nextmap" ) ) overrideMap = value;
+	};
+	g_engfuncs.pfnCVarSetFloat = []( const char *, float ) {};
+	g_engfuncs.pfnWriteString = []( const char * ) {};
+	g_engfuncs.pfnIsMapValid = []( char *name ) { return int( std::strcmp( name, "missing" ) != 0 ); };
+	g_engfuncs.pfnChangeLevel = []( char *name, char * ) { changed = name; };
+	g_engfuncs.pfnServerCommand = []( char *cmd ) { executed = cmd; };
+
+	g_fGameOver = false;
+	chatTime = 12.75f;
+	rules.EndMultiplayerGame();
+#ifdef _WIN32
+	assert( gpGlobals->time + chatTime == rules.m_flIntermissionEndTime );
+#else
+	assert( gpGlobals->time + 12 == rules.m_flIntermissionEndTime );
+#endif
+
+	cycle = "selected";
+	commands = "echo selected\n";
+	rules.ChangeLevel();
+	assert( "selected" == changed && commands == executed );
+	executed.clear();
+	CVoteManager votes;
+	votes.SetVotedMap( "selected" );
+	assert( votes.PerformVoteAction( VOTE_MAP ) );
+	assert( "echo selected\n" == executed );
+	executed.clear();
+	votes.SetVotedMap( "voted" );
+	assert( votes.PerformVoteAction( VOTE_MAP ) );
+	assert( "voted" == changed && executed.empty() );
+
+	cycle = "missing";
+	overrideMap = "fallback";
+	commands = "echo missing\n";
+	rules.ChangeLevel();
+	assert( "fallback" == changed && executed.empty() );
+	g_fGameOver = oldGameOver;
+	g_pGameRules = oldRules;
+	g_engfuncs = saved;
+}
+
 static void TestCombatAndWeapons()
 {
 	struct Target : CBaseMonster
@@ -2028,6 +2164,7 @@ int main()
 	CHalfLifeRules rules;
 	g_pGameRules = &rules;
 	TestTankLaserSelection();
+	TestMultiplayerRules();
 	TestCombatAndWeapons();
 	TestMonsterSchedules();
 	TestVehicleSeats();

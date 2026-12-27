@@ -388,6 +388,14 @@ bool CVoteManager::PerformVoteAction( VOTETYPE type )
 			UTIL_LogPrintf( "Vote for map change to \"%s\" has been passed, performing action.\n", m_szVotedMap );
 			UTIL_ClientPrintAll( HUD_PRINTCENTER, "Changing map to \"%s\" by vote...\n", m_szVotedMap );
 			CVAR_SET_STRING( "mp_nextmap", m_szVotedMap );
+			// A vote for a different map must not run the previous cycle entry's commands.
+			if ( stricmp( CVAR_GET_STRING( "mp_nextmap_cycle" ), m_szVotedMap ) )
+			{
+				CVAR_SET_FLOAT( "mp_nextmap_cycle_minp", 0 );
+				CVAR_SET_FLOAT( "mp_nextmap_cycle_maxp", 0 );
+				CVAR_SET_STRING( "mp_nextmap_cycle_cmds", "" );
+				CVAR_SET_STRING( "mp_nextmap_cycle_rules", "" );
+			}
 			CVAR_SET_STRING( "mp_nextmap_cycle", m_szVotedMap );
 			static_cast<CHalfLifeMultiplay *>( g_pGameRules )->ChangeLevel();
 			UTIL_ClientPrintAll( HUD_PRINTNOTIFY, "Vote map changing to \"%s\".\n", m_szVotedMap );

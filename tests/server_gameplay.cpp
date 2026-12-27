@@ -11,6 +11,7 @@
 #include "util.h"
 #include "cbase.h"
 #include "monsters.h"
+#include "schedule.h"
 #include "player.h"
 #include "weapons.h"
 #include "gamerules.h"
@@ -41,6 +42,7 @@ extern "C" void monster_headcrab( entvars_t * );
 extern "C" void monster_babycrab( entvars_t * );
 extern "C" void monster_apache( entvars_t * );
 extern "C" void hvr_rocket( entvars_t * );
+extern "C" void monster_babygarg( entvars_t * );
 
 static edict_t *nextEntity;
 static int alerts;
@@ -412,6 +414,24 @@ static void TestHVRRocket()
 	engine->Initialize();
 }
 
+static void TestBabyGargHide()
+{
+	TestEdict ed;
+	monster_babygarg( &ed.v );
+	CBaseMonster *monster = CBaseEntity::Instance( &ed )->MyMonsterPointer();
+	constexpr int hideSchedule = 59; // Sven Co-op 5.26 schedule ID
+	Schedule_t *hide = monster->GetScheduleOfType( hideSchedule );
+	assert( hide && !std::strcmp( "GargHide", hide->pName ) );
+
+	// No parent and no navigation graph. A failed cover search should still finish the task.
+	g_engfuncs.pfnFindEntityByString = []( edict_t *, const char *, const char * ) -> edict_t * { return nullptr; };
+	constexpr int findParent = LAST_COMMON_TASK + 3;
+	Task_t task = { findParent, 0 };
+	monster->TaskBegin();
+	monster->StartTask( &task );
+	assert( monster->TaskIsComplete() );
+}
+
 int main()
 {
 	globalvars_t globals{};
@@ -441,5 +461,7 @@ int main()
 	TestApacheCrash();
 	TestHVRRocket();
 	TestModels( monster_apache, "models/apache.mdl", "hvr_rocket" );
+	TestBabyGargHide();
+	TestModels( monster_babygarg, "models/babygarg.mdl" );
 	g_pGameRules = nullptr;
 }

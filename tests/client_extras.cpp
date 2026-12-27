@@ -2,7 +2,7 @@
 // 1. Use the client flags (CLIENT_DLL) and link a shared test module with client.so
 //    and the server's CServerCrypto.cpp.o. Loading the whole server would mix game globals.
 // 2. Without CLIENT_DLL, link the launcher with vgui.so and libdl. Pass the test module's
-//    path as its only argument. VGUI must exist before the client initializes its controls.
+//    path and optionally the test entry point. VGUI must exist before the client initializes its controls.
 #ifdef NDEBUG
 #error This test requires assertions.
 #endif
@@ -21,7 +21,7 @@ public:
 
 int main(int argc, char **argv)
 {
-	if (argc != 2)
+	if (argc != 2 && argc != 3)
 		return 1;
 
 	TestApp app;
@@ -32,7 +32,7 @@ int main(int argc, char **argv)
 		return 1;
 	}
 
-	auto run = reinterpret_cast<void (*)()>(dlsym(module, "TestClientExtras"));
+	auto run = reinterpret_cast<void (*)()>(dlsym(module, argc == 3 ? argv[2] : "TestClientExtras"));
 	if (run)
 		run();
 	else

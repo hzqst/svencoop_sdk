@@ -74,6 +74,7 @@ public:
 	void Spawn( void );
 	void Precache( void );
 	void SetupFriendly( void );
+	const char *DefaultModel( void );
 	void SetYawSpeed ( void );
 	void SetActivity( Activity NewActivity );
 	int  Classify ( void );
@@ -197,22 +198,23 @@ int	CHAssassin :: Classify ( void )
 	return GetClassification( CLASS_HUMAN_MILITARY );
 }
 
+const char *CHAssassin::DefaultModel( void )
+{
+	if ( CClassicMode::GetInstance()->IsEnabled() )
+		return "models/hlclassic/hassassin.mdl";
+
+	return IsPlayerAlly() ? "models/hassassinf.mdl" : "models/hassassin.mdl";
+}
+
 void CHAssassin::SetupFriendly( void )
 {
-	const char *model;
-
-	if ( CClassicMode::GetInstance()->IsEnabled() )
-		model = "models/hlclassic/hassassin.mdl";
-	else
-		model = IsPlayerAlly() ? "models/hassassinf.mdl" : "models/hassassin.mdl";
-
-	UTIL_SetModel( this, model );
+	SetModel_Intercept( edict(), DefaultModel() );
 	UTIL_SetSize( pev, VEC_HUMAN_HULL_MIN, VEC_HUMAN_HULL_MAX );
 }
 
 void CHAssassin::SetActivity( Activity NewActivity )
 {
-	if ( NewActivity == ACT_LAND )
+	if ( NewActivity == ACT_SMALL_FLINCH )
 		SetSequenceByName( "landfromjump" );
 	else
 		CBaseMonster::SetActivity( NewActivity );
@@ -371,21 +373,12 @@ void CHAssassin :: Precache( void )
 {
 	CBaseMonster::Precache();
 
-	if ( !pev->model )
-	{
-		const char *model;
-
-		if ( CClassicMode::GetInstance()->IsEnabled() )
-			model = "models/hlclassic/hassassin.mdl";
-		else
-			model = IsPlayerAlly() ? "models/hassassinf.mdl" : "models/hassassin.mdl";
-
-		UTIL_PrecacheModel( this, model );
-	}
+	if ( NeedsDefaultModelAfterReplacement( pev ) )
+		PrecacheModel_Intercept( this, DefaultModel() );
 
 	bool classic = CClassicMode::GetInstance()->IsEnabled();
 
-	m_iShell = UTIL_PrecacheModel( this, classic ? "models/hlclassic/shell.mdl" : "models/shell.mdl");
+	m_iShell = PrecacheModel_Intercept( this, classic ? "models/hlclassic/shell.mdl" : "models/shell.mdl" );
 	PrecacheSound_Intercept( this, "weapons/pl_gun1.wav" );
 	PrecacheSound_Intercept( this, "weapons/pl_gun2.wav" );
 	PrecacheSound_Intercept( this, "debris/beamstart1.wav" );
@@ -708,14 +701,21 @@ BOOL CHAssassin :: CheckMeleeAttack1 ( float flDot, float flDist )
 			return FALSE;
 		}
 
-		float flGravity = g_psv_gravity->value;
+		float flGravity = CVAR_GET_FLOAT( "sv_gravity" );
 
 		float time = sqrt( 160 / (0.5 * flGravity));
 		float speed = flGravity * time / 160;
 		m_vecJumpVelocity = (vecDest - pev->origin) * speed;
 
+		// don't break off the jump to run from a dangerous creature
+		m_fCheckCreatureDanger = false;
+
 		return TRUE;
 	}
+
+	if ( FBitSet( pev->flags, FL_ONGROUND ) )
+		m_fCheckCreatureDanger = true;
+
 	return FALSE;
 }
 
@@ -911,7 +911,7 @@ Schedule_t *CHAssassin :: GetSchedule ( void )
 	case MONSTERSTATE_IDLE:
 	case MONSTERSTATE_ALERT:
 		{
-			if ( HasConditions ( bits_COND_HEAR_SOUND ))
+			if ( HasConditions ( bits_COND_HEAR_SOUND ) && !FBitSet( pev->spawnflags, SF_MONSTER_PRISONER ) )
 			{
 				CSound *pSound;
 				pSound = PBestSound();
@@ -1080,6 +1080,11 @@ Schedule_t* CHAssassin :: GetScheduleOfType ( int Type )
 		return slAssassinJumpAttack;
 	case SCHED_ASSASSIN_JUMP_LAND:
 		return slAssassinJumpLand;
+	case SCHED_LOSE_ENEMY:
+		// jump off instead of losing an enemy that is close enough
+		if ( HasConditions( bits_COND_CAN_MELEE_ATTACK1 ) )
+			return GetScheduleOfType( SCHED_MELEE_ATTACK1 );
+		break;
 	}
 
 	return CBaseMonster :: GetScheduleOfType( Type );

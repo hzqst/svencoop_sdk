@@ -12,6 +12,7 @@
 #include "cbase.h"
 #include "monsters.h"
 #include "schedule.h"
+#include "hwgrunt.h"
 #include "player.h"
 #include "weapons.h"
 #include "gamerules.h"
@@ -47,6 +48,13 @@ extern "C" void monster_babygarg( entvars_t * );
 extern "C" void monster_osprey( entvars_t * );
 extern "C" void monster_blkop_osprey( entvars_t * );
 extern "C" void monster_barney( entvars_t * );
+extern "C" void monster_tentacle( entvars_t * );
+extern "C" void monster_tentaclemaw( entvars_t * );
+extern "C" void monster_hwgrunt( entvars_t * );
+extern "C" void monster_human_assassin( entvars_t * );
+extern "C" void monster_human_grunt( entvars_t * );
+extern "C" void monster_human_torch_ally( entvars_t * );
+extern "C" void monster_bodyguard( entvars_t * );
 
 static edict_t *nextEntity;
 static int alerts;
@@ -123,6 +131,11 @@ static void InitEngine()
 	g_engfuncs.pfnWriteByte = []( int ) {};
 	g_engfuncs.pfnWriteShort = []( int ) {};
 	g_engfuncs.pfnWriteCoord = []( float ) {};
+	g_engfuncs.pfnWriteAngle = []( float ) {};
+	g_engfuncs.pfnGetAttachment = []( const edict_t *, int, float *origin, float *angles ) {
+		std::fill_n( origin, 3, 0.0f );
+		std::fill_n( angles, 3, 0.0f );
+	};
 	g_engfuncs.pfnMessageEnd = []() {};
 }
 
@@ -502,6 +515,222 @@ static void TestOspreyExplosion( void (*create)( entvars_t * ) )
 	engine->Initialize();
 }
 
+static void TestTentacleCycle()
+{
+	auto engine = CServer_SoundEngine::GetSoundEngine();
+	engine->m_bSoundListGenerated = true;
+	TestEdict ed;
+	monster_tentacle( &ed.v );
+	CBaseMonster *tentacle = CBaseEntity::Instance( &ed )->MyMonsterPointer();
+	ed.v.health = 220;
+	KeyValueData height{};
+	height.szKeyName = (char *) "level0height";
+	height.szValue = (char *) "32";
+	tentacle->KeyValue( &height );
+	tentacle->Spawn();
+	assert( 64 == ed.v.yaw_speed );
+	assert( !std::strcmp( "Tentacle", STRING( tentacle->m_FormattedName ) ) );
+
+	tentacle->Think(); // Start
+	tentacle->TakeDamage( &ed.v, &ed.v, 300, DMG_BULLET );
+	assert( tentacle->HasConditions( bits_COND_LIGHT_DAMAGE ) );
+	tentacle->m_fSequenceFinished = true;
+	const float start = gpGlobals->time;
+	gpGlobals->time = start + 0.25f;
+	tentacle->Think(); // Finish the pit idle sequence
+	assert( 220 == ed.v.health );
+	assert( 32 + 128 == ed.v.view_ofs.z );
+	assert( gpGlobals->time == tentacle->m_flLastThinkTime );
+	gpGlobals->time = start;
+	engine->Initialize();
+}
+
+static void TestHeavyGruntTargets()
+{
+	struct Gunner : CHWGrunt
+	{
+		int IRelationship( CBaseEntity *, bool ) override { return R_HT; }
+	};
+
+	TestEdict shooter, target;
+	Gunner *gunner = GetClassPtr( (Gunner *)&shooter.v );
+	CBaseEntity *enemy = GetClassPtr( (CBaseEntity *)&target.v );
+	gunner->m_pLink = enemy;
+	auto traceLine = g_engfuncs.pfnTraceLine;
+	g_engfuncs.pfnTraceLine = []( const float *, const float *, int, edict_t *, TraceResult *trace ) {
+		*trace = {};
+		trace->flFraction = 1;
+	};
+
+	target.v.waterlevel = 3;
+	assert( enemy == gunner->BestVisibleEnemySpecial() );
+	target.v.waterlevel = 0;
+	target.v.deadflag = DEAD_DEAD;
+	assert( !gunner->BestVisibleEnemySpecial() );
+	g_engfuncs.pfnTraceLine = traceLine;
+}
+
+static void TestMinigunDamage()
+{
+	struct Target : CBaseEntity
+	{
+		int Classify() override { return CLASS_PLAYER; }
+		void TraceAttack( entvars_t *, float damage, Vector, TraceResult *, int ) override { received += damage; }
+		float received = 0;
+	};
+
+	TestEdict shooter, target;
+	CHWGrunt *gunner = GetClassPtr( (CHWGrunt *)&shooter.v );
+	Target *enemy = GetClassPtr( (Target *)&target.v );
+	gunner->m_hEnemy = enemy;
+	auto savedEngine = g_engfuncs;
+	g_engfuncs.pfnRandomFloat = []( float low, float high ) { return ( low + high ) * 0.5f; };
+	g_engfuncs.pfnTraceLine = []( const float *, const float *, int, edict_t *ignore, TraceResult *trace ) {
+		*trace = {};
+		trace->flFraction = 0.5f;
+		trace->vecEndPos = Vector( 2048, 0, 0 );
+		trace->pHit = CBaseEntity::Instance( ignore )->MyMonsterPointer()->m_hEnemy->edict();
+	};
+
+	extern cvar_t sk_hwgrunt_minipellets, sk_556_bullet;
+	const float pellets = sk_hwgrunt_minipellets.value;
+	const float damage = sk_556_bullet.value;
+	sk_hwgrunt_minipellets.value = 1;
+	sk_556_bullet.value = 17;
+	gunner->Shoot( Vector( 2048, 0, 0 ) );
+	assert( sk_556_bullet.value == enemy->received );
+	sk_hwgrunt_minipellets.value = pellets;
+	sk_556_bullet.value = damage;
+	g_engfuncs = savedEngine;
+}
+
+static void TestMinigunDrop()
+{
+	struct Minigun : CBasePlayerItem
+	{
+		void Spawn() override {}
+	};
+
+	TestEdict shooter, weapon;
+	monster_hwgrunt( &shooter.v );
+	GetClassPtr( (Minigun *)&weapon.v );
+	weapon.ExpectCreation( "weapon_minigun" );
+	auto savedEngine = g_engfuncs;
+	static const Vector hit( 12, 0, 24 );
+	g_engfuncs.pfnGetAttachment = []( const edict_t *, int, float *origin, float * ) {
+		( hit * 2 ).CopyToArray( origin );
+	};
+	g_engfuncs.pfnTraceLine = []( const float *, const float *, int, edict_t *, TraceResult *trace ) {
+		*trace = {};
+		trace->flFraction = 0.5f;
+		trace->vecEndPos = hit;
+	};
+	constexpr int HWGRUNT_AE_DROP_MINIGUN = 11;
+	MonsterEvent_t event{};
+	event.event = HWGRUNT_AE_DROP_MINIGUN;
+	CBaseEntity::Instance( &shooter )->MyMonsterPointer()->HandleAnimEvent( &event );
+	assert( hit == weapon.v.origin );
+	g_engfuncs = savedEngine;
+}
+
+static void TestAssassinJump()
+{
+	TestEdict ed, target;
+	monster_human_assassin( &ed.v );
+	CBaseMonster *assassin = CBaseEntity::Instance( &ed )->MyMonsterPointer();
+	assassin->m_hEnemy = GetClassPtr( (CBaseEntity *)&target.v );
+	ed.v.flags = FL_ONGROUND;
+	assassin->SetConditions( bits_COND_CAN_MELEE_ATTACK1 );
+	Schedule_t *jump = assassin->GetScheduleOfType( SCHED_MELEE_ATTACK1 );
+	assert( jump == assassin->GetScheduleOfType( SCHED_LOSE_ENEMY ) );
+	assassin->ClearConditions( bits_COND_CAN_MELEE_ATTACK1 );
+	assert( jump != assassin->GetScheduleOfType( SCHED_LOSE_ENEMY ) );
+
+	auto savedEngine = g_engfuncs;
+	g_engfuncs.pfnCVarGetFloat = []( const char *name ) {
+		assert( !std::strcmp( "sv_gravity", name ) );
+		return 800.0f;
+	};
+	g_engfuncs.pfnTraceHull = []( const float *, const float *, int, int, edict_t *, TraceResult *trace ) {
+		*trace = {};
+		trace->flFraction = 1;
+	};
+	const float start = gpGlobals->time;
+	gpGlobals->time = start + 1;
+	assassin->m_fCheckCreatureDanger = true;
+	assert( assassin->CheckMeleeAttack1( 1, 128 ) );
+	assert( !assassin->m_fCheckCreatureDanger );
+	ed.v.flags &= ~FL_ONGROUND;
+	assert( !assassin->CheckMeleeAttack1( 1, 256 ) );
+	assert( !assassin->m_fCheckCreatureDanger );
+	ed.v.flags |= FL_ONGROUND;
+	assert( !assassin->CheckMeleeAttack1( 1, 256 ) );
+	assert( assassin->m_fCheckCreatureDanger );
+	gpGlobals->time = start;
+	g_engfuncs = savedEngine;
+}
+
+static void TestGruntMovementTask()
+{
+	TestEdict ed;
+	monster_human_grunt( &ed.v );
+	CBaseMonster *grunt = CBaseEntity::Instance( &ed )->MyMonsterPointer();
+	grunt->m_movementGoal = MOVEGOAL_NONE;
+	grunt->m_iRouteIndex = 3;
+	grunt->m_moveradius = 64;
+	grunt->Remember( bits_MEMORY_MOVE_FAILED );
+	Task_t task = { TASK_WAIT_FOR_MOVEMENT_AP, 0 };
+	grunt->RunTask( &task );
+	assert( grunt->TaskIsComplete() );
+	assert( 0 == grunt->m_iRouteIndex && 0 == grunt->m_moveradius );
+	assert( !grunt->HasMemory( bits_MEMORY_MOVE_FAILED ) );
+}
+
+static void TestTorchBeamAndDisarm()
+{
+	TestEdict soldier, beam;
+	monster_human_torch_ally( &soldier.v );
+	CBaseMonster *torch = CBaseEntity::Instance( &soldier )->MyMonsterPointer();
+	auto savedEngine = g_engfuncs;
+	static edict_t *owner, *created;
+	owner = &soldier;
+	created = &beam;
+	g_engfuncs.pfnCreateEntity = []() { return created; };
+	g_engfuncs.pfnPEntityOfEntIndex = []( int ) { return owner; };
+	constexpr int TORCH_AE_ACTIVATE_TORCH = 20;
+	MonsterEvent_t event{};
+	event.event = TORCH_AE_ACTIVATE_TORCH;
+	torch->HandleAnimEvent( &event );
+	assert( 5 == beam.v.body && 8 == beam.v.scale );
+	assert( 0 == beam.v.animtime );
+	g_engfuncs = savedEngine;
+	owner = created = nullptr;
+
+	constexpr int TASK_TORCH_DISARM = 135; // Sven Co-op 5.26 task ID
+	Task_t task = { TASK_TORCH_DISARM, 0 };
+	torch->TaskBegin();
+	torch->TaskFail();
+	torch->m_fSequenceFinished = true;
+	torch->RunTask( &task );
+	assert( torch->TaskIsComplete() && torch->HasConditions( bits_COND_TASK_FAILED ) );
+}
+
+static void TestBodyGuardShell()
+{
+	extern Vector BodyGuardShellVelocity();
+	const Vector forward = gpGlobals->v_forward;
+	const Vector right = gpGlobals->v_right;
+	const Vector up = gpGlobals->v_up;
+	gpGlobals->v_forward = Vector( 1, 0, 0 );
+	gpGlobals->v_right = Vector( 0, 1, 0 );
+	gpGlobals->v_up = Vector( 0, 0, 1 );
+	// The engine stub returns the lower bound for each component.
+	assert( Vector( -40, 40, 75 ) == BodyGuardShellVelocity() );
+	gpGlobals->v_forward = forward;
+	gpGlobals->v_right = right;
+	gpGlobals->v_up = up;
+}
+
 int main()
 {
 	globalvars_t globals{};
@@ -539,5 +768,20 @@ int main()
 	TestOspreyExplosion( monster_osprey );
 	TestOspreyExplosion( monster_blkop_osprey );
 	TestModels( monster_barney, "models/barney.mdl" );
+	TestTentacleCycle();
+	TestModels( monster_tentacle, "models/tentacle2.mdl" );
+	TestModels( monster_tentaclemaw, "models/maw.mdl" );
+	TestMinigunDamage();
+	TestHeavyGruntTargets();
+	TestModels( monster_hwgrunt, "models/hwgrunt.mdl" );
+	TestMinigunDrop();
+	TestAssassinJump();
+	TestModels( monster_human_assassin, "models/hassassin.mdl" );
+	TestGruntMovementTask();
+	TestModels( monster_human_grunt, "models/hgrunt.mdl" );
+	TestTorchBeamAndDisarm();
+	TestBodyGuardShell();
+	TestModels( monster_human_torch_ally, "models/hgrunt_torchf.mdl" );
+	TestModels( monster_bodyguard, "models/bgman.mdl" );
 	g_pGameRules = nullptr;
 }

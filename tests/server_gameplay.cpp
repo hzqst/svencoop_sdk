@@ -1909,6 +1909,103 @@ static void TestDecalFilter()
 	gDecals[DECAL_GUNSHOT1].index = index;
 }
 
+static void TestMonsterAttackChecks()
+{
+	struct Attacker : CBaseMonster
+	{
+		float distance = 0;
+		bool tankAvailable = true;
+		bool CheckTankUsage() override { return tankAvailable; }
+		BOOL CheckRangeAttack1( float, float range ) override
+		{
+			distance = range;
+			return TRUE;
+		}
+	};
+
+	TestEdict ed, enemy;
+	auto monster = GetClassPtr( (Attacker *)&ed.v );
+	auto target = GetClassPtr( (CBaseEntity *)&enemy.v );
+	enemy.v.classname = MAKE_STRING( "monster_alien_voltigore" );
+	monster->m_afCapability = bits_CAP_USE_TANK | bits_CAP_RANGE_ATTACK1;
+	monster->CheckAttacks( target, 200 );
+	assert( monster->HasConditions( bits_COND_CAN_USE_TANK ) );
+	assert( 125 == monster->distance );
+	assert( !monster->NoFriendlyFire( g_vecZero, nullptr ) );
+
+	monster->tankAvailable = false;
+	enemy.v.classname = MAKE_STRING( "func_breakable" );
+	enemy.v.solid = SOLID_BSP;
+	monster->m_vecEnemyLKP = Vector( 200, 0, 0 );
+	auto trace = g_engfuncs.pfnTraceLine;
+	static edict_t *hit;
+	hit = &enemy;
+	g_engfuncs.pfnTraceLine = []( const float *, const float *, int, edict_t *, TraceResult *result ) {
+		*result = {};
+		result->pHit = hit;
+		result->flFraction = 0.25f;
+		result->vecEndPos = Vector( 50, 0, 0 );
+	};
+	monster->CheckAttacks( target, 200 );
+	assert( !monster->HasConditions( bits_COND_CAN_USE_TANK ) );
+	assert( 50 == monster->distance );
+	hit = nullptr;
+	g_engfuncs.pfnTraceLine = trace;
+	monster->m_afCapability = bits_CAP_SQUAD;
+	assert( monster->NoFriendlyFire( g_vecZero, nullptr ) );
+}
+
+static void TestMonsterLocalRoutes()
+{
+	struct Walker : CBaseMonster
+	{
+		float limit = 256;
+		Schedule_t loseEnemy{};
+		Schedule_t *GetScheduleOfType( int ) override { return &loseEnemy; }
+		int CheckLocalMove( const Vector &, const Vector &end, CBaseEntity *, float *, Vector *reached, bool ) override
+		{
+			if ( reached )
+				*reached = Vector( std::min( limit, end.x ), 0, 0 );
+			return end.x > limit ? LOCALMOVE_INVALID : LOCALMOVE_VALID;
+		}
+	};
+
+	TestEdict ed, guard;
+	auto walker = GetClassPtr( (Walker *)&ed.v );
+	assert( MOVEGOAL_COVER == walker->RouteClassify( bits_MF_TO_COVER ) );
+	walker->m_Route[0].vecJumpVelocity = Vector( 0, 0, 100 );
+	const Vector nearGoal( 128, 0, 0 ), farGoal( 512, 0, 0 );
+	assert( walker->BuildNearestRoute( nearGoal, g_vecZero, 0, 600 ) );
+	assert( nearGoal == walker->m_vecMoveGoal );
+	assert( walker->MoveToCover( ACT_RUN, 0, nearGoal, 0 ) );
+	assert( MOVEGOAL_COVER == walker->m_movementGoal );
+	assert( walker->FRefreshRoute() && MOVEGOAL_COVER == walker->m_movementGoal );
+	assert( g_vecZero == walker->m_Route[0].vecJumpVelocity );
+	assert( walker->BuildNearestRoute( farGoal, g_vecZero, 0, 600 ) );
+	assert( Vector( 256, 0, 0 ) == walker->m_vecMoveGoal );
+	walker->limit = 128;
+	assert( !walker->BuildNearestRoute( farGoal, g_vecZero, 0, 600 ) );
+
+	walker->limit = 512;
+	walker->m_hGuardEnt = GetClassPtr( (CBaseEntity *)&guard.v );
+	assert( walker->BuildRoute( Vector( 256, 0, 0 ), bits_MF_TO_LOCATION, nullptr ) );
+	assert( !walker->BuildRoute( farGoal, bits_MF_TO_LOCATION, nullptr ) );
+	assert( walker->MovementIsComplete() && !walker->m_Route[0].iType );
+	walker->m_pSchedule = &walker->loseEnemy;
+	assert( walker->BuildRoute( farGoal, bits_MF_TO_LOCATION, nullptr ) );
+
+	// Ground contact takes precedence over water level when descending.
+	walker->m_flMoveWaitFinished = gpGlobals->time + 1;
+	ed.v.velocity.z = -10;
+	ed.v.groundentity = &guard;
+	walker->Move( 0.1f );
+	assert( MOVETYPE_STEP == ed.v.movetype );
+	ed.v.groundentity = nullptr;
+	ed.v.waterlevel = 1;
+	walker->Move( 0.1f );
+	assert( MOVETYPE_TOSS == ed.v.movetype );
+}
+
 int main()
 {
 	globalvars_t globals{};
@@ -2011,5 +2108,7 @@ int main()
 	TestMaterialAndSpeaker();
 	TestChangeLevelInventory();
 	TestDecalFilter();
+	TestMonsterAttackChecks();
+	TestMonsterLocalRoutes();
 	g_pGameRules = nullptr;
 }

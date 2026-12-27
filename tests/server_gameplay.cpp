@@ -259,6 +259,58 @@ static void TestBeamDamage()
 	assert( &beamEd.v == target->attacker );
 }
 
+static void TestMonsterSchedules()
+{
+	struct Monster : CBaseMonster
+	{
+		bool fail = true;
+		int runs = 0;
+		void StartTask( Task_t * ) override
+		{
+			if ( fail )
+				TaskFail();
+		}
+		void RunTask( Task_t * ) override { ++runs; }
+		MONSTERSTATE GetIdealState() override { return m_IdealMonsterState; }
+	};
+
+	TestEdict actor, other, gun;
+	auto monster = GetClassPtr( (Monster *)&actor.v );
+	auto ally = GetClassPtr( (CBaseMonster *)&other.v );
+	auto tank = GetClassPtr( (CFuncTank *)&gun.v );
+	auto idle = monster->GetScheduleOfType( SCHED_IDLE_STAND );
+	auto flinch = monster->GetScheduleOfType( SCHED_SMALL_FLINCH_SPECIAL );
+	auto loseEnemy = monster->GetScheduleOfType( SCHED_LOSE_ENEMY );
+	assert( idle && flinch && loseEnemy );
+	monster->ChangeSchedule( idle );
+	monster->ChangeSchedule( flinch );
+	assert( idle == monster->m_pScheduleSaved );
+	monster->ClearSchedule();
+	assert( !monster->m_pScheduleSaved );
+
+	tank->MonsterStartup( ally );
+	monster->m_hSelectedTank = tank;
+	monster->ChangeSchedule( idle );
+	assert( &other == gun.v.owner );
+	tank->MonsterStopControl();
+	tank->MonsterStartup( monster );
+	monster->m_GaitActivity = ACT_RUN;
+	monster->ChangeSchedule( loseEnemy );
+	assert( ACT_RESET == monster->m_GaitActivity );
+	assert( !gun.v.owner && !monster->m_hSelectedTank.Get() );
+
+	// A failed StartTask must not run in the same frame.
+	monster->MaintainSchedule();
+	assert( 0 == monster->runs );
+	monster->fail = false;
+	monster->MaintainSchedule();
+	assert( 1 == monster->runs && monster->m_fIgnoreCreatureDanger );
+	assert( monster->GetScheduleOfType( SCHED_FAIL ) == monster->m_pSchedule );
+	monster->TaskFail();
+	monster->MaintainSchedule();
+	assert( !monster->m_fIgnoreCreatureDanger );
+}
+
 static void TestVehicleSeats()
 {
 	TestEdict vehicleEd, client, firstUser, secondUser;
@@ -1678,6 +1730,7 @@ int main()
 	CHalfLifeRules rules;
 	g_pGameRules = &rules;
 	TestTankLaserSelection();
+	TestMonsterSchedules();
 	TestVehicleSeats();
 	TestVehicleTank();
 	TestLightningSave( true );

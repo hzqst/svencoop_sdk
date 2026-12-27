@@ -101,6 +101,8 @@ extern "C" void monster_bullchicken( entvars_t * );
 extern "C" void squidspit( entvars_t * );
 extern "C" void monster_houndeye( entvars_t * );
 extern "C" void monster_ichthyosaur( entvars_t * );
+extern "C" void monster_kingpin( entvars_t * );
+extern "C" void kingpin_teleport_check( entvars_t * );
 
 static edict_t *nextEntity;
 static int alerts;
@@ -2323,6 +2325,71 @@ static void TestAlienMovement()
 	gpGlobals->time = start;
 }
 
+static void TestKingpin()
+{
+	auto savedEngine = g_engfuncs;
+	auto engine = CServer_SoundEngine::GetSoundEngine();
+	engine->m_bSoundListGenerated = true;
+	const float start = gpGlobals->time;
+	TestEdict ed, check, victim, eyes[4];
+	monster_kingpin( &ed.v );
+	auto kingpin = CBaseEntity::Instance( &ed )->MyMonsterPointer();
+	kingpin->SetConditions( bits_COND_ENEMY_OCCLUDED );
+	assert( kingpin->FCanCheckAttacks() );
+	kingpin->SetConditions( bits_COND_ENEMY_TOOFAR );
+	assert( !kingpin->FCanCheckAttacks() );
+	kingpin->ClearConditions( bits_COND_ENEMY_OCCLUDED | bits_COND_ENEMY_TOOFAR );
+
+	static TestEdict *sprites;
+	static int count;
+	sprites = eyes;
+	count = 0;
+	g_engfuncs.pfnCreateEntity = []() -> edict_t * {
+		assert( count < 4 );
+		return &sprites[count++];
+	};
+	g_engfuncs.pfnModelFrames = []( int ) { return 1; };
+	g_engfuncs.pfnCreateNamedEntity = []( int ) -> edict_t * { return nullptr; };
+	kingpin->m_fPlayerAlly = true;
+	kingpin->Spawn();
+	assert( 4 == count );
+	assert( !std::strcmp( "Friendly Kingpin", STRING( kingpin->m_FormattedName ) ) );
+	assert( kingpin->m_fCanPlayerFollow && kingpin->m_pfnUse == static_cast<USEPTR>( &CBaseMonster::FollowerPlayerUse ) );
+	assert( kingpin->m_afCapability & bits_CAP_RANGE_ATTACK2 );
+	assert( kingpin->m_afCapability & bits_CAP_MELEE_ATTACK1 );
+	assert( !( kingpin->m_afCapability & bits_CAP_RANGE_ATTACK1 ) );
+
+	static edict_t *hit;
+	hit = &victim;
+	GetClassPtr( (CBaseEntity *)&victim.v );
+	g_engfuncs.pfnTraceHull = []( const float *, const float *, int, int, edict_t *, TraceResult *tr ) {
+		*tr = {};
+		tr->flFraction = 0.5f;
+		tr->pHit = hit;
+	};
+	MonsterEvent_t swing{};
+	swing.event = 1;
+	victim.v.flags = FL_CLIENT | FL_ONGROUND;
+	kingpin->HandleAnimEvent( &swing );
+	assert( Vector( 10, 0, -15 ) == victim.v.punchangle );
+	assert( !( victim.v.flags & FL_ONGROUND ) );
+
+	g_engfuncs.pfnCreateNamedEntity = savedEngine.pfnCreateNamedEntity;
+	kingpin_teleport_check( &check.v );
+	check.ExpectCreation( "kingpin_teleport_check" );
+	constexpr int TASK_KINGPIN_CHECK_TELEPORT = LAST_COMMON_TASK + 2;
+	Task_t probe = { TASK_KINGPIN_CHECK_TELEPORT, 0 };
+	kingpin->StartTask( &probe );
+	kingpin->RunTask( &probe );
+	assert( !check.free );
+	gpGlobals->time = start + 0.2f;
+	kingpin->RunTask( &probe );
+	assert( check.free && TASKSTATUS_COMPLETE == kingpin->m_iTaskStatus );
+	engine->Initialize();
+	gpGlobals->time = start;
+	g_engfuncs = savedEngine;
+}
+
 static void TestAlienModels()
 {
 	auto savedEngine = g_engfuncs;
@@ -2448,6 +2515,7 @@ int main()
 	TestSquidSpit();
 	TestAlienMovement();
 	engine->Initialize();
+	TestKingpin();
 	TestAlienModels();
 	g_pGameRules = nullptr;
 }

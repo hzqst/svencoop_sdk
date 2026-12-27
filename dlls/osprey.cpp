@@ -24,8 +24,10 @@
 #include "effects.h"
 #include "customentity.h"
 #include "sound_message.h"
+#include "server_sound.h"
 
 #include "osprey.h"
+#include <cmath>
 
 #define MASSN_SNIPERRIFLE		( 1 << 3 )
 #define HGRUNT_HANDGRENADE		( 1 << 1 )
@@ -84,7 +86,7 @@ void COsprey :: Spawn( void )
 	pev->solid = SOLID_SLIDEBOX;
 
 	if ( !SetupModel() )
-		UTIL_SetModel( this, CClassicMode::GetInstance()->IsEnabled() ? "models/hlclassic/osprey.mdl" : "models/osprey.mdl");
+		SetModel_Intercept( edict(), CClassicMode::GetInstance()->IsEnabled() ? "models/hlclassic/osprey.mdl" : "models/osprey.mdl" );
 	UTIL_SetSize(pev, Vector( -400, -400, -100), Vector(400, 400, 32));
 	UTIL_SetOrigin( pev, pev->origin );
 
@@ -138,16 +140,16 @@ void COsprey::Precache( void )
 	PrecacheSound_Intercept( this, "apache/ap_rotor4.wav" );
 	PrecacheSound_Intercept( this, "weapons/mortarhit.wav" );
 
-	if ( pev->modelindex == 0 )
-		UTIL_PrecacheModel( this, CClassicMode::GetInstance()->IsEnabled() ? "models/hlclassic/osprey.mdl" : "models/osprey.mdl");
+	if ( NeedsDefaultModelAfterReplacement( pev ) )
+		PrecacheModel_Intercept( this, CClassicMode::GetInstance()->IsEnabled() ? "models/hlclassic/osprey.mdl" : "models/osprey.mdl" );
 
-	UTIL_PrecacheModel( this, "models/dead_osprey.mdl" );
+	PrecacheModel_Intercept( this, "models/dead_osprey.mdl" );
 
-	m_iSpriteTexture = UTIL_PrecacheModel( this, "sprites/rope.spr" );
+	m_iSpriteTexture = PrecacheModel_Intercept( this, "sprites/rope.spr" );
 
-	m_iExplode	= UTIL_PrecacheModel( this, "sprites/fexplo.spr" );
-	m_iTailGibs = UTIL_PrecacheModel( this, "models/osprey_tailgibs.mdl" );
-	m_iBodyGibs = UTIL_PrecacheModel( this, "models/osprey_enginegibs.mdl" );
+	m_iExplode	= PrecacheModel_Intercept( this, "sprites/fexplo.spr" );
+	m_iTailGibs = PrecacheModel_Intercept( this, "models/osprey_tailgibs.mdl" );
+	m_iBodyGibs = PrecacheModel_Intercept( this, "models/osprey_enginegibs.mdl" );
 }
 
 void COsprey::CommandUse( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
@@ -269,11 +271,11 @@ void COsprey::FlyThink( void )
 
 	if ( m_hGoalEnt == NULL )
 	{
-		if ( !FStringNull(pev->target) )// this monster has a target
-	{
+		if ( !FStringNull( pev->target ) )
+		{
 			m_hGoalEnt = UTIL_FindEntityByTargetname( NULL, STRING( pev->target ) );
-		UpdateGoal( );
-	}
+			UpdateGoal( );
+		}
 		else
 		{
 			do
@@ -283,11 +285,11 @@ void COsprey::FlyThink( void )
 		}
 	}
 
-	if ( m_hGoalEnt == NULL )
-		return;
-
 	if (gpGlobals->time > m_startTime + m_dTime)
 	{
+		if ( m_hGoalEnt == NULL )
+			return;
+
 		if ( m_hGoalEnt->pev->speed == 0)
 			SetThink( &COsprey::DeployThink );
 
@@ -299,8 +301,12 @@ void COsprey::FlyThink( void )
 		UpdateGoal( );
 	}
 
-	Flight( );
-	ShowDamage( );
+	// A removed goal can leave a valid segment to finish. Flight divides by its duration.
+	if ( m_dTime > 0 && std::isfinite( m_dTime ) )
+	{
+		Flight( );
+		ShowDamage( );
+	}
 }
 
 void COsprey::Flight( )
@@ -388,7 +394,7 @@ void COsprey::HitTouch( CBaseEntity *pOther )
 
 void COsprey :: Killed( entvars_t *pevAttacker, int iGib )
 {
-	UTIL_SetModel( this, "models/dead_osprey.mdl" );
+	SetModel_Intercept( edict(), "models/dead_osprey.mdl" );
 
 	CBaseEntity *owner = Instance( pev->owner );
 
@@ -510,7 +516,8 @@ void COsprey :: DyingThink( void )
 				break;
 		}
 
-		UTIL_EmitAmbientSound( NULL, pev->origin, sound, 1.0, 0.3, 0, PITCH_NORM );
+		CServer_SoundEngine::GetSoundEngine()->PlaySound( NULL, CHAN_AUTO, (char *) sound,
+		                                                  1.0f, 0.3f, 0, PITCH_NORM, 0, true, pev->origin, 0 );
 		RadiusDamage( pev->origin, pev, pev, 200, CLASS_NONE, DMG_BLAST );
 
 		// lots of smoke

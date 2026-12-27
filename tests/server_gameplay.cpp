@@ -18,6 +18,7 @@
 #include "squeakgrenade.h"
 #include "CBasePickupObject.h"
 #include "server_sound.h"
+#include "user_messages.h"
 #include "studio.h"
 #include "animation.h"
 #include "scriptevent.h"
@@ -43,6 +44,8 @@ extern "C" void monster_babycrab( entvars_t * );
 extern "C" void monster_apache( entvars_t * );
 extern "C" void hvr_rocket( entvars_t * );
 extern "C" void monster_babygarg( entvars_t * );
+extern "C" void monster_osprey( entvars_t * );
+extern "C" void monster_blkop_osprey( entvars_t * );
 
 static edict_t *nextEntity;
 static int alerts;
@@ -113,9 +116,12 @@ static void InitEngine()
 	g_engfuncs.pfnMakeVectors = []( const float * ) { gpGlobals->v_forward = Vector( 0, 1, 0 ); };
 	g_engfuncs.pfnVecToAngles = []( const float *, float *angles ) { std::fill_n( angles, 3, 0.0f ); };
 	g_engfuncs.pfnIndexOfEdict = []( const edict_t * ) { return 1; };
+	g_engfuncs.pfnPointContents = []( const float * ) { return CONTENTS_EMPTY; };
+	g_engfuncs.pfnFindEntityInSphere = []( edict_t *, const float *, float ) -> edict_t * { return nullptr; };
 	g_engfuncs.pfnMessageBegin = []( int, int, const float *, edict_t * ) { ++messages; };
 	g_engfuncs.pfnWriteByte = []( int ) {};
 	g_engfuncs.pfnWriteShort = []( int ) {};
+	g_engfuncs.pfnWriteCoord = []( float ) {};
 	g_engfuncs.pfnMessageEnd = []() {};
 }
 
@@ -432,6 +438,69 @@ static void TestBabyGargHide()
 	assert( monster->TaskIsComplete() );
 }
 
+static void TestOspreyRemovedGoal()
+{
+	auto engine = CServer_SoundEngine::GetSoundEngine();
+	engine->m_bSoundListGenerated = true;
+	TestEdict ed, medic, goal;
+	monster_osprey( &ed.v );
+	CBaseEntity *osprey = CBaseEntity::Instance( &ed );
+	medic.ExpectCreation( "monster_human_medic_ally" );
+	ed.v.target = MAKE_STRING( "landing" );
+	osprey->Spawn();
+	osprey->Think(); // FindAllThink
+
+	static edict_t *waypoint;
+	auto find = g_engfuncs.pfnFindEntityByString;
+	g_engfuncs.pfnFindEntityByString = []( edict_t *, const char *, const char *name ) -> edict_t * {
+		return !std::strcmp( "landing", name ) ? waypoint : nullptr;
+	};
+	osprey->Think(); // No initial goal or segment duration.
+	assert( g_vecZero == ed.v.origin );
+
+	GetClassPtr( (CBaseEntity *)&goal.v );
+	goal.v.origin = Vector( 100, 0, 0 );
+	goal.v.speed = 100; // Two seconds to travel 100 units from rest.
+	waypoint = &goal;
+	osprey->Think();
+	waypoint = nullptr;
+	++goal.serialnumber;
+	const float start = gpGlobals->time;
+	gpGlobals->time = start + 1;
+	osprey->Think();
+	assert( 50.0f == ed.v.origin.x );
+	gpGlobals->time = start + 2;
+	osprey->Think();
+	assert( goal.v.origin == ed.v.origin );
+
+	gpGlobals->time = start;
+	g_engfuncs.pfnFindEntityByString = find;
+	engine->Initialize();
+}
+
+static void TestOspreyExplosion( void (*create)( entvars_t * ) )
+{
+	auto engine = CServer_SoundEngine::GetSoundEngine();
+	engine->m_bSoundListGenerated = true;
+	engine->m_Sounds.emplace_back( "weapons/explode3.wav" );
+	static bool sentToPAS;
+	sentToPAS = false;
+	auto begin = g_engfuncs.pfnMessageBegin;
+	g_engfuncs.pfnMessageBegin = []( int destination, int type, const float *, edict_t * ) {
+		if ( type == gmsgStartSound )
+			sentToPAS = destination == MSG_PAS;
+	};
+
+	TestEdict ed;
+	create( &ed.v );
+	CBaseEntity *osprey = CBaseEntity::Instance( &ed );
+	osprey->Killed( nullptr, GIB_NORMAL );
+	osprey->Think();
+	assert( sentToPAS );
+	g_engfuncs.pfnMessageBegin = begin;
+	engine->Initialize();
+}
+
 int main()
 {
 	globalvars_t globals{};
@@ -463,5 +532,10 @@ int main()
 	TestModels( monster_apache, "models/apache.mdl", "hvr_rocket" );
 	TestBabyGargHide();
 	TestModels( monster_babygarg, "models/babygarg.mdl" );
+	TestModels( monster_osprey, "models/osprey.mdl", "monster_human_medic_ally" );
+	TestModels( monster_blkop_osprey, "models/blkop_osprey.mdl", "monster_male_assassin" );
+	TestOspreyRemovedGoal();
+	TestOspreyExplosion( monster_osprey );
+	TestOspreyExplosion( monster_blkop_osprey );
 	g_pGameRules = nullptr;
 }

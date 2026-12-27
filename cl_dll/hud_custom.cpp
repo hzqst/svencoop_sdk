@@ -1,6 +1,9 @@
 #include "hud.h"
 #include "cl_util.h"
 #include "parsemsg.h"
+#include "eiface.h"
+
+void AlertMessage(ALERT_TYPE type, char *format, ...);
 
 DECLARE_MESSAGE(m_Custom, ToggleElem)
 DECLARE_MESSAGE(m_Custom, CustSpr)
@@ -160,8 +163,8 @@ void CHudCustom::DrawChannelGroup(int group, float time)
 
 CHudBaseElement *CHudCustom::ElementFactory(HUD_ELEMENT type)
 {
-	if (gHUD.m_pCvarDebug && gHUD.m_pCvarDebug->value > 0 && CVAR_GET_FLOAT("developer") >= 1)
-		gEngfuncs.Con_Printf("HUD: Creating new element (type %d)\n", type);
+	if (gHUD.m_pCvarDebug && gHUD.m_pCvarDebug->value > 0)
+		AlertMessage(at_console, "HUD: Creating new element (type %d)\n", type);
 
 	switch (type)
 	{
@@ -180,8 +183,7 @@ CHudBaseElement *CHudCustom::GetChannel(byte channel)
 {
 	if (channel >= MAX_HUD_CHANNELS)
 	{
-		if (CVAR_GET_FLOAT("developer") >= 1)
-			gEngfuncs.Con_Printf("HUD: Invalid channel number #%d\n", channel);
+		AlertMessage(at_warning, "HUD: Invalid channel number #%d\n", channel);
 
 		return NULL;
 	}
@@ -209,8 +211,8 @@ CHudBaseElement *CHudCustom::AssignChannel(byte channel, HUD_ELEMENT type)
 		m_pChannels[channel] = element;
 	}
 
-	if (gHUD.m_pCvarDebug && gHUD.m_pCvarDebug->value > 0 && CVAR_GET_FLOAT("developer") >= 1)
-		gEngfuncs.Con_Printf("HUD: Channel #%d assigned (element type %d)\n", channel, type);
+	if (gHUD.m_pCvarDebug && gHUD.m_pCvarDebug->value > 0)
+		AlertMessage(at_console, "HUD: Channel #%d assigned (element type %d)\n", channel, type);
 
 	return element;
 }
@@ -220,8 +222,8 @@ void CHudCustom::ClearChannel(byte channel)
 	if (channel >= MAX_HUD_CHANNELS || !m_pChannels[channel])
 		return;
 
-	if (gHUD.m_pCvarDebug && gHUD.m_pCvarDebug->value > 0 && CVAR_GET_FLOAT("developer") >= 1)
-		gEngfuncs.Con_Printf("HUD: Channel #%d cleared\n", channel);
+	if (gHUD.m_pCvarDebug && gHUD.m_pCvarDebug->value > 0)
+		AlertMessage(at_console, "HUD: Channel #%d cleared\n", channel);
 
 	// Elements have no virtual destructor or owned allocations
 	operator delete(m_pChannels[channel]);

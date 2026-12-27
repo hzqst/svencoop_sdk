@@ -16,6 +16,7 @@
 // hud_redraw.cpp
 //
 #include <math.h>
+#include <limits.h>
 #include "hud.h"
 #include "cl_util.h"
 
@@ -24,6 +25,7 @@
 #include "vgui_CameraPanel.h"
 #include "client_media.h"
 #include "vgui_MediaSelect.h"
+#include "vgui_VotePanel.h"
 #include "IClient.h"
 
 #ifndef M_PI
@@ -253,7 +255,8 @@ int CHud::DrawNumber( int x, int y, int number, int r, int g, int b, int minDigi
 
 	unsigned int magnitude = number < 0 ? 0u - (unsigned int)number : (unsigned int)number;
 	unsigned int value = number < 0 && !(flags & DN_NEGATIVE) ? 0 : magnitude;
-	unsigned int limit = (unsigned int)pow( 10.0, maxDigits ) - 1;
+	// Ten digits cover every int magnitude, including the magnitude of INT_MIN.
+	const unsigned int limit = maxDigits >= 10 ? UINT_MAX : (unsigned int)pow( 10.0, maxDigits ) - 1;
 	value = V_min( value, limit );
 
 	int digits[10];
@@ -472,7 +475,8 @@ int CHud :: Redraw( float flTime, int intermission )
 {
 	MediaPlayer.UpdateMedia();
 	MediaPlayer.DrawHUDIcon();
-	gViewPort->m_pMediaSelect->UpdateTime();
+	if (gViewPort && gViewPort->m_pMediaSelect)
+		gViewPort->m_pMediaSelect->UpdateTime();
 
 	static int m_flShotTime = 0;
 	int oldWidth = ScreenWidth;
@@ -483,9 +487,16 @@ int CHud :: Redraw( float flTime, int intermission )
 	if (gViewPort && (oldWidth != ScreenWidth || oldHeight != ScreenHeight))
 	{
 		gViewPort->setSize(ScreenWidth, ScreenHeight);
-		gViewPort->GetScoreBoard()->setSize(
-			(int)(ScreenWidth - 2 * (ScreenWidth / 640.0f * 80)),
-			(int)(ScreenHeight - 2 * (ScreenHeight / 480.0f * 40)));
+		if (gViewPort->GetScoreBoard())
+		{
+			gViewPort->GetScoreBoard()->setSize(
+				(int)(ScreenWidth - 2 * (ScreenWidth / 640.0f * 80)),
+				(int)(ScreenHeight - 2 * (ScreenHeight / 480.0f * 40)));
+		}
+		if (gViewPort->m_pMediaSelect)
+			gViewPort->m_pMediaSelect->setSize(ScreenWidth, ScreenHeight);
+		if (gViewPort->m_pVotePanel)
+			gViewPort->m_pVotePanel->setSize(ScreenWidth, ScreenHeight);
 	}
 
 	m_fOldTime = m_flTime;	// save time of previous redraw

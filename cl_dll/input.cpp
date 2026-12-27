@@ -22,6 +22,7 @@ extern "C"
 #include "in_defs.h"
 #include "view.h"
 #include "bench.h"
+#include "portal_manager.h"
 #include <string.h>
 #include <ctype.h>
 #include "Exports.h"
@@ -65,16 +66,19 @@ cvar_t	*lookstrafe;
 cvar_t	*lookspring;
 cvar_t	*cl_pitchup;
 cvar_t	*cl_pitchdown;
-cvar_t	*cl_upspeed;
-cvar_t	*cl_forwardspeed;
-cvar_t	*cl_backspeed;
-cvar_t	*cl_sidespeed;
 cvar_t	*cl_movespeedkey;
 cvar_t	*cl_yawspeed;
 cvar_t	*cl_pitchspeed;
 cvar_t	*cl_anglespeedkey;
 cvar_t	*cl_vsmoothing;
 cvar_t	*cl_showstats;
+cvar_t	*cl_hidextra;
+cvar_t	*cl_hideadmin;
+cvar_t	*hud_weaponautoswitch;
+
+extern cvar_t *cl_particles_max;
+extern cvar_t *cl_texture_lod;
+
 /*
 ===============================================================================
 
@@ -244,18 +248,17 @@ Add a kbutton_t * to the list of pointers the engine can retrieve via KB_Find
 */
 void KB_Add( const char *name, kbutton_t *pkb )
 {
-	kblist_t *p;	
-	kbutton_t *kb;
-
-	kb = KB_Find( name );
-	
-	if ( kb )
+	char keyName[sizeof( kblist_t::name )];
+	safe_strcpy( keyName, name, sizeof( keyName ) );
+	if ( KB_Find( keyName ) )
 		return;
 
-	p = ( kblist_t * )malloc( sizeof( kblist_t ) );
-	memset( p, 0, sizeof( *p ) );
+	kblist_t *p = ( kblist_t * )calloc( 1, sizeof( *p ) );
 
-	strcpy( p->name, name );
+	if ( !p )
+		return;
+
+	memcpy( p->name, keyName, sizeof( p->name ) );
 	p->pkey = pkb;
 
 	p->next = g_kbkeys;
@@ -956,7 +959,6 @@ InitInput
 */
 void InitInput (void)
 {
-	P_VRInitCVars();
 	gEngfuncs.pfnAddCommand ("+moveup",IN_UpDown);
 	gEngfuncs.pfnAddCommand ("-moveup",IN_UpUp);
 	gEngfuncs.pfnAddCommand ("+movedown",IN_DownDown);
@@ -1019,10 +1021,6 @@ void InitInput (void)
 	cl_anglespeedkey	= gEngfuncs.pfnRegisterVariable ( "cl_anglespeedkey", "0.67", 0 );
 	cl_yawspeed			= gEngfuncs.pfnRegisterVariable ( "cl_yawspeed", "210", 0 );
 	cl_pitchspeed		= gEngfuncs.pfnRegisterVariable ( "cl_pitchspeed", "225", 0 );
-	cl_upspeed			= gEngfuncs.pfnRegisterVariable ( "cl_upspeed", "320", 0 );
-	cl_forwardspeed		= gEngfuncs.pfnRegisterVariable ( "cl_forwardspeed", "400", FCVAR_ARCHIVE );
-	cl_backspeed		= gEngfuncs.pfnRegisterVariable ( "cl_backspeed", "400", FCVAR_ARCHIVE );
-	cl_sidespeed		= gEngfuncs.pfnRegisterVariable ( "cl_sidespeed", "400", 0 );
 	cl_movespeedkey		= gEngfuncs.pfnRegisterVariable ( "cl_movespeedkey", "0.3", 0 );
 	cl_pitchup			= gEngfuncs.pfnRegisterVariable ( "cl_pitchup", "89", 0 );
 	cl_pitchdown		= gEngfuncs.pfnRegisterVariable ( "cl_pitchdown", "89", 0 );
@@ -1034,6 +1032,13 @@ void InitInput (void)
 	m_forward			= gEngfuncs.pfnRegisterVariable ( "m_forward","1", FCVAR_ARCHIVE );
 	m_side				= gEngfuncs.pfnRegisterVariable ( "m_side","0.8", FCVAR_ARCHIVE );
 	cl_showstats		= gEngfuncs.pfnRegisterVariable ( "cl_showstats", "0", FCVAR_ARCHIVE );
+	cl_particles_max	= gEngfuncs.pfnRegisterVariable ( "cl_particles_max", "800", FCVAR_ARCHIVE );
+	cl_texture_lod		= gEngfuncs.pfnRegisterVariable ( "cl_texture_lod", "-0.6", FCVAR_ARCHIVE );
+
+	// Read by the server from the user info
+	cl_hidextra			= gEngfuncs.pfnRegisterVariable ( "cl_hidextra", "0", FCVAR_ARCHIVE | FCVAR_USERINFO );
+	cl_hideadmin		= gEngfuncs.pfnRegisterVariable ( "cl_hideadmin", "0", FCVAR_ARCHIVE | FCVAR_USERINFO );
+	hud_weaponautoswitch	= gEngfuncs.pfnRegisterVariable ( "hud_weaponautoswitch", "1", FCVAR_ARCHIVE | FCVAR_USERINFO );
 
 	// Initialize third person camera controls.
 	CAM_Init();
@@ -1043,6 +1048,8 @@ void InitInput (void)
 	KB_Init();
 	// Initialize view system
 	V_Init();
+	P_PortalInitCVars();
+	P_VRInitCVars();
 	Discord::GetDiscord()->DiscordInitCVars();
 }
 

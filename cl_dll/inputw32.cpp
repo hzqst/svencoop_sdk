@@ -11,7 +11,6 @@
 #include "port.h"
 
 #include "hud.h"
-#include "portal_manager.h"
 #include "cl_util.h"
 #include "camera.h"
 #include "kbutton.h"
@@ -35,8 +34,6 @@
 int	g_iVisibleMouse = 0;
 
 extern cl_enginefunc_t gEngfuncs;
-extern cvar_t *cl_particles_max;
-extern cvar_t *cl_texture_lod;
 extern int iMouseInUse;
 extern int cam_mousemove;
 
@@ -1301,10 +1298,6 @@ IN_Init
 */
 void IN_Init (void)
 {
-	P_PortalInitCVars();
-	cl_particles_max = gEngfuncs.pfnRegisterVariable("cl_particles_max", "800", FCVAR_ARCHIVE);
-	cl_texture_lod = gEngfuncs.pfnRegisterVariable("cl_texture_lod", "-0.6", FCVAR_ARCHIVE);
-
 	m_filter				= gEngfuncs.pfnRegisterVariable ( "m_filter","0", FCVAR_ARCHIVE );
 	sensitivity				= gEngfuncs.pfnRegisterVariable ( "sensitivity","3", FCVAR_ARCHIVE ); // user mouse sensitivity setting.
 

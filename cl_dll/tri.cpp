@@ -30,7 +30,6 @@
 #include "in_defs.h"
 #include "IClient.h"
 #include "client_support.h"
-extern IParticleMan *g_pParticleMan;
 extern cvar_t *cl_showstats;
 
 /*
@@ -68,9 +67,6 @@ void DLLEXPORT HUD_DrawTransparentTriangles( void )
 #if defined( _TFC )
 	RunEventList();
 #endif
-
-	if ( g_pParticleMan )
-		 g_pParticleMan->Update();
 }
 
 /*

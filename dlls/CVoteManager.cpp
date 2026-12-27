@@ -348,14 +348,16 @@ bool CVoteManager::PerformVoteAction( VOTETYPE type )
 		case VOTE_KICK:
 		case VOTE_BAN:
 		{
-			const char *log = UTIL_IsPlayerConnected( VotedPlayer() )
-			                      ? PlayerLog( VotedPlayer()->edict() )
+			CBasePlayer *target = VotedPlayer();
+			const bool online = UTIL_IsPlayerConnected( target );
+			if ( type == VOTE_KILL && !online )
+				return false;
+
+			const char *log = online
+			                      ? PlayerLog( target->edict() )
 			                      : PlayerLogString( m_szVotedPlayerName, NULL, m_szVotedAuthId );
 			const char *action = type == VOTE_KILL ? "kill" : type == VOTE_KICK ? "kick"
 			                                                                    : "ban";
-
-			if ( type == VOTE_KILL )
-				log = PlayerLog( VotedPlayer()->edict() );
 
 			UTIL_LogPrintf( "Vote to %s \"%s\" has been passed, performing action.\n", action, log );
 

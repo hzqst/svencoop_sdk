@@ -17,6 +17,8 @@
 #include "weapons.h"
 #include "gamerules.h"
 #include "squeakgrenade.h"
+#include "squadtalkmonster.h"
+#include "saverestore.h"
 #include "CBasePickupObject.h"
 #include "server_sound.h"
 #include "user_messages.h"
@@ -545,6 +547,86 @@ static void TestTentacleCycle()
 	engine->Initialize();
 }
 
+static void TestSquadEnemySharing()
+{
+	TestEdict leaderEd, memberEd, firstEd, secondEd;
+	auto leader = GetClassPtr( (CSquadMonster *)&leaderEd.v );
+	auto member = GetClassPtr( (CSquadMonster *)&memberEd.v );
+	auto first = GetClassPtr( (CBaseEntity *)&firstEd.v );
+	auto second = GetClassPtr( (CBaseEntity *)&secondEd.v );
+	leader->m_hSquadLeader = leader;
+	leader->m_hSquadMember[0] = member;
+	member->m_hSquadLeader = leader;
+
+	leader->m_afSquadSlots = bits_SLOTS_HGRUNT_ENGAGE;
+	assert( member->OccupySlot( bits_SLOTS_HGRUNT_ENGAGE ) );
+	assert( bits_NO_SLOT == member->m_iMySlot );
+
+	firstEd.v.health = 0;
+	leader->SquadMakeEnemy( first );
+	assert( !member->m_hEnemy );
+	firstEd.v.health = 100;
+	firstEd.v.absmin = Vector( 10, 20, 30 );
+	firstEd.v.absmax = Vector( 30, 40, 50 );
+	leader->SquadMakeEnemy( first );
+	assert( !leader->m_hEnemy );
+	assert( member->m_hEnemy == first );
+	assert( Vector( 20, 30, 40 ) == member->m_vecEnemyLKP );
+	assert( member->HasConditions( bits_COND_NEW_ENEMY ) );
+
+	secondEd.v.health = 100;
+	secondEd.v.origin = Vector( 50, 60, 70 );
+	member->SetConditions( bits_COND_SEE_ENEMY );
+	leader->SquadMakeEnemy( second );
+	assert( !member->m_hOldEnemy[0] );
+	member->ClearConditions( bits_COND_SEE_ENEMY );
+	leader->SquadMakeEnemy( second );
+	assert( member->m_hEnemy == first );
+	assert( member->m_hOldEnemy[0] == second );
+	assert( secondEd.v.origin == member->m_vecOldEnemy[0] );
+}
+
+static void TestSquadTalkSave( bool legacy )
+{
+	TestEdict sourceEd, targetEd;
+	auto source = GetClassPtr( (CSquadTalkMonster *)&sourceEd.v );
+	auto target = GetClassPtr( (CSquadTalkMonster *)&targetEd.v );
+	source->m_iHealTime = 42;
+	source->m_nSpeak = 7;
+
+	char buffer[16384] = {};
+	char *tokens[512] = {};
+	ENTITYTABLE entry = {};
+	SAVERESTOREDATA data = {};
+	data.pCurrentData = data.pBaseData = buffer;
+	data.bufferSize = sizeof( buffer );
+	data.pTokens = tokens;
+	data.tokenCount = ARRAYSIZE( tokens );
+	data.pTable = &entry;
+	data.tableCount = 1;
+	CSave save( &data );
+	if ( legacy )
+	{
+		// Earlier SDK builds saved squad fields between the base monster and talk blocks.
+		TYPEDESCRIPTION fields[] = { DEFINE_FIELD( CSquadTalkMonster, m_nSpeak, FIELD_INTEGER ) };
+		assert( source->CSquadMonster::Save( save ) );
+		assert( save.WriteFields( "CSquadTalkMonster", source, fields, ARRAYSIZE( fields ) ) );
+	}
+	else
+	{
+		assert( source->Save( save ) );
+	}
+
+	entry.size = data.size;
+	data.size = 0;
+	data.pCurrentData = buffer;
+	CRestore restore( &data );
+	assert( target->Restore( restore ) );
+	assert( entry.size == data.size );
+	assert( 7 == target->m_nSpeak );
+	assert( ( legacy ? 42 : 0 ) == target->m_iHealTime );
+}
+
 static void TestHeavyGruntTargets()
 {
 	struct Gunner : CHWGrunt
@@ -751,6 +833,9 @@ int main()
 	TestRemovedDrop();
 	CHalfLifeRules rules;
 	g_pGameRules = &rules;
+	TestSquadEnemySharing();
+	TestSquadTalkSave( false );
+	TestSquadTalkSave( true );
 	TestModels( monster_rat, "models/bigrat.mdl" );
 	TestModels( monster_cockroach, "models/roach.mdl" );
 	TestModels( monster_bloater, "models/floater.mdl" );

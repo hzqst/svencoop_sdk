@@ -2402,11 +2402,8 @@ void CStudioModelRenderer::StudioRenderModel( void )
 	{
 		m_pCurrentEntity->curstate.renderfx = kRenderFxNone;
 		StudioRenderFinal( );
-		
-		if ( !IEngineStudio.IsHardware() )
-		{
-			gEngfuncs.pTriAPI->RenderMode( kRenderTransAdd );
-		}
+
+		gEngfuncs.pTriAPI->RenderMode( kRenderTransAdd );
 
 		IEngineStudio.SetForceFaceFlags( STUDIO_NF_CHROME );
 
@@ -2414,10 +2411,8 @@ void CStudioModelRenderer::StudioRenderModel( void )
 		m_pCurrentEntity->curstate.renderfx = kRenderFxGlowShell;
 
 		StudioRenderFinal( );
-		if ( !IEngineStudio.IsHardware() )
-		{
-			gEngfuncs.pTriAPI->RenderMode( kRenderNormal );
-		}
+
+		gEngfuncs.pTriAPI->RenderMode( kRenderNormal );
 	}
 	else
 	{
@@ -2466,7 +2461,12 @@ void CStudioModelRenderer::StudioRenderFinal_Software( void )
 	{
 		IEngineStudio.StudioDrawAbsBBox( );
 	}
-	
+
+	if (m_pCvarDrawEntities->value == 6)
+	{
+		IEngineStudio.StudioDrawEntityBBox( );
+	}
+
 	IEngineStudio.RestoreRenderer();
 }
 
@@ -2492,7 +2492,7 @@ void CStudioModelRenderer::StudioRenderFinal_Hardware( void )
 	{
 		IEngineStudio.StudioDrawHulls();
 	}
-	else
+	else if (m_pStudioHeader)
 	{
 		for (i=0 ; i < m_pStudioHeader->numbodyparts ; i++)
 		{
@@ -2506,7 +2506,10 @@ void CStudioModelRenderer::StudioRenderFinal_Hardware( void )
 
 			IEngineStudio.GL_SetRenderMode( rendermode );
 			IEngineStudio.StudioDrawPoints();
-			IEngineStudio.GL_StudioDrawShadow();
+
+			// the view model casts no shadow
+			if (IEngineStudio.GetCurrentEntity() != gEngfuncs.GetViewModel())
+				IEngineStudio.GL_StudioDrawShadow();
 		}
 	}
 
@@ -2515,6 +2518,16 @@ void CStudioModelRenderer::StudioRenderFinal_Hardware( void )
 		gEngfuncs.pTriAPI->RenderMode( kRenderTransAdd );
 		IEngineStudio.StudioDrawHulls( );
 		gEngfuncs.pTriAPI->RenderMode( kRenderNormal );
+	}
+
+	if ( m_pCvarDrawEntities->value == 5 )
+	{
+		IEngineStudio.StudioDrawAbsBBox( );
+	}
+
+	if ( m_pCvarDrawEntities->value == 6 )
+	{
+		IEngineStudio.StudioDrawEntityBBox( );
 	}
 
 	IEngineStudio.RestoreRenderer();

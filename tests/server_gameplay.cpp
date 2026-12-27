@@ -46,6 +46,7 @@ extern "C" void hvr_rocket( entvars_t * );
 extern "C" void monster_babygarg( entvars_t * );
 extern "C" void monster_osprey( entvars_t * );
 extern "C" void monster_blkop_osprey( entvars_t * );
+extern "C" void monster_barney( entvars_t * );
 
 static edict_t *nextEntity;
 static int alerts;
@@ -537,5 +538,6 @@ int main()
 	TestOspreyRemovedGoal();
 	TestOspreyExplosion( monster_osprey );
 	TestOspreyExplosion( monster_blkop_osprey );
+	TestModels( monster_barney, "models/barney.mdl" );
 	g_pGameRules = nullptr;
 }

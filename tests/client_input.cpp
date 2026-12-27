@@ -7,6 +7,9 @@
 #include "cl_util.h"
 #include "usercmd.h"
 #include "camera.h"
+#include "kbutton.h"
+#include "Exports.h"
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <cstdlib>
@@ -15,8 +18,10 @@
 #include <string>
 #include <vector>
 
-void IN_Init();
-void IN_Shutdown();
+void InitInput();
+void ShutdownInput();
+void KB_Add(const char *name, kbutton_t *key);
+extern cvar_t *cl_particles_max, *cl_texture_lod;
 extern "C" void IN_ClearStates();
 void IN_JoyMove(float frametime, usercmd_t *cmd);
 void IN_MouseMove(float frametime, usercmd_t *cmd);
@@ -26,6 +31,7 @@ extern cvar_t *cl_pitchup, *cl_pitchdown;
 extern cvar_t *m_pitch, *m_yaw, *m_forward, *lookstrafe;
 
 static std::map<std::string, cvar_t> variables;
+static std::vector<std::string> registrations;
 static std::vector<int> events;
 static bool attached = true;
 
@@ -43,9 +49,41 @@ static usercmd_t Move()
 	return cmd;
 }
 
+static void TestRegistration()
+{
+	for (const char *name : {"cl_hidextra", "cl_hideadmin", "hud_weaponautoswitch"})
+	{
+		assert(variables.count(name));
+		const auto &var = variables.at(name);
+		assert((FCVAR_ARCHIVE | FCVAR_USERINFO) == var.flags);
+		const char *expected = std::strcmp(name, "hud_weaponautoswitch") == 0 ? "1" : "0";
+		assert(0 == std::strcmp(expected, var.string));
+	}
+	for (const char *name : {"cl_upspeed", "cl_forwardspeed", "cl_backspeed", "cl_sidespeed", "cl_chasedist"})
+		assert(!variables.count(name));
+	assert(&variables.at("cl_particles_max") == cl_particles_max && 800 == cl_particles_max->value);
+	assert(&variables.at("cl_texture_lod") == cl_texture_lod && 0 == std::strcmp("-0.6", cl_texture_lod->string));
+	auto position = [](const char *name) {
+		auto it = std::find(registrations.begin(), registrations.end(), name);
+		assert(it != registrations.end());
+		return it;
+	};
+	assert(position("cl_waterdist") < position("cl_portal_quality"));
+	assert(position("cl_portal_quality") < position("cl_vr"));
+	assert(position("cl_vr") < position("cl_discord"));
+
+	assert(KB_Find("in_graph") && KB_Find("in_mlook") && KB_Find("in_jlook"));
+	static kbutton_t key{}, duplicate{};
+	const std::string longName(35, 'a');
+	const std::string stored = longName.substr(0, 31);
+	KB_Add(longName.c_str(), &key);
+	KB_Add(longName.c_str(), &duplicate);
+	KB_Add(stored.c_str(), &duplicate);
+	assert(&key == KB_Find(stored.c_str()));
+}
+
 static void TestJoystick()
 {
-	assert(variables.count("cl_portal_quality") && variables.count("cl_particles_max") && variables.count("cl_texture_lod"));
 	assert(variables.count("joybindthreshold") && std::fabs(variables.at("joybindthreshold").value - 0.15f) < 0.000001f);
 	assert(variables.count("joyaxisoffset") && 0 == variables.at("joyaxisoffset").value);
 	variables.at("joystick").value = 1;
@@ -154,8 +192,14 @@ static void TestAngles()
 extern "C" void TestClientInput()
 {
 	gEngfuncs.pfnRandomLong = [](int32 low, int32) { return low; };
-	gEngfuncs.pfnRegisterVariable = [](char *name, char *value, int) {
+	gEngfuncs.GetClientTime = []() { return 0.0f; };
+	gEngfuncs.pfnHookUserMsg = [](char *, pfnUserMsgHook) { return 1; };
+	gEngfuncs.pfnRegisterVariable = [](char *name, char *value, int flags) {
+		assert(!variables.count(name));
+		registrations.push_back(name);
 		cvar_t &var = variables[name];
+		var.name = name;
+		var.flags = flags;
 		var.string = value;
 		var.value = std::atof(value);
 		return &var;
@@ -165,15 +209,19 @@ extern "C" void TestClientInput()
 	gEngfuncs.GetViewAngles = [](float *angles) { angles[0] = angles[1] = angles[2] = 0; };
 	gEngfuncs.SetViewAngles = [](float *) {};
 	gEngfuncs.Key_Event = [](int key, int down) { events.push_back(down ? key : -key); };
+	InitInput();
+	gHUD.m_Ammo.Init();
+	TestRegistration();
 	cvar_t limit{};
 	limit.value = 90;
 	cl_pitchup = cl_pitchdown = &limit;
-	IN_Init();
 	TestAngles();
 	TestJoystick();
 	pdwRawValue[4] = 32767;
 	Move();
 	events.clear();
-	IN_Shutdown();
+	ShutdownInput();
+	assert(!KB_Find("in_mlook"));
 	assert(std::vector<int>{-199} == events);
+	gHUD.Shutdown();
 }

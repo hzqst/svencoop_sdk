@@ -306,8 +306,6 @@ int CHudAmmo::Init(void)
 	HOOK_COMMAND("invnext", NextWeapon);
 	HOOK_COMMAND("invprev", PrevWeapon);
 
-	CVAR_CREATE( "hud_weaponautoswitch", "1", FCVAR_ARCHIVE );
-
 	CVAR_CREATE( "hud_drawhistory_time", HISTORY_DRAW_TIME, FCVAR_ARCHIVE );
 	CVAR_CREATE( "hud_fastswitch", "0", FCVAR_ARCHIVE );		// controls whether or not weapons can be selected in one keypress
 	m_pCvarSelectionTimeout = CVAR_CREATE( "hud_selection_timeout", "1.5", FCVAR_ARCHIVE | FCVAR_CLIENTDLL );

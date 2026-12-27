@@ -116,7 +116,7 @@ BOOL HumanCheckRangeAttack2( T *monster, bool moving )
 	if ( gpGlobals->time < monster->m_flNextGrenadeCheck )
 		return monster->m_fThrowGrenade;
 
-	if ( !( enemy->pev->flags & FL_ONGROUND ) && enemy->pev->waterlevel == 0 && monster->m_vecEnemyLKP.z > pev->absmax.z )
+	if ( !( enemy->pev->flags & FL_ONGROUND ) && enemy->pev->waterlevel == WATERLEVEL_DRY && monster->m_vecEnemyLKP.z > pev->absmax.z )
 	{
 		monster->m_fThrowGrenade = FALSE;
 		return FALSE;
@@ -5213,7 +5213,7 @@ void CMassn::RunTask( Task_t *task )
 	switch ( task->iTask )
 	{
 		case TASK_DIE:
-			if ( pev->sequence == LookupSequence( "repel_die" ) && pev->waterlevel < 1 && pev->movetype == MOVETYPE_FLY
+			if ( pev->sequence == LookupSequence( "repel_die" ) && pev->waterlevel < WATERLEVEL_FEET && pev->movetype == MOVETYPE_FLY
 				 && pev->deadflag == DEAD_DYING )
 			{
 				bool landed = ( pev->flags & FL_ONGROUND ) || pev->velocity.z > 0 || pev->groundentity;

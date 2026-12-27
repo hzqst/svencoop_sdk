@@ -285,7 +285,7 @@ BOOL CShocktrooper::CheckRangeAttack2( float dot, float distance )
 	if ( m_flNextGrenadeCheck > gpGlobals->time )
 		return m_fThrowGrenade;
 
-	if ( !( m_hEnemy->pev->flags & FL_ONGROUND ) && m_hEnemy->pev->waterlevel == 0 && m_vecEnemyLKP.z > pev->origin.z + 72.0f )
+	if ( !( m_hEnemy->pev->flags & FL_ONGROUND ) && m_hEnemy->pev->waterlevel == WATERLEVEL_DRY && m_vecEnemyLKP.z > pev->origin.z + 72.0f )
 	{
 		m_fThrowGrenade = false;
 		return FALSE;

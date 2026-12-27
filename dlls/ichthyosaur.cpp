@@ -482,7 +482,7 @@ void CIchthyosaur :: HandleAnimEvent( MonsterEvent_t *pEvent )
 						pHurt->pev->angles.x += RANDOM_FLOAT( -35, 35 );
 						pHurt->pev->angles.y += RANDOM_FLOAT( -90, 90 );
 						pHurt->pev->angles.z = 0;
-						pHurt->pev->fixangle = TRUE;
+						pHurt->pev->fixangle = FAM_FORCEVIEWANGLES;
 					}
 					SpawnBlood( pHurt->Center(), pHurt->BloodColor(), sk_ichthyosaur_shake.value * 500 );
 					pHurt->TakeDamage( pev, pev, sk_ichthyosaur_shake.value, DMG_SLASH );
@@ -538,7 +538,7 @@ void CIchthyosaur :: Spawn()
 	MonsterInit();
 
 	// out of the water it rests on the ground
-	if ( pev->waterlevel == 0 )
+	if ( pev->waterlevel == WATERLEVEL_DRY )
 		pev->flags |= FL_ONGROUND;
 
 	SetTouch( &CIchthyosaur::BiteTouch );
@@ -876,7 +876,7 @@ void CIchthyosaur :: RunTask ( Task_t *pTask )
 	case TASK_ICHTHYOSAUR_FLOAT:
 		pev->angles.x = UTIL_ApproachAngle( 0, pev->angles.x, 20 );
 		pev->velocity = pev->velocity * 0.8;
-		if (pev->waterlevel > 1 && pev->velocity.z < 64)
+		if (pev->waterlevel > WATERLEVEL_FEET && pev->velocity.z < 64)
 		{
 			pev->velocity.z += 8;
 		}
@@ -887,7 +887,7 @@ void CIchthyosaur :: RunTask ( Task_t *pTask )
 
 		pev->avelocity = g_vecZero;
 
-		if ( pev->waterlevel >= 2 )
+		if ( pev->waterlevel >= WATERLEVEL_WAIST )
 		{
 			pev->movetype = MOVETYPE_FLY;
 			pev->velocity = pev->velocity * 0.7f;
@@ -903,7 +903,7 @@ void CIchthyosaur :: RunTask ( Task_t *pTask )
 		}
 
 		// A corpse that came to rest out of the water, or has been around too long, fades away
-		if ( ( ( pev->flags & FL_ONGROUND ) && pev->velocity == g_vecZero && pev->waterlevel <= 1 )
+		if ( ( ( pev->flags & FL_ONGROUND ) && pev->velocity == g_vecZero && pev->waterlevel <= WATERLEVEL_FEET )
 		     || gpGlobals->time > m_flMaximumFadeWait )
 		{
 			if ( pev->rendermode == kRenderNormal )
@@ -1179,7 +1179,7 @@ void CIchthyosaur::Swim( )
 	Vector Angles;
 	Vector Forward, Right, Up;
 
-	if ( FBitSet( pev->flags, FL_ONGROUND ) && pev->waterlevel == 0 )
+	if ( FBitSet( pev->flags, FL_ONGROUND ) && pev->waterlevel == WATERLEVEL_DRY )
 	{
 		pev->angles.x = 0;
 		pev->angles.y += RANDOM_FLOAT( -45, 45 );

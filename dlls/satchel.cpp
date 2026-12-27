@@ -194,7 +194,7 @@ void CSatchelCharge :: SatchelThink( void )
 		return;
 	}
 
-	if (pev->waterlevel == 3)
+	if (pev->waterlevel == WATERLEVEL_HEAD)
 	{
 		pev->flags &= ~FL_ONGROUND;
 		pev->movetype = MOVETYPE_FLY;
@@ -202,7 +202,7 @@ void CSatchelCharge :: SatchelThink( void )
 		pev->avelocity = pev->avelocity * 0.9;
 		pev->velocity.z += 8;
 	}
-	else if (pev->waterlevel == 0)
+	else if (pev->waterlevel == WATERLEVEL_DRY)
 	{
 		pev->movetype = MOVETYPE_BOUNCE;
 	}

@@ -657,7 +657,7 @@ void CAdvFuncVehicle::PlayerEnter( CBasePlayer *player )
 	player->BlockWeapons( this );
 	player->pev->effects = EF_NODRAW;
 	player->pev->angles = pev->angles;
-	player->pev->fixangle = 1;
+	player->pev->fixangle = FAM_FORCEVIEWANGLES;
 	player->pev->solid = SOLID_NOT;
 	player->pev->takedamage = DAMAGE_NO;
 	player->pev->movetype = MOVETYPE_NOCLIP;
@@ -971,7 +971,7 @@ void CAdvFuncVehicle::ControlSteer( void )
 			m_flCurrentTurnSpeed = player->pev->avelocity.y * 0.1;
 			player->pev->angles.y = pev->angles.y;
 			player->pev->angles.x = player->pev->v_angle.x;
-			player->pev->fixangle = 1;
+			player->pev->fixangle = FAM_FORCEVIEWANGLES;
 			return;
 		}
 	}

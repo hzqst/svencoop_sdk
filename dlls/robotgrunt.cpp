@@ -1014,7 +1014,7 @@ BOOL CRobotGrunt::CheckRangeAttack2( float dot, float distance )
 
 	CBaseEntity *enemy = m_hEnemy;
 
-	if ( !( enemy->pev->flags & FL_ONGROUND ) && enemy->pev->waterlevel == 0 && m_vecEnemyLKP.z > pev->absmax.z )
+	if ( !( enemy->pev->flags & FL_ONGROUND ) && enemy->pev->waterlevel == WATERLEVEL_DRY && m_vecEnemyLKP.z > pev->absmax.z )
 	{
 		m_fThrowGrenade = false;
 		return FALSE;

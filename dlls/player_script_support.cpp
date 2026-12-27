@@ -19,7 +19,7 @@ void CBasePlayer::StartPlayerDeathView( const Vector &position, const Vector &vi
 	pev->view_ofs = Vector( 0, 0, -32 );
 	pev->v_angle = viewAngle;
 	pev->angles = pev->v_angle;
-	pev->fixangle = 1;
+	pev->fixangle = FAM_FORCEVIEWANGLES;
 	pev->solid = SOLID_NOT;
 	pev->takedamage = DAMAGE_NO;
 	pev->movetype = MOVETYPE_NONE;
@@ -92,7 +92,7 @@ CBasePlayerItem *CBasePlayer::DropPlayerAmmo( const char *itemName, bool giveToP
 
 	CBaseEntity *ammo = CreatePlayerItem( className );
 
-	if ( !ammo || !DropItem( ammo, amount, 0, true, static_cast<DROP_TYPE>( 1 ) ) )
+	if ( !ammo || !DropItem( ammo, amount, 0, true, DROP_PLAYER_CMD ) )
 		return NULL;
 
 	m_rgAmmo[ammoIndex] = remaining;

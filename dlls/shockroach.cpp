@@ -365,7 +365,7 @@ void CShockRoach::RunTask( Task_t *task )
 		break;
 
 	case TASK_WAIT_FOR_MOVEMENT_AP:
-		if ( pev->waterlevel > 1 && ( !pev->groundentity || !( pev->flags & FL_ONGROUND ) ) )
+		if ( pev->waterlevel > WATERLEVEL_FEET && ( !pev->groundentity || !( pev->flags & FL_ONGROUND ) ) )
 			TaskComplete();
 		else
 			CBaseMonster::RunTask( task );

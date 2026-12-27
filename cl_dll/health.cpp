@@ -151,7 +151,7 @@ void CHudHealth::GetPainColor( int &r, int &g, int &b )
 
 bool CHudHealth::ShouldDrawSeparator(void)
 {
-	return !(gHUD.m_iHideHUDDisplay & HIDEHUD_ARMOR) && gHUD.GetWidth() < 800;
+	return !(gHUD.m_iHideHUDDisplay & HIDEHUD_SUITPOWER) && gHUD.GetWidth() < 800;
 }
 
 int CHudHealth::GetWidth(void)

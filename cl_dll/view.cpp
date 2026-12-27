@@ -712,7 +712,7 @@ void V_CalcNormalRefdef ( ref_params_t *pparams )
 	// -- this prevents drawing errors in GL due to waves
 
 	waterOffset = 0;
-	if ( pparams->waterlevel >= 2 )
+	if ( pparams->waterlevel >= WATERLEVEL_WAIST )
 	{
 		int		i, contents, waterDist, waterEntity;
 		vec3_t	point;
@@ -738,7 +738,7 @@ void V_CalcNormalRefdef ( ref_params_t *pparams )
 		VectorCopy( pparams->vieworg, point );
 
 		// Eyes are above water, make sure we're above the waves
-		if ( pparams->waterlevel == 2 )	
+		if ( pparams->waterlevel == WATERLEVEL_WAIST )
 		{
 			point[2] -= waterDist;
 			for ( i = 0; i < waterDist; i++ )
@@ -1091,7 +1091,7 @@ void V_CalcNormalRefdef ( ref_params_t *pparams )
 	v_height = pparams->viewheight;
 	g_vVecViewangles = pparams->viewangles;
 
-	if (pparams->waterlevel <= 2 && g_iStartDist >= 0 && g_iEndDist > 0)
+	if (pparams->waterlevel <= WATERLEVEL_WAIST && g_iStartDist >= 0 && g_iEndDist > 0)
 	{
 		GLfloat color[4] = {g_iFogColor[0] / 255.0f, g_iFogColor[1] / 255.0f, g_iFogColor[2] / 255.0f, 1.0f};
 

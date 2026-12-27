@@ -30,7 +30,7 @@ LINK_ENTITY_TO_CLASS( grappletongue, CBarnacleGrappleTongue );
 void CBarnacleGrapple::OnCreate( void )
 {
 	CBasePlayerWeapon::OnCreate();
-	m_iBounceMaterial = 2;
+	m_iBounceMaterial = BOUNCE_MATERIAL_FLESH;
 }
 
 void CBarnacleGrapple::Spawn( void )

@@ -940,7 +940,7 @@ void HUD_WeaponsPostThink( local_state_s *from, local_state_s *to, usercmd_t *cm
 			pWeapon = &g_SporeLauncher;
 			break;
 
-		case WEAPON_EAGLE:
+		case WEAPON_DESERT_EAGLE:
 			pWeapon = &g_DesertEagle;
 			break;
 
@@ -1213,7 +1213,7 @@ void DLLEXPORT HUD_PostRunCmd( local_state_t *from, local_state_t *forward, user
 		case WEAPON_M249:
 		case WEAPON_M16:
 		case WEAPON_SPORELAUNCHER:
-		case WEAPON_EAGLE:
+		case WEAPON_DESERT_EAGLE:
 		case WEAPON_SHOCKRIFLE:
 		case WEAPON_DISPLACER:
 			HUD_WeaponsPostThink( from, forward, cmd, time, random_seed );

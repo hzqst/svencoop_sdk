@@ -63,6 +63,8 @@ extern "C" void monster_bodyguard( entvars_t * );
 extern "C" void monster_miniturret( entvars_t * );
 extern "C" void monster_sentry( entvars_t * );
 extern "C" void monster_gargantua( entvars_t * );
+extern "C" void monster_nihilanth( entvars_t * );
+extern "C" void nihilanth_energy_ball( entvars_t * );
 
 static edict_t *nextEntity;
 static int alerts;
@@ -1003,6 +1005,44 @@ static void TestBigMommaAttacks()
 	g_engfuncs = savedEngine;
 }
 
+static void TestNihilanthProjectiles()
+{
+	auto savedEngine = g_engfuncs;
+	TestEdict ed, enemy, trigger;
+	monster_nihilanth( &ed.v );
+	CBaseMonster *boss = CBaseEntity::Instance( &ed )->MyMonsterPointer();
+	boss->m_hEnemy = GetClassPtr( (CBaseMonster *)&enemy.v );
+	enemy.v.health = 100;
+	enemy.v.origin.x = 1000;
+	GetClassPtr( (CBaseEntity *)&trigger.v );
+	static edict_t *destination;
+	destination = &trigger;
+	g_engfuncs.pfnFindEntityByString = []( edict_t *, const char *, const char * ) { return destination; };
+
+	constexpr int teleport = 3, zap = 6;
+	for ( int attack : { teleport, zap } )
+	{
+		TestEdict ball;
+		nihilanth_energy_ball( &ball.v );
+		ball.ExpectCreation( "nihilanth_energy_ball" );
+		MonsterEvent_t event{};
+		event.event = attack;
+		boss->HandleAnimEvent( &event );
+		assert( !nextEntity );
+		CBaseEntity *projectile = CBaseEntity::Instance( &ball );
+		messages = 0;
+		ball.v.origin = Vector( 5000, -65536, 65536 );
+		projectile->Think();
+		assert( !( ball.v.flags & FL_KILLME ) && 1 == ball.v.frame );
+		assert( ( attack == zap ? 1 : 0 ) == messages );
+		ball.v.origin.y = -65537;
+		projectile->Think();
+		assert( ball.v.flags & FL_KILLME );
+	}
+	destination = nullptr;
+	g_engfuncs = savedEngine;
+}
+
 int main()
 {
 	globalvars_t globals{};
@@ -1070,5 +1110,8 @@ int main()
 	TestModels( monster_gargantua, "models/garg.mdl" );
 	TestBigMommaAttacks();
 	TestModels( monster_bigmomma, "models/big_mom.mdl", "monster_babycrab" );
+	engine->m_bSoundListGenerated = true;
+	TestNihilanthProjectiles();
+	engine->Initialize();
 	g_pGameRules = nullptr;
 }

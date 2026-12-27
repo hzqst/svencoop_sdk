@@ -25,6 +25,15 @@
 #define N_SCALE		15
 #define N_SPHERES	20
 
+static const float NIHILANTH_WORLD_BOUNDARY = 65536.0f;
+
+static bool OutsideWorld( const Vector &origin )
+{
+	return fabs( origin.x ) > NIHILANTH_WORLD_BOUNDARY
+	    || fabs( origin.y ) > NIHILANTH_WORLD_BOUNDARY
+	    || fabs( origin.z ) > NIHILANTH_WORLD_BOUNDARY;
+}
+
 class CNihilanth : public CBaseMonster
 {
 public:
@@ -295,7 +304,7 @@ void CNihilanth :: Spawn( void )
 	pev->solid = SOLID_BBOX;
 
 	if ( !SetupModel() )
-		UTIL_SetModel( this, "models/nihilanth.mdl");
+		SET_MODEL( ENT(pev), "models/nihilanth.mdl");
 	// UTIL_SetSize(pev, Vector( -300, -300, 0), Vector(300, 300, 512));
 	UTIL_SetSize(pev, Vector( -32, -32, 0), Vector(32, 32, 64));
 	UTIL_SetOrigin( pev, pev->origin );
@@ -347,20 +356,28 @@ void CNihilanth :: Spawn( void )
 
 void CNihilanth::Precache( void )
 {
+	PrecacheEntitySoundList( this );
 	UTIL_PrecacheModel( this, "models/nihilanth.mdl");
 	UTIL_PrecacheModel( this, "sprites/lgtning.spr");
 	UTIL_PrecacheOther( "nihilanth_energy_ball" );
 	UTIL_PrecacheOther( "monster_alien_controller" );
 	UTIL_PrecacheOther( "monster_alien_slave" );
 
-	PRECACHE_SOUND_ARRAY( pAttackSounds );
-	PRECACHE_SOUND_ARRAY( pBallSounds );
-	PRECACHE_SOUND_ARRAY( pShootSounds );
-	PRECACHE_SOUND_ARRAY( pRechargeSounds );
-	PRECACHE_SOUND_ARRAY( pLaughSounds );
-	PRECACHE_SOUND_ARRAY( pPainSounds );
-	PRECACHE_SOUND_ARRAY( pDeathSounds );
-	PRECACHE_SOUND("debris/beamstart7.wav");
+	for ( const char *sound : pAttackSounds )
+		PrecacheSound_Intercept( this, sound );
+	for ( const char *sound : pBallSounds )
+		PrecacheSound_Intercept( this, sound );
+	for ( const char *sound : pShootSounds )
+		PrecacheSound_Intercept( this, sound );
+	for ( const char *sound : pRechargeSounds )
+		PrecacheSound_Intercept( this, sound );
+	for ( const char *sound : pLaughSounds )
+		PrecacheSound_Intercept( this, sound );
+	for ( const char *sound : pPainSounds )
+		PrecacheSound_Intercept( this, sound );
+	for ( const char *sound : pDeathSounds )
+		PrecacheSound_Intercept( this, sound );
+	PrecacheSound_Intercept( this, "debris/beamstart7.wav");
 }
 
 
@@ -414,13 +431,13 @@ void CNihilanth::StartupThink( void )
 	if (pEntity)
 		m_flMinZ = pEntity->pev->origin.z;
 	else
-		m_flMinZ = -4096;
+		m_flMinZ = -NIHILANTH_WORLD_BOUNDARY;
 
 	pEntity = UTIL_FindEntityByTargetname( NULL, "n_max");
 	if (pEntity)
 		m_flMaxZ = pEntity->pev->origin.z;
 	else
-		m_flMaxZ = 4096;
+		m_flMaxZ = NIHILANTH_WORLD_BOUNDARY;
 
 	m_hRecharger = this;
 	for (int i = 0; i < N_SPHERES; i++)
@@ -485,7 +502,7 @@ void CNihilanth :: DyingThink( void )
 	{
 		if (m_hBall->pev->renderamt > 0)
 		{
-			m_hBall->pev->renderamt = V_max( 0, m_hBall->pev->renderamt - 2);
+			m_hBall->pev->renderamt = V_max( 0, (int)( m_hBall->pev->renderamt - 2 ) );
 		}
 		else
 		{
@@ -664,7 +681,7 @@ void CNihilanth :: MakeFriend( Vector vecStart )
 		{
 			if (RANDOM_LONG(0, 1) == 0)
 			{
-				int iNode = WorldGraph.FindNearestNode ( vecStart, bits_NODE_AIR );
+				int iNode = WorldGraph.FindNearestNode ( vecStart, bits_NODE_AIR, pev );
 				if (iNode != NO_NODE)
 				{
 					CNode &node = WorldGraph.Node( iNode );
@@ -676,7 +693,7 @@ void CNihilanth :: MakeFriend( Vector vecStart )
 			}
 			else
 			{
-				int iNode = WorldGraph.FindNearestNode ( vecStart, bits_NODE_LAND | bits_NODE_WATER );
+				int iNode = WorldGraph.FindNearestNode ( vecStart, bits_NODE_LAND | bits_NODE_WATER, pev );
 				if (iNode != NO_NODE)
 				{
 					CNode &node = WorldGraph.Node( iNode );
@@ -740,7 +757,7 @@ void CNihilanth :: NextActivity( )
 
 		CBaseEntity *pEnt = NULL;
 		CBaseEntity *pRecharger = NULL;
-		float flDist = 8192;
+		float flDist = NIHILANTH_WORLD_BOUNDARY;
 
 		sprintf(szName, "%s%d", m_szRechargerTarget, m_iLevel );
 
@@ -1297,17 +1314,7 @@ void CNihilanth::TraceAttack( entvars_t *pevAttacker, float flDamage, Vector vec
 
 CBaseEntity *CNihilanth::RandomTargetname( const char *szName )
 {
-	int total = 0;
-
-	CBaseEntity *pEntity = NULL;
-	CBaseEntity *pNewEntity = NULL;
-	while ((pNewEntity = UTIL_FindEntityByTargetname( pNewEntity, szName )) != NULL)
-	{
-		total++;
-		if (RANDOM_LONG(0,total-1) < 1)
-			pEntity = pNewEntity;
-	}
-	return pEntity;
+	return UTIL_RandomTargetname( szName );
 }
 
 
@@ -1336,16 +1343,17 @@ void CNihilanthHVR :: Spawn( void )
 
 void CNihilanthHVR :: Precache( void )
 {
-	PRECACHE_MODEL("sprites/flare6.spr");
-	PRECACHE_MODEL("sprites/nhth1.spr");
-	PRECACHE_MODEL("sprites/exit1.spr");
-	PRECACHE_MODEL("sprites/tele1.spr");
-	PRECACHE_MODEL("sprites/animglow01.spr");
-	PRECACHE_MODEL("sprites/xspark4.spr");
-	PRECACHE_MODEL("sprites/muzzleflash3.spr");
-	PRECACHE_SOUND("debris/zap4.wav");
-	PRECACHE_SOUND("weapons/electro4.wav");
-	PRECACHE_SOUND("x/x_teleattack1.wav");
+	PrecacheEntitySoundList( this );
+	UTIL_PrecacheModel( this, "sprites/flare6.spr");
+	UTIL_PrecacheModel( this, "sprites/nhth1.spr");
+	UTIL_PrecacheModel( this, "sprites/exit1.spr");
+	UTIL_PrecacheModel( this, "sprites/tele1.spr");
+	UTIL_PrecacheModel( this, "sprites/animglow01.spr");
+	UTIL_PrecacheModel( this, "sprites/xspark4.spr");
+	UTIL_PrecacheModel( this, "sprites/muzzleflash3.spr");
+	PrecacheSound_Intercept( this, "debris/zap4.wav");
+	PrecacheSound_Intercept( this, "weapons/electro4.wav");
+	PrecacheSound_Intercept( this, "x/x_teleattack1.wav");
 }
 
 
@@ -1486,7 +1494,7 @@ void CNihilanthHVR :: ZapThink( void  )
 	pev->nextthink = gpGlobals->time + 0.05;
 
 	// check world boundaries
-	if (m_hEnemy == NULL ||  pev->origin.x < -4096 || pev->origin.x > 4096 || pev->origin.y < -4096 || pev->origin.y > 4096 || pev->origin.z < -4096 || pev->origin.z > 4096)
+	if (m_hEnemy == NULL ||  OutsideWorld( pev->origin ))
 	{
 		SetTouch( NULL );
 		UTIL_Remove( this );
@@ -1629,7 +1637,7 @@ void CNihilanthHVR :: TeleportThink( void  )
 	pev->nextthink = gpGlobals->time + 0.1;
 
 	// check world boundaries
-	if (m_hEnemy == NULL || !m_hEnemy->IsAlive() || pev->origin.x < -4096 || pev->origin.x > 4096 || pev->origin.y < -4096 || pev->origin.y > 4096 || pev->origin.z < -4096 || pev->origin.z > 4096)
+	if (m_hEnemy == NULL || !m_hEnemy->IsAlive() || OutsideWorld( pev->origin ))
 	{
 		STOP_SOUND(edict(), CHAN_WEAPON, "x/x_teleattack1.wav" );
 		UTIL_Remove( this );
@@ -1651,20 +1659,6 @@ void CNihilanthHVR :: TeleportThink( void  )
 	{
 		MovetoTarget( m_hEnemy->Center( ) );
 	}
-
-	MESSAGE_BEGIN( MSG_BROADCAST, SVC_TEMPENTITY );
-		WRITE_BYTE( TE_ELIGHT );
-		WRITE_SHORT( entindex( ) );		// entity, attachment
-		WRITE_COORD( pev->origin.x );		// origin
-		WRITE_COORD( pev->origin.y );
-		WRITE_COORD( pev->origin.z );
-		WRITE_COORD( 256 );	// radius
-		WRITE_BYTE( 0 );	// R
-		WRITE_BYTE( 255 );	// G
-		WRITE_BYTE( 0 );	// B
-		WRITE_BYTE( 10 );	// life * 10
-		WRITE_COORD( 256 ); // decay
-	MESSAGE_END();
 
 	pev->frame = (int)(pev->frame + 1) % 20;
 }
@@ -1734,20 +1728,6 @@ void CNihilanthHVR :: DissipateThink( void  )
 	{
 		UTIL_Remove( this );
 	}
-
-	MESSAGE_BEGIN( MSG_BROADCAST, SVC_TEMPENTITY );
-		WRITE_BYTE( TE_ELIGHT );
-		WRITE_SHORT( entindex( ) );		// entity, attachment
-		WRITE_COORD( pev->origin.x );		// origin
-		WRITE_COORD( pev->origin.y );
-		WRITE_COORD( pev->origin.z );
-		WRITE_COORD( pev->renderamt );	// radius
-		WRITE_BYTE( 255 );	// R
-		WRITE_BYTE( 192 );	// G
-		WRITE_BYTE( 64 );	// B
-		WRITE_BYTE( 2 );	// life * 10
-		WRITE_COORD( 0 ); // decay
-	MESSAGE_END();
 }
 
 

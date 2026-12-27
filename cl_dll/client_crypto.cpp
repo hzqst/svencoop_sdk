@@ -8,7 +8,10 @@
 #include "hud.h"
 #include "cl_util.h"
 #include "parsemsg.h"
+#include "eiface.h"
 #include "vgui_TeamFortressViewport.h"
+
+void AlertMessage(ALERT_TYPE type, char *format, ...);
 
 // A user message holds at most 512 bytes of data in SvEngine, so no length read from one is longer.
 static const unsigned int CRYPT_MAX_MESSAGE_LENGTH = 512;
@@ -105,8 +108,7 @@ bool CClientCrypto::SetCryptData(clientcryptdata_t *data, unsigned int plainLeng
 	}
 	catch (const std::exception &error)
 	{
-		if (gEngfuncs.pfnGetCvarFloat("developer") >= 1)
-			gEngfuncs.Con_Printf("Set crypt data error: %s\n", error.what());
+		AlertMessage(at_error, "Set crypt data error: %s\n", error.what());
 	}
 
 	delete[] digest;
@@ -215,13 +217,11 @@ bool CClientCrypto::Decrypt(const clientcryptdata_t *data, unsigned char **outpu
 	}
 	catch (const CryptoPP::Exception &error)
 	{
-		if (gEngfuncs.pfnGetCvarFloat("developer") >= 1)
-			gEngfuncs.Con_Printf("Decrypt processing error: %s\n", error.GetWhat().c_str());
+		AlertMessage(at_error, "Decrypt processing error: %s\n", error.GetWhat().c_str());
 	}
 	catch (const std::exception &error)
 	{
-		if (gEngfuncs.pfnGetCvarFloat("developer") >= 1)
-			gEngfuncs.Con_Printf("Decrypt error: %s\n", error.what());
+		AlertMessage(at_error, "Decrypt error: %s\n", error.what());
 	}
 
 	delete[] digest;
@@ -307,7 +307,7 @@ void CHud::ReleaseCryptKey(unsigned int index)
 int CHud::MsgFunc_ClServerInfo(const char *pszName, int iSize, void *pbuf)
 {
 	BEGIN_READ(pbuf, iSize);
-	m_iClientIndex = (unsigned char)READ_BYTE();
+	m_iClientIndex = READ_BYTE();
 	m_iClientUserID = READ_LONG();
 
 	char authID[44] = {};

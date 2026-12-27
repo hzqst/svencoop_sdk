@@ -46,6 +46,7 @@ int main(int argc, char **argv)
 #else
 #include "hud.h"
 #include "cl_util.h"
+#include "hud_iface.h"
 #include "vgui_TeamFortressViewport.h"
 #include "CServerCrypto.h"
 #include <cassert>
@@ -63,10 +64,35 @@ static void AppendField(std::vector<unsigned char> &wire, unsigned int size, con
 void Message_Begin_Intercept(int, int, const float *, edict_t *) {}
 static void IgnorePrint(char *, ...) {}
 
+static int debugMessages, consoleMessages;
+static void CountDebug(char *, ...) { ++debugMessages; }
+static void CountConsole(char *, ...) { ++consoleMessages; }
+
+static void TestMessageDiagnostics()
+{
+	unsigned char empty = 0;
+	assert(!gHUD.MsgFunc_ClServerInfo("ClServerInfo", 0, &empty));
+
+	cvar_t developer{};
+	g_pDeveloper = &developer;
+	gEngfuncs.Con_Printf = CountConsole;
+	gEngfuncs.Con_DPrintf = CountDebug;
+	unsigned char *output = nullptr;
+	assert(!gHUD.m_Crypto.Decrypt(nullptr, &output, nullptr, 0));
+	assert(0 == debugMessages && 0 == consoleMessages);
+	developer.value = 1;
+	assert(!gHUD.m_Crypto.SetCryptData(nullptr, 0, nullptr, 0, nullptr, 0, nullptr));
+	assert(1 == debugMessages && 0 == consoleMessages);
+	assert(!gHUD.m_Crypto.Decrypt(nullptr, &output, nullptr, 0));
+	assert(2 == debugMessages && 0 == consoleMessages);
+	g_pDeveloper = nullptr;
+}
+
 extern "C" void TestClientExtras()
 {
 	gEngfuncs.pfnGetCvarFloat = [](const char *) { return 0.0f; };
 	gEngfuncs.pfnRandomLong = [](int32 low, int32) { return low; };
+	TestMessageDiagnostics();
 	gEngfuncs.Con_Printf = IgnorePrint;
 	gEngfuncs.Con_DPrintf = IgnorePrint;
 	gEngfuncs.pfnConsolePrint = [](const char *) {};

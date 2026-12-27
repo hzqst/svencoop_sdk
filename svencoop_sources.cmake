@@ -580,7 +580,6 @@ set(SVENCOOP_CLIENT_SOURCES
 	cl_dll/in_camera.cpp
 	cl_dll/input.cpp
 	cl_dll/inputw32.cpp
-	cl_dll/interpolation.cpp
 	cl_dll/menu.cpp
 	cl_dll/message.cpp
 	cl_dll/particle_effects.cpp

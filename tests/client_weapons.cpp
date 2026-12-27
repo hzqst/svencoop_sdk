@@ -74,6 +74,33 @@ static void TestSporeReload( CSporeLauncher &launcher )
 	assert( SPORE_RELOAD_LOADED == data.iuser3 );
 }
 
+static void TestCrossbowHolster( CBasePlayer &player )
+{
+	CCrossbow bow{};
+	bow.m_fInReload = true;
+	bow.Holster();
+	assert( !bow.m_fInReload );
+
+	bow.m_hPlayer = &player;
+	bow.m_fInZoom = true;
+	player.pev->viewmodel = 1;
+	bow.Holster();
+	assert( !bow.m_fInZoom );
+	assert( 0 == player.pev->viewmodel );
+	assert( 0.5f == player.m_flNextAttack );
+
+	// A recycled edict must not receive the old weapon's holster effects.
+	++player.edict()->serialnumber;
+	player.pev->viewmodel = 1;
+	player.m_flNextAttack = 0;
+	bow.m_fInReload = true;
+	bow.m_fInZoom = true;
+	bow.Holster();
+	assert( !bow.m_fInReload );
+	assert( 1 == player.pev->viewmodel );
+	assert( 0 == player.m_flNextAttack );
+}
+
 extern "C" void TestClientWeapons()
 {
 	gEngfuncs.pfnWeaponAnim = []( int, int ) {};
@@ -110,4 +137,6 @@ extern "C" void TestClientWeapons()
 	TestTwoStageReload( sniper, SNIPERRIFLE_RELOAD2 );
 	TestSilencer( glock );
 	TestSporeReload( launcher );
+	TestCrossbowHolster( player );
+	assert( g_vecZero == UTIL_VecToAngles( Vector( 1, 2, 3 ) ) );
 }

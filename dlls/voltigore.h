@@ -57,6 +57,7 @@ private:
 	float m_flNextSpitTime;
 
 	// unsaved beam and death state
+	int     m_iReserved; // Preserve the 5.26 entity layout.
 	bool    m_fDeathBeams;
 	int     m_iSpitSprite;
 	float   m_flDeathTime;
@@ -115,6 +116,7 @@ private:
 	float m_flNextSpitTime;
 
 	int m_iSpriteBrightness; // range scheduling writes 255
+	int m_iReserved; // Preserve the 5.26 entity layout.
 };
 
 #endif

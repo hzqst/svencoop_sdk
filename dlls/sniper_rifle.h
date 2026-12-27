@@ -44,7 +44,7 @@ public:
 
 	bool UseDecrement( void ) { return true; }
 
-	int				m_iReloadEndAnim; // second reload stage, played by WeaponIdle
+	int				m_iReserved; // Preserve the slot after moving reload state to m_iSpecialState.
 	int				m_iShell;
 	unsigned short	m_usSniper;
 };

@@ -192,8 +192,14 @@ bool CGamePersistentInventory::Load( CBasePlayer *player )
 	float health = (float) snapshot->m_iHealth;
 	float armor = (float) snapshot->m_iArmor;
 
+#ifdef _WIN32
 	player->pev->health = health > player->pev->health ? health : player->pev->health;
 	player->pev->armorvalue = armor > player->pev->armorvalue ? armor : player->pev->armorvalue;
+#else
+	// The original Linux server truncates current values when they exceed the snapshot.
+	player->pev->health = player->pev->health > health ? (int) player->pev->health : health;
+	player->pev->armorvalue = player->pev->armorvalue > armor ? (int) player->pev->armorvalue : armor;
+#endif
 
 	if ( snapshot->m_fSuit )
 	{

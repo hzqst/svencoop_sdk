@@ -59,6 +59,8 @@
 #include "vgui_MOTDWindow.h"
 #include "vgui_ScorePanel.h"
 #include "vgui_SpectatorPanel.h"
+#include "client_sound.h"
+#include "client_support.h"
 
 #include "shake.h"
 #include "screenfade.h"
@@ -640,6 +642,8 @@ void TeamFortressViewport::Initialize()
 	if (m_pMapVotePanel)
 		m_pMapVotePanel->Reset();
 
+	FMOD_StopSound();
+
 	if (m_pScoreBoard)
 	{
 		m_pScoreBoard->Initialize();
@@ -1158,8 +1162,6 @@ void TeamFortressViewport::UpdateCommandMenu()
 
 }
 
-void COM_FileBase ( const char *in, char *out);
-
 void TeamFortressViewport::UpdateSpectatorMenu()
 {
 	if (m_pSpectatorPanel)
@@ -1209,12 +1211,11 @@ CMenuPanel* TeamFortressViewport::CreateTextWindow( int iTextToShow )
 		char map[64];
 		char paths[2][260];
 
-		strncpy(map, m_sMapName, sizeof(map) - 1);
-		map[sizeof(map) - 1] = 0;
+		UTIL_CopyString(map, m_sMapName, sizeof(map));
 		if (!map[0])
-			COM_FileBase(gEngfuncs.pfnGetLevelName(), map);
-			if (!map[0])
-				return NULL;
+			StripMapFromPFN(gEngfuncs.pfnGetLevelName(), map);
+		if (!map[0])
+			return NULL;
 
 		_snprintf(paths[0], sizeof(paths[0]), "maps/%s_motd.txt", map);
 		_snprintf(paths[1], sizeof(paths[1]), "maps/%s.txt", map);
@@ -1223,7 +1224,7 @@ CMenuPanel* TeamFortressViewport::CreateTextWindow( int iTextToShow )
 		{
 			char *pFile = (char*)gEngfuncs.COM_LoadFile(paths[i], 5, NULL );
 
-		if (!pFile)
+			if (!pFile)
 				continue;
 
 			size_t length = strlen(pFile);
@@ -2010,6 +2011,9 @@ int TeamFortressViewport::MsgFunc_TeamInfo( const char *pszName, int iSize, void
 
 	// rebuild the list of teams
 	m_pScoreBoard->RebuildTeams();
+
+	if (m_pVotePanel)
+		m_pVotePanel->Update();
 
 	return 1;
 }

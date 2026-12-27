@@ -7,6 +7,8 @@
 #define MAPLIST_RESET	0
 #define MAPLIST_END		123
 
+class CVotePlayerButton;
+
 class CVotePanel : public CMenuPanel
 {
 public:
@@ -22,7 +24,7 @@ private:
 	CommandButton		*m_pActiveButton;
 	Label				*m_pTitle;
 	Label				*m_pSelection;
-	CommandButton		*m_pPlayers[MAX_PLAYERS];
+	CVotePlayerButton	*m_pPlayers[MAX_PLAYERS];
 	CTransparentPanel	*m_pActions;
 	CommandButton		*m_pClose;
 	CommandButton		*m_pKick;

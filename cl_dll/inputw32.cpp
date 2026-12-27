@@ -55,8 +55,6 @@ extern cvar_t *lookspring;
 extern cvar_t *cl_pitchdown;
 extern cvar_t *cl_pitchup;
 extern cvar_t *cl_yawspeed;
-extern cvar_t *cl_sidespeed;
-extern cvar_t *cl_forwardspeed;
 extern cvar_t *cl_pitchspeed;
 extern cvar_t *cl_movespeedkey;
 
@@ -108,6 +106,12 @@ static int	mouseshowtoggle = 1;
 #define JOY_AXIS_U			4
 #define JOY_AXIS_V			5
 
+// The engine binds two consecutive keys per axis, from JOY_XPOS through JOY_VNEG.
+static const int JOY_FIRST_AXIS_KEY = 191;
+static const int JOY_MAX_BUTTONS = 21; // SDL 2.0.14 includes paddles, misc and touchpad.
+static const float JOY_MOVE_SCALE = 255.0f; // Same scale as keyboard movement in CL_CreateMove.
+static int joy_axiskeys[JOY_MAX_AXES];
+
 enum _ControlList
 {
 	AxisNada = 0,
@@ -143,6 +147,8 @@ cvar_t	*joy_advaxisz;
 cvar_t	*joy_advaxisr;
 cvar_t	*joy_advaxisu;
 cvar_t	*joy_advaxisv;
+cvar_t	*joy_bindthreshold;
+cvar_t	*joy_axisoffset;
 cvar_t	*joy_forwardthreshold;
 cvar_t	*joy_sidethreshold;
 cvar_t	*joy_pitchthreshold;
@@ -299,6 +305,44 @@ void IN_StartupMouse (void)
 	mouse_buttons = MOUSE_BUTTON_COUNT;
 }
 
+static void IN_SetJoyAxisKey(int axis, int key)
+{
+	int previous = joy_axiskeys[axis];
+	if (key == previous)
+		return;
+
+	joy_axiskeys[axis] = key;
+	if (previous)
+		gEngfuncs.Key_Event(previous, 0);
+	if (key)
+		gEngfuncs.Key_Event(key, 1);
+}
+
+static void IN_UpdateJoyButtons(DWORD buttons)
+{
+	DWORD changed = buttons ^ joy_oldbuttonstate;
+	if (!changed)
+		return;
+
+	joy_oldbuttonstate = buttons;
+	for (int i = 0; i < (int)joy_numbuttons; ++i)
+	{
+		DWORD mask = 1u << i;
+		if (changed & mask)
+			gEngfuncs.Key_Event((i < 4 ? K_JOY1 : K_AUX1) + i, (buttons & mask) != 0);
+	}
+}
+
+static void IN_ClearJoystickStates()
+{
+	IN_UpdateJoyButtons(0);
+	for (int i = 0; i < JOY_MAX_AXES; ++i)
+	{
+		pdwRawValue[i] = 0;
+		IN_SetJoyAxisKey(i, 0);
+	}
+}
+
 /*
 ===========
 IN_Shutdown
@@ -306,6 +350,7 @@ IN_Shutdown
 */
 void IN_Shutdown (void)
 {
+	IN_ClearJoystickStates();
 	IN_DeactivateMouse ();
 
 #ifdef _WIN32
@@ -820,6 +865,7 @@ IN_ClearStates
 */
 void DLLEXPORT IN_ClearStates (void)
 {
+	IN_ClearJoystickStates();
 	if ( !mouseactive )
 		return;
 
@@ -853,7 +899,7 @@ void IN_StartupJoystick (void)
 				if ( s_pJoystick )
 				{
 					//save the joystick's number of buttons and POV status
-					joy_numbuttons = SDL_CONTROLLER_BUTTON_MAX;
+					joy_numbuttons = JOY_MAX_BUTTONS;
 					joy_haspov = 0;
 					
 					// old button and POV states default to no buttons pressed
@@ -880,6 +926,9 @@ void IN_StartupJoystick (void)
 
 int RawValuePointer (int axis)
 {
+	if (!s_pJoystick)
+		return 0;
+
 	switch (axis)
 	{
 		default:
@@ -891,7 +940,10 @@ int RawValuePointer (int axis)
 			return SDL_GameControllerGetAxis( s_pJoystick, SDL_CONTROLLER_AXIS_RIGHTX );
 		case JOY_AXIS_R:
 			return SDL_GameControllerGetAxis( s_pJoystick, SDL_CONTROLLER_AXIS_RIGHTY );
-		
+		case JOY_AXIS_U:
+			return SDL_GameControllerGetAxis( s_pJoystick, SDL_CONTROLLER_AXIS_TRIGGERLEFT );
+		case JOY_AXIS_V:
+			return SDL_GameControllerGetAxis( s_pJoystick, SDL_CONTROLLER_AXIS_TRIGGERRIGHT );
 	}
 }
 
@@ -964,10 +1016,11 @@ IN_Commands
 */
 void IN_Commands (void)
 {
-	int		i, key_index;
+	int i;
 
-	if (!joy_avail)
+	if (!joy_avail || !in_joystick->value)
 	{
+		IN_ClearJoystickStates();
 		return;
 	}
 
@@ -976,11 +1029,11 @@ void IN_Commands (void)
 	// loop through the joystick buttons
 	// key a joystick event or auxillary event for higher number buttons for each state change
 	buttonstate = 0;
-	for ( i = 0; i < SDL_CONTROLLER_BUTTON_MAX; i++ )
+	for ( i = 0; i < (int)joy_numbuttons; i++ )
 	{
 		if ( SDL_GameControllerGetButton( s_pJoystick, (SDL_GameControllerButton)i ) )
 		{
-			buttonstate |= 1<<i;
+			buttonstate |= 1u << i;
 		}
 	}
 	
@@ -989,21 +1042,7 @@ void IN_Commands (void)
 		pdwRawValue[i] = RawValuePointer(i);
 	}
 
-	for (i=0 ; i < (int)joy_numbuttons ; i++)
-	{
-		if ( (buttonstate & (1<<i)) && !(joy_oldbuttonstate & (1<<i)) )
-		{
-			key_index = (i < 4) ? K_JOY1 : K_AUX1;
-			gEngfuncs.Key_Event (key_index + i, 1);
-		}
-
-		if ( !(buttonstate & (1<<i)) && (joy_oldbuttonstate & (1<<i)) )
-		{
-			key_index = (i < 4) ? K_JOY1 : K_AUX1;
-			gEngfuncs.Key_Event (key_index + i, 0);
-		}
-	}
-	joy_oldbuttonstate = buttonstate;
+	IN_UpdateJoyButtons(buttonstate);
 
 	if (joy_haspov)
 	{
@@ -1037,7 +1076,7 @@ IN_ReadJoystick
 int IN_ReadJoystick (void)
 {
 	SDL_JoystickUpdate();
-	return 1;
+	return SDL_GameControllerGetAttached(s_pJoystick) == SDL_TRUE;
 }
 
 
@@ -1056,24 +1095,17 @@ void IN_JoyMove ( float frametime, usercmd_t *cmd )
 	gEngfuncs.GetViewAngles( (float *)viewangles );
 
 
-	// complete initialization if first time in
-	// this is needed as cvars are not available at initialization time
-	if( joy_advancedinit != 1 )
+	if (!joy_avail || !in_joystick->value || !IN_ReadJoystick())
+	{
+		IN_ClearJoystickStates();
+		return;
+	}
+
+	// The axis mapping cvars are available after input initialization.
+	if (!joy_advancedinit)
 	{
 		Joy_AdvancedUpdate_f();
 		joy_advancedinit = 1;
-	}
-
-	// verify joystick is available and that the user wants to use it
-	if (!joy_avail || !in_joystick->value)
-	{
-		return; 
-	}
- 
-	// collect the joystick data, if possible
-	if (IN_ReadJoystick () != 1)
-	{
-		return;
 	}
 
 	if (in_speed.state & 1)
@@ -1087,7 +1119,7 @@ void IN_JoyMove ( float frametime, usercmd_t *cmd )
 	for (i = 0; i < JOY_MAX_AXES; i++)
 	{
 		// get the floating point zero-centered, potentially-inverted data for the current axis
-		fAxisValue = (float)pdwRawValue[i];
+		fAxisValue = (float)pdwRawValue[i] + joy_axisoffset->value;
 
 		if (joy_wwhack2->value != 0.0)
 		{
@@ -1107,6 +1139,11 @@ void IN_JoyMove ( float frametime, usercmd_t *cmd )
 
 		// convert range from -32768..32767 to -1..1 
 		fAxisValue /= 32768.0;
+
+		int key = 0;
+		if (fabs(fAxisValue) > V_max(joy_bindthreshold->value, 0.0f))
+			key = JOY_FIRST_AXIS_KEY + 2 * i + (fAxisValue < 0);
+		IN_SetJoyAxisKey(i, key);
 
 		switch (dwAxisMap[i])
 		{
@@ -1145,7 +1182,7 @@ void IN_JoyMove ( float frametime, usercmd_t *cmd )
 				// user wants forward control to be forward control
 				if (fabs(fAxisValue) > joy_forwardthreshold->value)
 				{
-					cmd->forwardmove += (fAxisValue * joy_forwardsensitivity->value) * speed * cl_forwardspeed->value;
+					cmd->forwardmove += (fAxisValue * joy_forwardsensitivity->value) * speed * JOY_MOVE_SCALE;
 				}
 			}
 			break;
@@ -1153,7 +1190,7 @@ void IN_JoyMove ( float frametime, usercmd_t *cmd )
 		case AxisSide:
 			if (fabs(fAxisValue) > joy_sidethreshold->value)
 			{
-				cmd->sidemove += (fAxisValue * joy_sidesensitivity->value) * speed * cl_sidespeed->value;
+				cmd->sidemove += (fAxisValue * joy_sidesensitivity->value) * speed * JOY_MOVE_SCALE;
 			}
 			break;
 
@@ -1163,7 +1200,7 @@ void IN_JoyMove ( float frametime, usercmd_t *cmd )
 				// user wants turn control to become side control
 				if (fabs(fAxisValue) > joy_sidethreshold->value)
 				{
-					cmd->sidemove -= (fAxisValue * joy_sidesensitivity->value) * speed * cl_sidespeed->value;
+					cmd->sidemove -= (fAxisValue * joy_sidesensitivity->value) * speed * JOY_MOVE_SCALE;
 				}
 			}
 			else
@@ -1266,6 +1303,8 @@ void IN_Init (void)
 	joy_advaxisr			= gEngfuncs.pfnRegisterVariable ( "joyadvaxisr", "0", 0 );
 	joy_advaxisu			= gEngfuncs.pfnRegisterVariable ( "joyadvaxisu", "0", 0 );
 	joy_advaxisv			= gEngfuncs.pfnRegisterVariable ( "joyadvaxisv", "0", 0 );
+	joy_bindthreshold		= gEngfuncs.pfnRegisterVariable ( "joybindthreshold", "0.15", 0 );
+	joy_axisoffset			= gEngfuncs.pfnRegisterVariable ( "joyaxisoffset", "0.0", 0 );
 	joy_forwardthreshold	= gEngfuncs.pfnRegisterVariable ( "joyforwardthreshold", "0.15", 0 );
 	joy_sidethreshold		= gEngfuncs.pfnRegisterVariable ( "joysidethreshold", "0.15", 0 );
 	joy_pitchthreshold		= gEngfuncs.pfnRegisterVariable ( "joypitchthreshold", "0.15", 0 );

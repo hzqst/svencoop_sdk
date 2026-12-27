@@ -967,6 +967,42 @@ static void TestGargantuaSlash()
 	g_engfuncs = savedEngine;
 }
 
+static void TestBigMommaAttacks()
+{
+	extern Vector VecCheckSplatToss( entvars_t *, const Vector &, Vector, float );
+	auto savedEngine = g_engfuncs;
+	const float start = gpGlobals->time;
+	gpGlobals->time = 1;
+	g_engfuncs.pfnPEntityOfEntIndex = []( int ) -> edict_t * { return nullptr; };
+	TestEdict ed;
+	monster_bigmomma( &ed.v );
+	CBaseMonster *mother = CBaseEntity::Instance( &ed )->MyMonsterPointer();
+	assert( mother->CheckMeleeAttack2( 1, 0 ) );
+	constexpr int SF_BIGMOMMA_NOBABIES = 0x0400;
+	ed.v.spawnflags |= SF_BIGMOMMA_NOBABIES;
+	assert( !mother->CheckMeleeAttack2( 1, 0 ) );
+
+	g_engfuncs.pfnTraceLine = []( const float *, const float *end, int, edict_t *, TraceResult *trace ) {
+		*trace = {};
+		trace->vecEndPos = Vector( end );
+		trace->flFraction = 1;
+	};
+	static float gravity;
+	g_engfuncs.pfnCVarGetFloat = []( const char *name ) {
+		assert( !std::strcmp( "sv_gravity", name ) );
+		return gravity;
+	};
+	const Vector target( 100, 0, 0 );
+	gravity = 800;
+	assert( Vector( 100, 0, 400 ) == VecCheckSplatToss( &ed.v, g_vecZero, target, 115 ) );
+	assert( Vector( 500, 0, 0 ) == VecCheckSplatToss( &ed.v, g_vecZero, target, 10 ) );
+	gravity = 0;
+	Vector velocity = VecCheckSplatToss( &ed.v, g_vecZero, target, 100 );
+	assert( velocity.x > 1 && velocity.x < 2 && velocity.z > 4 && velocity.z < 5 );
+	gpGlobals->time = start;
+	g_engfuncs = savedEngine;
+}
+
 int main()
 {
 	globalvars_t globals{};
@@ -1032,5 +1068,7 @@ int main()
 	TestModels( monster_sentry, "models/sentry.mdl" );
 	TestGargantuaSlash();
 	TestModels( monster_gargantua, "models/garg.mdl" );
+	TestBigMommaAttacks();
+	TestModels( monster_bigmomma, "models/big_mom.mdl", "monster_babycrab" );
 	g_pGameRules = nullptr;
 }

@@ -173,6 +173,13 @@ float READ_HIRESANGLE( void )
 	return (float)(READ_SHORT() * (360.0/65536));
 }
 
+void READ_ANGLES( float *angles )
+{
+	angles[0] = READ_ANGLE();
+	angles[1] = READ_ANGLE();
+	angles[2] = READ_ANGLE();
+}
+
 void READ_VECTOR( float *vec )
 {
 	vec[0] = READ_COORD();

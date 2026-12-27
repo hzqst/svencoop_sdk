@@ -34,6 +34,7 @@ char* READ_STRING( void );
 float READ_COORD( void );
 float READ_ANGLE( void );
 float READ_HIRESANGLE( void );
+void READ_ANGLES( float *angles );
 void READ_VECTOR( float *vec );
 int READ_OK( void );
 

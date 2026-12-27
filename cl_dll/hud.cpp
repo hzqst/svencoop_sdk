@@ -910,17 +910,13 @@ void CHud :: Init( void )
 	GetCryptKey(0);
 }
 
-// CHud destructor
-// cleans up memory allocated for m_rg* arrays
-CHud :: ~CHud()
-{
-	Shutdown();
-}
+// HUD_Shutdown releases engine resources before static destruction.
+CHud::~CHud() = default;
 
 void CHud::Shutdown(void)
 {
 	m_Custom.Shutdown();
-	Discord::GetDiscord()->DiscordExit();
+	MediaPlayer.StopMedia();
 
 	delete [] m_rghSprites;
 	delete [] m_rgrcRects;

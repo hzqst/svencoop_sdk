@@ -169,8 +169,6 @@ static void TestGait()
 
 extern "C" void TestClientStudio()
 {
-	// HUD shutdown initializes the Discord client when the test module unloads.
-	gEngfuncs.pfnRandomLong = [](int32 low, int32) { return low; };
 	gEngfuncs.pfnGetCvarFloat = [](const char *) { return 0.0f; };
 	TestGroups();
 	TestBones();

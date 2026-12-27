@@ -18,6 +18,8 @@
 #include "gamerules.h"
 #include "squeakgrenade.h"
 #include "squadtalkmonster.h"
+#include "CMap.h"
+#include "WorldModels.h"
 #include "item_inventory.h"
 #include "saverestore.h"
 #include "CBasePickupObject.h"
@@ -70,6 +72,7 @@ extern "C" void nihilanth_energy_ball( entvars_t * );
 extern "C" void scripted_sequence( entvars_t * );
 extern "C" void aiscripted_sequence( entvars_t * );
 extern "C" void monster_furniture( entvars_t * );
+extern "C" void infodecal( entvars_t * );
 
 static edict_t *nextEntity;
 static int alerts;
@@ -1116,6 +1119,61 @@ static void TestScriptEntities()
 	assert( DONT_BLEED == prop->BloodColor() );
 }
 
+static void TestWorldModels()
+{
+	CWorld world{};
+	entvars_t vars{};
+	world.pev = &vars;
+	CMap *map = CMap::CreateInstance();
+	KeyValueData key{};
+	key.szKeyName = (char *) "forcepmodels";
+	key.szValue = (char *) "barney;gina";
+	world.KeyValue( &key );
+	assert( key.fHandled );
+	map->Initialize();
+	assert( 2 == map->m_uiForcedPlayerModels );
+	assert( !std::strcmp( "barney", map->GetForcedPlayerModel( 0 ) ) );
+	assert( !std::strcmp( "gina", map->GetForcedPlayerModel( 1 ) ) );
+	CMap::DestroyInstance();
+
+	StandardWeaponModels &weapon = g_pStandardWeaponModels[1];
+	const auto original = weapon;
+	weapon = { "models/v_test.mdl", "models/w_test.mdl", "models/p_test.mdl" };
+	models.clear();
+	world.PrecacheStandardWeaponModels();
+	const auto view = std::find( models.begin(), models.end(), weapon.view );
+	const auto player = std::find( models.begin(), models.end(), weapon.player );
+	const auto dropped = std::find( models.begin(), models.end(), weapon.world );
+	assert( view < player && player < dropped && dropped != models.end() );
+	weapon = original;
+}
+
+static void TestTriggeredDecal()
+{
+	auto savedEngine = g_engfuncs;
+	TestEdict ed, surface;
+	infodecal( &ed.v );
+	auto decal = CBaseEntity::Instance( &ed );
+	ed.v.targetname = MAKE_STRING( "decal" );
+	ed.v.skin = 3;
+	decal->Spawn();
+	surface.v.modelindex = 48000;
+	static edict_t *hit;
+	hit = &surface;
+	g_engfuncs.pfnTraceLine = []( const float *, const float *, int, edict_t *, TraceResult *tr ) {
+		*tr = {};
+		tr->pHit = hit;
+	};
+	g_engfuncs.pfnIndexOfEdict = []( const edict_t * ) { return 40000; };
+	static std::vector<int> fields;
+	fields.clear();
+	g_engfuncs.pfnWriteShort = []( int value ) { fields.push_back( value ); };
+	decal->Use( nullptr, nullptr, USE_ON, 0 );
+	assert( ( std::vector<int>{ 3, SHRT_MAX, SHRT_MAX } == fields ) );
+	hit = nullptr;
+	g_engfuncs = savedEngine;
+}
+
 int main()
 {
 	globalvars_t globals{};
@@ -1188,5 +1246,7 @@ int main()
 	engine->Initialize();
 	TestScriptExit();
 	TestScriptEntities();
+	TestWorldModels();
+	TestTriggeredDecal();
 	g_pGameRules = nullptr;
 }

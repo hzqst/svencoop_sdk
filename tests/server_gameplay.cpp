@@ -75,6 +75,9 @@ extern "C" void scripted_sequence( entvars_t * );
 extern "C" void aiscripted_sequence( entvars_t * );
 extern "C" void monster_furniture( entvars_t * );
 extern "C" void infodecal( entvars_t * );
+extern "C" void monster_human_grunt_ally( entvars_t * );
+extern "C" void monster_human_medic_ally( entvars_t * );
+extern "C" void monster_male_assassin( entvars_t * );
 
 static edict_t *nextEntity;
 static int alerts;
@@ -1201,6 +1204,126 @@ static void TestTriggeredDecal()
 	g_engfuncs = savedEngine;
 }
 
+static void TestVariantSave( void (*create)( entvars_t * ), int weapons, int clip )
+{
+	TestEdict sourceEd, targetEd;
+	create( &sourceEd.v );
+	create( &targetEd.v );
+	auto source = CBaseEntity::Instance( &sourceEd )->MyMonsterPointer();
+	auto target = CBaseEntity::Instance( &targetEd )->MyMonsterPointer();
+	sourceEd.v.weapons = weapons;
+	sourceEd.v.health = 100;
+	source->Spawn();
+	assert( clip == source->m_cAmmoLoaded );
+	source->m_cAmmoLoaded = 1;
+	// The test engine has no exported callback name table.
+	source->m_pfnThink = nullptr;
+	source->m_pfnUse = nullptr;
+	source->m_pfnTouch = nullptr;
+
+	char buffer[16384]{};
+	char *tokens[512]{};
+	ENTITYTABLE entry{};
+	SAVERESTOREDATA data{};
+	data.pCurrentData = data.pBaseData = buffer;
+	data.bufferSize = sizeof( buffer );
+	data.pTokens = tokens;
+	data.tokenCount = ARRAYSIZE( tokens );
+	data.pTable = &entry;
+	data.tableCount = 1;
+	CSave save( &data );
+	assert( source->Save( save ) );
+	entry.size = data.size;
+	data.size = 0;
+	data.pCurrentData = buffer;
+	CRestore restore( &data );
+	assert( target->Restore( restore ) );
+	assert( entry.size == data.size );
+	assert( 1 == target->m_cAmmoLoaded );
+
+	// Reload uses the variant's saved clip size, independent of the base ammo field.
+	constexpr int HGRUNT_AE_RELOAD = 2;
+	MonsterEvent_t event{};
+	event.event = HGRUNT_AE_RELOAD;
+	target->HandleAnimEvent( &event );
+	assert( clip == target->m_cAmmoLoaded );
+}
+
+static void TestGruntVariants()
+{
+	auto savedEngine = g_engfuncs;
+	const float start = gpGlobals->time;
+	gpGlobals->time = 10;
+	g_engfuncs.pfnPEntityOfEntIndex = []( int ) -> edict_t * { return nullptr; };
+	g_engfuncs.pfnTraceLine = []( const float *, const float *end, int, edict_t *, TraceResult *trace ) {
+		*trace = {};
+		trace->flFraction = 1;
+		trace->vecEndPos = Vector( end );
+	};
+	TestEdict ed, enemy, medicEd;
+	monster_human_grunt_ally( &ed.v );
+	auto grunt = static_cast<CSquadTalkMonster *>( CBaseEntity::Instance( &ed ) );
+	ed.v.health = 100;
+	constexpr int rifle = 1, shotgun = 8;
+	ed.v.weapons = rifle | shotgun;
+	KeyValueData head{};
+	head.szKeyName = (char *) "head";
+	head.szValue = (char *) "2";
+	grunt->KeyValue( &head );
+	grunt->Spawn();
+	assert( 30 == grunt->m_cAmmoLoaded );
+	assert( 87 == grunt->GetVoicePitch() );
+	grunt->m_hEnemy = GetClassPtr( (CBaseEntity *)&enemy.v );
+	enemy.v.origin.x = 500;
+	grunt->SetGaitActivity( ACT_RUN );
+	assert( grunt->CheckRangeAttack1( 1, 500 ) );
+	assert( 73 == ed.v.view_ofs.z && 60 == grunt->GetGunPosition().z );
+
+	ed.v.weapons = shotgun;
+	ed.v.movetype = MOVETYPE_STEP;
+	g_engfuncs.pfnRandomFloat = []( float low, float high ) { return ( low + high ) * 0.5f; };
+	constexpr int HGRUNT_AE_BURST1 = 4;
+	MonsterEvent_t event{};
+	event.event = HGRUNT_AE_BURST1;
+	grunt->HandleAnimEvent( &event );
+	assert( 29 == grunt->m_cAmmoLoaded );
+	assert( 10.25f == grunt->m_flAutomaticAttackTime );
+
+	monster_human_medic_ally( &medicEd.v );
+	auto medic = static_cast<CSquadTalkMonster *>( CBaseEntity::Instance( &medicEd ) );
+	medicEd.v.health = 100;
+	medic->Spawn();
+	assert( gpGlobals->time == medic->m_flHealGiveUpTime );
+	assert( 17 == medic->m_cAmmoLoaded );
+
+	TestEdict assassinEd, weapon;
+	monster_male_assassin( &assassinEd.v );
+	auto assassin = CBaseEntity::Instance( &assassinEd )->MyMonsterPointer();
+	constexpr int sniper = 8, HGRUNT_AE_DROP_GUN = 11;
+	assassinEd.v.weapons = sniper;
+	assassinEd.v.health = 100;
+	assassin->Spawn();
+	assert( !assassin->CheckRangeAttack1( 1, 500 ) );
+	// The throw depends on attachment motion since death, independent of map coordinates.
+	static float gunX;
+	gunX = 1000;
+	g_engfuncs.pfnGetAttachment = []( const edict_t *, int, float *origin, float *angles ) {
+		std::fill_n( angles, 3, 0.0f );
+		Vector( gunX, 0, 55 ).CopyToArray( origin );
+	};
+	assassin->SetActivity( ACT_DIESIMPLE );
+	gunX += 10;
+	struct Pickup : CBasePlayerAmmo { void Spawn() override {} };
+	GetClassPtr( (Pickup *)&weapon.v );
+	weapon.ExpectCreation( "weapon_sniperrifle" );
+	event.event = HGRUNT_AE_DROP_GUN;
+	assassin->HandleAnimEvent( &event );
+	assert( Vector( 100, 0, 0 ) == weapon.v.velocity );
+
+	gpGlobals->time = start;
+	g_engfuncs = savedEngine;
+}
+
 int main()
 {
 	globalvars_t globals{};
@@ -1276,5 +1399,14 @@ int main()
 	TestScriptEntities();
 	TestWorldModels();
 	TestTriggeredDecal();
+	engine->m_bSoundListGenerated = true;
+	TestVariantSave( monster_human_grunt_ally, 8, 8 );
+	TestVariantSave( monster_human_medic_ally, 1, 7 );
+	TestVariantSave( monster_male_assassin, 8, 5 );
+	TestGruntVariants();
+	engine->Initialize();
+	TestModels( monster_human_grunt_ally, "models/hgrunt_opforf.mdl" );
+	TestModels( monster_human_medic_ally, "models/hgrunt_medicf.mdl" );
+	TestModels( monster_male_assassin, "models/massn.mdl" );
 	g_pGameRules = nullptr;
 }

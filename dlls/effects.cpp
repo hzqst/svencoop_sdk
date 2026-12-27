@@ -121,7 +121,7 @@ void CBubbling::Spawn( void )
 
 void CBubbling::Precache( void )
 {
-	m_bubbleModel = PRECACHE_MODEL("sprites/bubble.spr");			// Precache bubble sprite
+	m_bubbleModel = PrecacheModel_Intercept( this, "sprites/bubble.spr" );			// Precache bubble sprite
 }
 
 
@@ -370,8 +370,6 @@ void CBeam::EntsInit( int startIndex, int endIndex )
 	SetType( BEAM_ENTS );
 	SetStartEntity( startIndex );
 	SetEndEntity( endIndex );
-	SetStartAttachment( 0 );
-	SetEndAttachment( 0 );
 	RelinkBeam();
 }
 
@@ -488,8 +486,6 @@ public:
 	bool    m_active;
 	int		m_iszStartEntity;
 	int		m_iszEndEntity;
-	EHANDLE	m_hStrikeActivator;
-	EHANDLE	m_hStrikeCaller;
 	float	m_life;
 	int		m_boltWidth;
 	int		m_noiseAmplitude;
@@ -540,8 +536,9 @@ TYPEDESCRIPTION	CLightning::m_SaveData[] =
 	DEFINE_FIELD( CLightning, m_iszSpriteName, FIELD_STRING ),
 	DEFINE_FIELD( CLightning, m_frameStart, FIELD_INTEGER ),
 	DEFINE_FIELD( CLightning, m_radius, FIELD_FLOAT ),
-	DEFINE_FIELD( CLightning, m_hStrikeActivator, FIELD_EHANDLE ),
-	DEFINE_FIELD( CLightning, m_hStrikeCaller, FIELD_EHANDLE ),
+	// Keep the field names used by existing saves for delayed strikes.
+	{ FIELD_EHANDLE, "m_hStrikeActivator", offsetof( CLightning, m_hActivator ), 1, 0 },
+	{ FIELD_EHANDLE, "m_hStrikeCaller", offsetof( CLightning, m_hCaller ), 1, 0 },
 };
 
 IMPLEMENT_SAVERESTORE( CLightning, CBeam );
@@ -598,7 +595,7 @@ void CLightning::Spawn( void )
 
 void CLightning::Precache( void )
 {
-	m_spriteTexture = PRECACHE_MODEL( (char *)STRING(m_iszSpriteName) );
+	m_spriteTexture = PrecacheModel_Intercept( this, STRING(m_iszSpriteName) );
 	CBeam::Precache();
 }
 
@@ -674,9 +671,10 @@ void CLightning::KeyValue( KeyValueData *pkvd )
 
 void CLightning::ToggleUse( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
 {
-	if ( !ShouldToggle( useType, m_active ) )
-		return;
-	if ( m_active )
+	m_hActivator = pActivator;
+	m_hCaller = pCaller;
+
+	if ( m_active || useType == USE_OFF )
 	{
 		m_active = 0;
 		pev->effects |= EF_NODRAW;
@@ -701,8 +699,8 @@ void CLightning::StrikeUse( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_T
 	if ( !ShouldToggle( useType, m_active ) )
 		return;
 
-	m_hStrikeActivator = pActivator;
-	m_hStrikeCaller = pCaller;
+	m_hActivator = pActivator;
+	m_hCaller = pCaller;
 
 	if ( m_active )
 	{
@@ -734,11 +732,11 @@ int IsPointEntity( CBaseEntity *pEnt )
 
 CBaseEntity *CLightning::StrikeTarget( int iszName )
 {
-	if ( FStrEq( STRING( iszName ), "!activator" ) && m_hStrikeActivator != NULL )
-		return m_hStrikeActivator;
+	if ( FStrEq( STRING( iszName ), "!activator" ) && m_hActivator != NULL && !FNullEnt( m_hActivator->pev ) )
+		return m_hActivator;
 
-	if ( FStrEq( STRING( iszName ), "!caller" ) && m_hStrikeCaller != NULL )
-		return m_hStrikeCaller;
+	if ( FStrEq( STRING( iszName ), "!caller" ) && m_hCaller != NULL && !FNullEnt( m_hCaller->pev ) )
+		return m_hCaller;
 
 	return RandomTargetname( STRING( iszName ) );
 }
@@ -776,15 +774,6 @@ void CLightning::StrikeThink( void )
 
 	if ( pStart != NULL && pEnd != NULL )
 	{
-		if ( IsPointEntity( pStart ) || IsPointEntity( pEnd ) )
-		{
-			if ( pev->spawnflags & SF_BEAM_RING)
-			{
-				// don't work
-				return;
-			}
-		}
-
 		MESSAGE_BEGIN( MSG_BROADCAST, SVC_TEMPENTITY );
 			if ( IsPointEntity( pStart ) || IsPointEntity( pEnd ) )
 			{
@@ -858,7 +847,12 @@ void CBeam::BeamDamage( TraceResult *ptr )
 		if ( pHit )
 		{
 			ClearMultiDamage();
-			pHit->TraceAttack( pev, pev->dmg * (gpGlobals->time - pev->dmgtime), (ptr->vecEndPos - pev->origin).Normalize(), ptr, DMG_ENERGYBEAM );
+			if ( pev->dmg != 0 )
+			{
+				entvars_t *pevAttacker = pev->owner ? VARS( pev->owner ) : pev;
+
+				pHit->TraceAttack( pevAttacker, pev->dmg * (gpGlobals->time - pev->dmgtime), (ptr->vecEndPos - pev->origin).Normalize(), ptr, DMG_ENERGYBEAM );
+			}
 			ApplyMultiDamage( pev, pev );
 			if ( pev->spawnflags & SF_BEAM_DECALS )
 			{
@@ -1600,11 +1594,11 @@ void CGibShooter :: Precache ( void )
 {
 	if ( g_Language == LANGUAGE_GERMAN )
 	{
-		m_iGibModelIndex = PRECACHE_MODEL ("models/germanygibs.mdl");
+		m_iGibModelIndex = PrecacheModel_Intercept( this, "models/germanygibs.mdl" );
 	}
 	else
 	{
-		m_iGibModelIndex = PRECACHE_MODEL ("models/hgibs.mdl");
+		m_iGibModelIndex = PrecacheModel_Intercept( this, "models/hgibs.mdl" );
 	}
 }
 
@@ -1702,7 +1696,7 @@ void CGibShooter :: ShootThink ( void )
 	
 	if ( pGib )
 	{
-		pGib->pev->origin = pev->origin;
+		UTIL_SetOrigin( pGib->pev, pev->origin );
 		pGib->pev->velocity = vecShootDir * m_flGibVelocity;
 	
 		pGib->pev->avelocity.x = RANDOM_FLOAT ( 100, 200 );
@@ -1790,7 +1784,7 @@ void CEnvShooter :: KeyValue( KeyValueData *pkvd )
 
 void CEnvShooter :: Precache ( void )
 {
-	m_iGibModelIndex = PRECACHE_MODEL( (char *)STRING(pev->model) );
+	m_iGibModelIndex = PrecacheModel_Intercept( this, STRING(pev->model) );
 	CBreakable::MaterialSoundPrecache( (Materials)m_iGibMaterial );
 }
 
@@ -1834,7 +1828,7 @@ public:
 
 	int		m_iLoop;
 	int		m_iBeam;
-	CBeam	*m_pBeam[24];
+	EHANDLE	m_hBeam[24];
 	float	m_flBeamTime[24];
 	float	m_flStartTime;
 };
@@ -1849,7 +1843,7 @@ void CTestEffect::Spawn( void )
 
 void CTestEffect::Precache( void )
 {
-	PRECACHE_MODEL( "sprites/lgtning.spr" );
+	PrecacheModel_Intercept( this, "sprites/lgtning.spr" );
 }
 
 void CTestEffect::TestThink( void )
@@ -1875,7 +1869,7 @@ void CTestEffect::TestThink( void )
 		pbeam->SetScrollRate( 12 );
 		
 		m_flBeamTime[m_iBeam] = gpGlobals->time;
-		m_pBeam[m_iBeam] = pbeam;
+		m_hBeam[m_iBeam] = pbeam;
 		m_iBeam++;
 
 #if 0
@@ -1899,9 +1893,12 @@ void CTestEffect::TestThink( void )
 	{
 		for (i = 0; i < m_iBeam; i++)
 		{
+			CBaseEntity *beam = m_hBeam[i];
+			if ( !beam )
+				continue;
+
 			t = (gpGlobals->time - m_flBeamTime[i]) / ( 3 + m_flStartTime - m_flBeamTime[i]);
-			m_pBeam[i]->SetBrightness( 255 * t );
-			// m_pBeam[i]->SetScrollRate( 20 * t );
+			static_cast<CBeam *>( beam )->SetBrightness( 255 * t );
 		}
 		pev->nextthink = gpGlobals->time + 0.1;
 	}
@@ -1909,7 +1906,8 @@ void CTestEffect::TestThink( void )
 	{
 		for (i = 0; i < m_iBeam; i++)
 		{
-			UTIL_Remove( m_pBeam[i] );
+			UTIL_Remove( m_hBeam[i] );
+			m_hBeam[i] = NULL;
 		}
 		m_flStartTime = gpGlobals->time;
 		m_iBeam = 0;
@@ -1963,6 +1961,10 @@ void CBlood::Spawn( void )
 	pev->movetype		= MOVETYPE_NONE;
 	pev->effects		= 0;
 	pev->frame			= 0;
+
+	if ( !Color() )
+		SetColor( BLOOD_COLOR_RED );
+
 	SetMovedir( pev );
 }
 
@@ -2193,7 +2195,7 @@ void CFade::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType
 	{
 		UTIL_ScreenFadeAll( pev->rendercolor, Duration(), HoldTime(), pev->renderamt, fadeFlags );
 	}
-	SUB_UseTargets( this, USE_TOGGLE, 0 );
+	SUB_UseTargets( pActivator, USE_TOGGLE, 0 );
 }
 
 
@@ -2247,7 +2249,7 @@ void CMessage::Spawn( void )
 void CMessage::Precache( void )
 {
 	if ( pev->noise )
-		PRECACHE_SOUND( (char *)STRING(pev->noise) );
+		PrecacheSound_Intercept( this, STRING(pev->noise) );
 }
 
 void CMessage::KeyValue( KeyValueData *pkvd )
@@ -2296,7 +2298,7 @@ void CMessage::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useT
 	if ( pev->spawnflags & SF_MESSAGE_ONCE )
 		UTIL_Remove( this );
 
-	SUB_UseTargets( this, USE_TOGGLE, 0 );
+	SUB_UseTargets( pActivator, USE_TOGGLE, 0 );
 }
 
 
@@ -2343,7 +2345,7 @@ void CEnvFunnel::KeyValue( KeyValueData *pkvd )
 
 void CEnvFunnel :: Precache ( void )
 {
-	m_iSprite = PRECACHE_MODEL ( m_pszSprite ? m_pszSprite : "sprites/flare6.spr" );
+	m_iSprite = PrecacheModel_Intercept( this, m_pszSprite ? m_pszSprite : "sprites/flare6.spr" );
 }
 
 LINK_ENTITY_TO_CLASS( env_funnel, CEnvFunnel );

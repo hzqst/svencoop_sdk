@@ -21,6 +21,7 @@
 #include "CMap.h"
 #include "WorldModels.h"
 #include "item_inventory.h"
+#include "effects.h"
 #include "saverestore.h"
 #include "CBasePickupObject.h"
 #include "server_sound.h"
@@ -46,6 +47,7 @@ extern "C" void game_counter( entvars_t * );
 extern "C" void game_slot_counter( entvars_t * );
 extern "C" void func_tanklaser( entvars_t * );
 extern "C" void env_laser( entvars_t * );
+extern "C" void env_lightning( entvars_t * );
 extern "C" void item_sodacan( entvars_t * );
 extern "C" void monster_rat( entvars_t * );
 extern "C" void monster_cockroach( entvars_t * );
@@ -160,6 +162,91 @@ static void InitEngine()
 		std::fill_n( angles, 3, 0.0f );
 	};
 	g_engfuncs.pfnMessageEnd = []() {};
+}
+
+static void TestLightningSave( bool legacy )
+{
+	TestEdict sourceEd, targetEd, activatorEd, callerEd;
+	env_lightning( &sourceEd.v );
+	env_lightning( &targetEd.v );
+	auto source = static_cast<CBeam *>( CBaseEntity::Instance( &sourceEd ) );
+	auto target = static_cast<CBeam *>( CBaseEntity::Instance( &targetEd ) );
+	auto activator = GetClassPtr( (CBaseEntity *)&activatorEd.v );
+	auto caller = GetClassPtr( (CBaseEntity *)&callerEd.v );
+
+	char buffer[16384] = {};
+	char *tokens[512] = {};
+	ENTITYTABLE entries[3] = {};
+	entries[0].pent = &sourceEd;
+	entries[1].pent = &activatorEd;
+	entries[2].pent = &callerEd;
+	SAVERESTOREDATA data = {};
+	data.pCurrentData = data.pBaseData = buffer;
+	data.bufferSize = sizeof( buffer );
+	data.pTokens = tokens;
+	data.tokenCount = ARRAYSIZE( tokens );
+	data.pTable = entries;
+	data.tableCount = ARRAYSIZE( entries );
+	for ( int i = 0; i < data.tableCount; ++i )
+		entries[i].id = i;
+
+	CSave save( &data );
+	if ( legacy )
+	{
+		struct StrikeTargets
+		{
+			EHANDLE m_hStrikeActivator;
+			EHANDLE m_hStrikeCaller;
+		} old;
+		old.m_hStrikeActivator = activator;
+		old.m_hStrikeCaller = caller;
+		TYPEDESCRIPTION fields[] = {
+			DEFINE_FIELD( StrikeTargets, m_hStrikeActivator, FIELD_EHANDLE ),
+			DEFINE_FIELD( StrikeTargets, m_hStrikeCaller, FIELD_EHANDLE ),
+		};
+		assert( source->CBaseEntity::Save( save ) );
+		assert( save.WriteFields( "CLightning", &old, fields, ARRAYSIZE( fields ) ) );
+	}
+	else
+	{
+		source->m_hActivator = activator;
+		source->m_hCaller = caller;
+		assert( source->Save( save ) );
+	}
+
+	entries[0].size = data.size;
+	data.size = 0;
+	data.pCurrentData = buffer;
+	CRestore restore( &data );
+	assert( target->Restore( restore ) );
+	assert( entries[0].size == data.size );
+	assert( activator == target->m_hActivator );
+	assert( caller == target->m_hCaller );
+}
+
+static void TestBeamDamage()
+{
+	struct Target : CBaseEntity
+	{
+		entvars_t *attacker = nullptr;
+		void TraceAttack( entvars_t *from, float, Vector, TraceResult *, int ) override { attacker = from; }
+	};
+
+	TestEdict beamEd, owner, hit;
+	auto beam = GetClassPtr( (CBeam *)&beamEd.v );
+	auto target = GetClassPtr( (Target *)&hit.v );
+	TraceResult trace{};
+	trace.pHit = &hit;
+	trace.vecEndPos = Vector( 1, 0, 0 );
+	beamEd.v.owner = &owner;
+	beam->BeamDamage( &trace );
+	assert( !target->attacker );
+	beamEd.v.dmg = 5;
+	beam->BeamDamage( &trace );
+	assert( &owner.v == target->attacker );
+	beamEd.v.owner = nullptr;
+	beam->BeamDamage( &trace );
+	assert( &beamEd.v == target->attacker );
 }
 
 static void TestTankLaserSelection()
@@ -1346,6 +1433,9 @@ int main()
 	CHalfLifeRules rules;
 	g_pGameRules = &rules;
 	TestTankLaserSelection();
+	TestLightningSave( true );
+	TestLightningSave( false );
+	TestBeamDamage();
 	TestMapCounters();
 	TestInventoryCallbacks( false );
 	TestInventoryCallbacks( true );

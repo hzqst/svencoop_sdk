@@ -52,6 +52,7 @@ extern "C" void monster_tentacle( entvars_t * );
 extern "C" void monster_tentaclemaw( entvars_t * );
 extern "C" void monster_hwgrunt( entvars_t * );
 extern "C" void monster_human_assassin( entvars_t * );
+extern "C" void monster_human_grunt( entvars_t * );
 
 static edict_t *nextEntity;
 static int alerts;
@@ -667,6 +668,22 @@ static void TestAssassinJump()
 	g_engfuncs = savedEngine;
 }
 
+static void TestGruntMovementTask()
+{
+	TestEdict ed;
+	monster_human_grunt( &ed.v );
+	CBaseMonster *grunt = CBaseEntity::Instance( &ed )->MyMonsterPointer();
+	grunt->m_movementGoal = MOVEGOAL_NONE;
+	grunt->m_iRouteIndex = 3;
+	grunt->m_moveradius = 64;
+	grunt->Remember( bits_MEMORY_MOVE_FAILED );
+	Task_t task = { TASK_WAIT_FOR_MOVEMENT_AP, 0 };
+	grunt->RunTask( &task );
+	assert( grunt->TaskIsComplete() );
+	assert( 0 == grunt->m_iRouteIndex && 0 == grunt->m_moveradius );
+	assert( !grunt->HasMemory( bits_MEMORY_MOVE_FAILED ) );
+}
+
 int main()
 {
 	globalvars_t globals{};
@@ -713,5 +730,7 @@ int main()
 	TestMinigunDrop();
 	TestAssassinJump();
 	TestModels( monster_human_assassin, "models/hassassin.mdl" );
+	TestGruntMovementTask();
+	TestModels( monster_human_grunt, "models/hgrunt.mdl" );
 	g_pGameRules = nullptr;
 }

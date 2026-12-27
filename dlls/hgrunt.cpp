@@ -138,6 +138,7 @@ public:
 	void Spawn( void );
 	void Precache( void );
 	void SetupFriendly( void );
+	const char *DefaultModel( void );
 	void SetYawSpeed ( void );
 	int  Classify ( void );
 	int ObjectCaps( void );
@@ -756,16 +757,17 @@ int	CHGrunt :: Classify ( void )
 	return GetClassification( CLASS_HUMAN_MILITARY );
 }
 
+const char *CHGrunt::DefaultModel( void )
+{
+	if ( CClassicMode::GetInstance()->IsEnabled() )
+		return "models/hlclassic/hgrunt.mdl";
+
+	return IsPlayerAlly() ? "models/hgruntf.mdl" : "models/hgrunt.mdl";
+}
+
 void CHGrunt::SetupFriendly( void )
 {
-	const char *model;
-
-	if ( CClassicMode::GetInstance()->IsEnabled() )
-		model = "models/hlclassic/hgrunt.mdl";
-	else
-		model = IsPlayerAlly() ? "models/hgruntf.mdl" : "models/hgrunt.mdl";
-
-	UTIL_SetModel( this, model );
+	SetModel_Intercept( edict(), DefaultModel() );
 	UTIL_SetSize( pev, VEC_HUMAN_HULL_MIN, VEC_HUMAN_HULL_MAX );
 	pev->solid = SOLID_SLIDEBOX;
 	pev->movetype = MOVETYPE_STEP;
@@ -1192,17 +1194,8 @@ void CHGrunt :: Precache( void )
 {
 	CBaseMonster::Precache();
 
-	if ( !pev->model )
-	{
-		const char *model;
-
-		if ( CClassicMode::GetInstance()->IsEnabled() )
-			model = "models/hlclassic/hgrunt.mdl";
-		else
-			model = IsPlayerAlly() ? "models/hgruntf.mdl" : "models/hgrunt.mdl";
-
-		UTIL_PrecacheModel( this, model );
-	}
+	if ( NeedsDefaultModelAfterReplacement( pev ) )
+		PrecacheModel_Intercept( this, DefaultModel() );
 
 	PrecacheSound_Intercept( this, "hgrunt/yessir.wav" );
 	PrecacheSound_Intercept( this, "hlclassic/hgrunt/gr_mgun1.wav" );
@@ -1237,8 +1230,8 @@ void CHGrunt :: Precache( void )
 
 	bool classic = CClassicMode::GetInstance()->IsEnabled();
 
-	m_iBrassShell = UTIL_PrecacheModel( this, classic ? "models/hlclassic/shell.mdl" : "models/shell.mdl");// brass shell
-	m_iShotgunShell = UTIL_PrecacheModel( this, classic ? "models/hlclassic/shotgunshell.mdl" : "models/shotgunshell.mdl");
+	m_iBrassShell = PrecacheModel_Intercept( this, classic ? "models/hlclassic/shell.mdl" : "models/shell.mdl" );// brass shell
+	m_iShotgunShell = PrecacheModel_Intercept( this, classic ? "models/hlclassic/shotgunshell.mdl" : "models/shotgunshell.mdl" );
 }
 
 //=========================================================
@@ -1410,7 +1403,7 @@ void CHGrunt :: RunTask ( Task_t *pTask )
 			if ( m_movementGoal == MOVEGOAL_NONE )
 			{
 				TaskComplete();
-				Stop();
+				RouteClear();
 			}
 
 			if ( !( pev->weapons & HGRUNT_RPG ) || !HasConditions( bits_COND_CAN_MELEE_ATTACK1 ) || HasConditions( bits_COND_CAN_RANGE_ATTACK1 ) )
@@ -1418,7 +1411,7 @@ void CHGrunt :: RunTask ( Task_t *pTask )
 				if ( m_hEnemy != NULL && NoFriendlyFire() && HasConditions( bits_COND_CAN_ATTACK ) )
 				{
 					TaskComplete();
-					Stop();
+					RouteClear();
 				}
 			}
 			break;
@@ -2906,8 +2899,6 @@ void CHGruntRepel::Spawn( void )
 
 void CHGruntRepel::Precache( void )
 {
-	CBaseEntity::Precache();
-
 	HumanGruntRepelPrecache( this, "monster_human_grunt",
 	                         IsPlayerAlly() ? "models/hgruntf.mdl" : "models/hgrunt.mdl", false, m_iSpriteTexture );
 }

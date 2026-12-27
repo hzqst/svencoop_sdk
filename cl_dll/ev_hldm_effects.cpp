@@ -142,7 +142,7 @@ void EV_TE_GibHitCallback(TEMPENTITY *ent, pmtrace_t *trace)
 
 void EV_TE_StickyGibHitCallback(TEMPENTITY *ent, pmtrace_t *trace)
 {
-	float speed = ent->entity.baseline.origin.Length();
+	float speed = floorf(ent->entity.baseline.origin.Length());
 
 	if (speed < 100)
 		speed = 100;

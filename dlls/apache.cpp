@@ -265,21 +265,20 @@ void CApache::Look( int iDistance )
 	SetConditions( iSighted );
 }
 
+static const char *DefaultApacheModel( entvars_t *pev )
+{
+	if ( FClassnameIs( pev, "monster_blkop_apache" ) )
+		return "models/blkop_apache.mdl";
+
+	return CClassicMode::GetInstance()->IsEnabled() ? "models/hlclassic/apache.mdl" : "models/apache.mdl";
+}
+
 void CApache :: Spawn( void )
 {
 	Precache( );
 
 	if ( !SetupModel() )
-	{
-		const char *model = "models/apache.mdl";
-
-		if ( FClassnameIs( pev, "monster_blkop_apache" ) )
-			model = "models/blkop_apache.mdl";
-		else if ( CClassicMode::GetInstance()->IsEnabled() )
-			model = "models/hlclassic/apache.mdl";
-
-		UTIL_SetModel( this, model );
-	}
+		SetModel_Intercept( edict(), DefaultApacheModel( pev ) );
 
 	if ( pev->scale <= 0.0f )
 		pev->scale = 1.0f;
@@ -287,8 +286,6 @@ void CApache :: Spawn( void )
 	// motor
 	pev->movetype = MOVETYPE_FLY;
 	pev->solid = SOLID_BBOX;
-	UTIL_SetSize( pev, Vector( -32, -32, -64 ), Vector( 32, 32, 0 ) );
-	UTIL_SetOrigin( pev, pev->origin );
 
 	pev->flags |= FL_MONSTER;
 	pev->takedamage		= DAMAGE_AIM;
@@ -305,6 +302,9 @@ void CApache :: Spawn( void )
 	pev->sequence = 0;
 	ResetSequenceInfo( );
 	pev->frame = RANDOM_LONG(0, 0xFF);
+
+	UTIL_SetSize( pev, Vector( -32, -32, -64 ), Vector( 32, 32, 0 ) );
+	UTIL_SetOrigin( pev, pev->origin );
 
 	InitBoneControllers();
 
@@ -330,17 +330,8 @@ void CApache::Precache( void )
 {
 	CBaseEntity::Precache();
 
-	if ( FStringNull( pev->model ) )
-	{
-		const char *model = "models/apache.mdl";
-
-		if ( CClassicMode::GetInstance()->IsEnabled() )
-			model = "models/hlclassic/apache.mdl";
-		else if ( FClassnameIs( pev, "monster_blkop_apache" ) )
-			model = "models/blkop_apache.mdl";
-
-		UTIL_PrecacheModel( this, model );
-	}
+	if ( NeedsDefaultModelAfterReplacement( pev ) )
+		PrecacheModel_Intercept( this, DefaultApacheModel( pev ) );
 
 	PrecacheSound_Intercept( this, "apache/ap_rotor2.wav" );
 
@@ -348,12 +339,12 @@ void CApache::Precache( void )
 
 	PrecacheSound_Intercept( this, "turret/tu_fire1.wav" );
 
-	UTIL_PrecacheModel( this, "sprites/lgtning.spr");
+	PrecacheModel_Intercept( this, "sprites/lgtning.spr" );
 
-	m_iSpriteTexture = UTIL_PrecacheModel( this, "sprites/white.spr" );
+	m_iSpriteTexture = PrecacheModel_Intercept( this, "sprites/white.spr" );
 
-	m_iExplode	= UTIL_PrecacheModel( this, "sprites/fexplo.spr" );
-	m_iBodyGibs = UTIL_PrecacheModel( this, "models/metalplategibs_green.mdl" );
+	m_iExplode	= PrecacheModel_Intercept( this, "sprites/fexplo.spr" );
+	m_iBodyGibs = PrecacheModel_Intercept( this, "models/metalplategibs_green.mdl" );
 
 	UTIL_PrecacheOther( "hvr_rocket" );
 }
@@ -644,12 +635,16 @@ void CApache::FlyTouch( CBaseEntity *pOther )
 void CApache::CrashTouch( CBaseEntity *pOther )
 {
 	// only crash if we hit something solid
-	if ( pOther->pev->solid == SOLID_BSP) 
+	if ( ( pOther->pev->flags & ( FL_CLIENT | FL_MONSTER ) ) || pOther->pev->solid == SOLID_BSP )
 	{
 		SetTouch( NULL );
 		m_flNextRocket = gpGlobals->time;
 		pev->nextthink = gpGlobals->time;
 	}
+
+	// Come to rest upright or on its back.
+	pev->angles.x = pev->angles.x >= 90 ? 180 : 0;
+	pev->angles.z = pev->angles.z >= 90 ? 180 : 0;
 }
 
 
@@ -1233,9 +1228,9 @@ void CApacheHVR :: Spawn( void )
 
 void CApacheHVR :: Precache( void )
 {
-	PRECACHE_MODEL("models/HVR.mdl");
-	m_iTrail = PRECACHE_MODEL("sprites/smoke.spr");
-	PRECACHE_SOUND ("weapons/rocket1.wav");
+	PrecacheModel_Intercept( this, "models/HVR.mdl" );
+	m_iTrail = PrecacheModel_Intercept( this, "sprites/smoke.spr" );
+	PrecacheSound_Intercept( this, "weapons/rocket1.wav" );
 }
 
 
@@ -1272,13 +1267,6 @@ void CApacheHVR :: IgniteThink( void  )
 
 void CApacheHVR :: AccelerateThink( void  )
 {
-	// check world boundaries
-	if (pev->origin.x < -4096 || pev->origin.x > 4096 || pev->origin.y < -4096 || pev->origin.y > 4096 || pev->origin.z < -4096 || pev->origin.z > 4096)
-	{
-		UTIL_Remove( this );
-		return;
-	}
-
 	// accelerate
 	float flSpeed = pev->velocity.Length();
 	if (flSpeed < 1800)

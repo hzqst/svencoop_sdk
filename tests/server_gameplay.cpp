@@ -39,6 +39,8 @@ extern "C" void monster_bloater( entvars_t * );
 extern "C" void hornet( entvars_t * );
 extern "C" void monster_headcrab( entvars_t * );
 extern "C" void monster_babycrab( entvars_t * );
+extern "C" void monster_apache( entvars_t * );
+extern "C" void hvr_rocket( entvars_t * );
 
 static edict_t *nextEntity;
 static int alerts;
@@ -85,6 +87,11 @@ static void InitEngine()
 		return ed->pvPrivateData;
 	};
 	g_engfuncs.pfnEntOffsetOfPEntity = []( const edict_t *ed ) { return ed ? 1 : 0; };
+	g_engfuncs.pfnPEntityOfEntOffset = []( int offset ) -> edict_t * {
+		static edict_t world{};
+		assert( !offset );
+		return &world;
+	};
 	g_engfuncs.pfnCreateNamedEntity = []( int name ) {
 		edict_t *ed = nextEntity;
 		nextEntity = nullptr;
@@ -101,8 +108,12 @@ static void InitEngine()
 	};
 	g_engfuncs.pfnSetModel = []( edict_t *ed, const char *name ) { ed->v.model = MAKE_STRING( name ); };
 	g_engfuncs.pfnGetModelPtr = []( edict_t * ) -> void * { return nullptr; };
+	g_engfuncs.pfnMakeVectors = []( const float * ) { gpGlobals->v_forward = Vector( 0, 1, 0 ); };
+	g_engfuncs.pfnVecToAngles = []( const float *, float *angles ) { std::fill_n( angles, 3, 0.0f ); };
+	g_engfuncs.pfnIndexOfEdict = []( const edict_t * ) { return 1; };
 	g_engfuncs.pfnMessageBegin = []( int, int, const float *, edict_t * ) { ++messages; };
 	g_engfuncs.pfnWriteByte = []( int ) {};
+	g_engfuncs.pfnWriteShort = []( int ) {};
 	g_engfuncs.pfnMessageEnd = []() {};
 }
 
@@ -149,7 +160,6 @@ static void TestSnarkThrow()
 
 	// A partial trace distinguishes the hit from the full throw distance.
 	static const Vector hit( 100, 242, 300 );
-	g_engfuncs.pfnMakeVectors = []( const float * ) { gpGlobals->v_forward = Vector( 0, 1, 0 ); };
 	g_engfuncs.pfnTraceLine = []( const float *, const float *, int, edict_t *, TraceResult *trace ) {
 		*trace = {};
 		trace->flFraction = 0.5f;
@@ -339,7 +349,7 @@ static void TestRemovedDrop()
 	assert( !monster->DropItem( "removed_item", g_vecZero, g_vecZero ) );
 }
 
-static void TestModels( void (*create)( entvars_t * ), const char *fallback )
+static void TestModels( void (*create)( entvars_t * ), const char *fallback, const char *childClass = nullptr )
 {
 	auto engine = CServer_SoundEngine::GetSoundEngine();
 	engine->m_bSoundListGenerated = true;
@@ -349,7 +359,9 @@ static void TestModels( void (*create)( entvars_t * ), const char *fallback )
 	for ( const char *input : inputs )
 	{
 		models.clear();
-		TestEdict ed;
+		TestEdict ed, child;
+		if ( childClass )
+			child.ExpectCreation( childClass );
 		create( &ed.v );
 		ed.v.model = input ? MAKE_STRING( input ) : 0;
 		CBaseEntity *entity = CBaseEntity::Instance( &ed );
@@ -360,6 +372,43 @@ static void TestModels( void (*create)( entvars_t * ), const char *fallback )
 			assert( std::find( models.begin(), models.end(), fallback ) == models.end() );
 		assert( !std::strcmp( expected, STRING( ed.v.model ) ) );
 	}
+	engine->Initialize();
+}
+
+static void TestApacheCrash()
+{
+	for ( int flags : { 0, FL_CLIENT, FL_MONSTER } )
+	{
+		TestEdict aircraft, obstacle;
+		monster_apache( &aircraft.v );
+		CBaseEntity *apache = CBaseEntity::Instance( &aircraft );
+		CBaseEntity *other = GetClassPtr( (CBaseEntity *)&obstacle.v );
+		apache->Killed( nullptr, GIB_NORMAL );
+		aircraft.v.angles = Vector( 89, 45, 90 );
+		apache->Touch( other );
+		assert( aircraft.v.nextthink > gpGlobals->time );
+		assert( Vector( 0, 45, 180 ) == aircraft.v.angles );
+
+		obstacle.v.flags = flags;
+		obstacle.v.solid = flags ? SOLID_SLIDEBOX : SOLID_BSP;
+		apache->Touch( other );
+		assert( gpGlobals->time == aircraft.v.nextthink );
+	}
+}
+
+static void TestHVRRocket()
+{
+	auto engine = CServer_SoundEngine::GetSoundEngine();
+	engine->m_bSoundListGenerated = true;
+	TestEdict rocket;
+	hvr_rocket( &rocket.v );
+	CBaseEntity *entity = CBaseEntity::Instance( &rocket );
+	rocket.v.origin = Vector( 8192, 0, 0 );
+	entity->Spawn();
+	entity->Think(); // Ignite
+	entity->Think(); // Accelerate beyond the old Half-Life world boundary
+	assert( !( rocket.v.flags & FL_KILLME ) );
+	assert( Vector( 0, 200, 0 ) == rocket.v.velocity );
 	engine->Initialize();
 }
 
@@ -389,5 +438,8 @@ int main()
 	TestModels( hornet, "models/hornet.mdl" );
 	TestModels( monster_headcrab, "models/headcrab.mdl" );
 	TestModels( monster_babycrab, "models/baby_headcrab.mdl" );
+	TestApacheCrash();
+	TestHVRRocket();
+	TestModels( monster_apache, "models/apache.mdl", "hvr_rocket" );
 	g_pGameRules = nullptr;
 }

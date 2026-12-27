@@ -111,7 +111,7 @@ void CSniperRifle::PrimaryAttack( void )
 	}
 
 	if ( m_iClip == 1 )
-		PLAYBACK_EVENT_FULL( FEV_NOTHOST, NULL, m_usSniper, 0.0, (float *)&g_vecZero, (float *)&g_vecZero, 0.0, 0.0, 1, 0, 0, m_fInZoom );
+		PLAYBACK_EVENT_FULL( FEV_NOTHOST, m_hPlayer->edict(), m_usSniper, 0.0, (float *)&g_vecZero, (float *)&g_vecZero, 0.0, 0.0, 1, 0, 0, m_fInZoom );
 	else
 		PLAYBACK_EVENT_FULL( FEV_NOTHOST, m_hPlayer->edict(), m_usSniper, 0.0, (float *)&g_vecZero, (float *)&g_vecZero, 0.0, 0.0, 0, 0, 0, m_fInZoom );
 

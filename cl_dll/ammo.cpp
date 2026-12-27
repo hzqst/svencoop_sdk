@@ -20,6 +20,7 @@
 
 #include "hud.h"
 #include "cl_util.h"
+#include "com_weapons.h"
 #include "parsemsg.h"
 #include "pm_shared.h"
 #include "weaponinfo.h"
@@ -430,6 +431,11 @@ HSPRITE* WeaponsResource :: GetAmmoPicFromWeapon( int iAmmoId, wrect_t& rect )
 
 // Menu Selection Code
 
+bool HUD_IsWeaponSelectionBlocked( void )
+{
+	return ( gHUD.m_iHideHUDDisplay & ( HIDEHUD_WEAPONS | HIDEHUD_WEAPON_SELECT ) ) != 0;
+}
+
 void WeaponsResource :: SelectSlot( int iSlot, int fAdvance, int iDirection )
 {
 	if ( gHUD.m_Menu.m_fMenuDisplayed && (fAdvance == FALSE) && (iDirection == 1) )	
@@ -444,7 +450,7 @@ void WeaponsResource :: SelectSlot( int iSlot, int fAdvance, int iDirection )
 	if ( gHUD.m_iHideHUDDisplay & HIDEHUD_WEAPON_SELECT )
 		gEngfuncs.Con_NPrintf(1, "You must drop this weapon before selecting another weapon.\n\n");
 
-	if ( gHUD.m_iHideHUDDisplay & ( HIDEHUD_WEAPONS | HIDEHUD_WEAPON_SELECT ) )
+	if ( HUD_IsWeaponSelectionBlocked() )
 		return;
 
 	if (!(gHUD.m_iWeaponBits & (1<<(WEAPON_SUIT)) ))
@@ -801,7 +807,7 @@ void CHudAmmo::UserCmd_NextWeapon(void)
 	if ( gHUD.m_iHideHUDDisplay & HIDEHUD_WEAPON_SELECT )
 		gEngfuncs.Con_NPrintf(1, "You must drop this weapon before selecting another weapon.\n\n");
 
-	if (gHUD.m_iHideHUDDisplay & (HIDEHUD_WEAPONS | HIDEHUD_WEAPON_SELECT) )
+	if ( HUD_IsWeaponSelectionBlocked() )
 		return;
 
 	m_flSelectionTime = gHUD.m_flTime;
@@ -860,7 +866,7 @@ void CHudAmmo::UserCmd_PrevWeapon(void)
 	if ( gHUD.m_iHideHUDDisplay & HIDEHUD_WEAPON_SELECT )
 		gEngfuncs.Con_NPrintf(1, "You must drop this weapon before selecting another weapon.\n\n");
 
-	if (gHUD.m_iHideHUDDisplay & (HIDEHUD_WEAPONS | HIDEHUD_WEAPON_SELECT) )
+	if ( HUD_IsWeaponSelectionBlocked() )
 		return;
 
 	m_flSelectionTime = gHUD.m_flTime;

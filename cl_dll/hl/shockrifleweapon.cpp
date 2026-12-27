@@ -131,6 +131,10 @@ const char *CShockRifle::GetPickupSound( void )
 
 bool CShockRifle::Deploy( void )
 {
+	if ( !m_hPlayer )
+		return false;
+
+	m_hPlayer->m_fGrappleFired = false;
 	return DefaultDeploy( GetV_Model( "models/v_shock.mdl" ), GetP_Model( "models/p_shock.mdl" ), SHOCKRIFLE_DRAW, "bow" );
 }
 

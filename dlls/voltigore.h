@@ -97,6 +97,7 @@ public:
 
 	int TakeDamage( entvars_t *pevInflictor, entvars_t *pevAttacker, float flDamage, int bitsDamageType );
 	void TraceAttack( entvars_t *pevAttacker, float flDamage, Vector vecDir, TraceResult *ptr, int bitsDamageType );
+	void IdleSound( void ) {}
 	void PainSound( void );
 	void AlertSound( void );
 	void DeathSound( void );

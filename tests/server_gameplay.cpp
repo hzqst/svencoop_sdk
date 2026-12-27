@@ -22,6 +22,7 @@
 #include "scriptevent.h"
 #include "server_support.h"
 #include "CHashStringPool.h"
+#include "CVoteManager.h"
 #include <algorithm>
 #include <cassert>
 #include <cstdlib>
@@ -103,6 +104,29 @@ static void InitEngine()
 	g_engfuncs.pfnMessageBegin = []( int, int, const float *, edict_t * ) { ++messages; };
 	g_engfuncs.pfnWriteByte = []( int ) {};
 	g_engfuncs.pfnMessageEnd = []() {};
+}
+
+static void TestKillVoteAfterDisconnect()
+{
+	g_engfuncs.pfnGetPlayerAuthId = []( edict_t * ) { return "STEAM_ID_LAN"; };
+	g_engfuncs.pfnWriteString = []( const char * ) {};
+
+	TestEdict client;
+	client.v.netname = MAKE_STRING( "target" );
+	CBasePlayer *player = GetClassPtr( (CBasePlayer *)&client.v );
+	player->m_fConnected = true;
+	CVoteManager votes;
+	votes.SetVotedPlayer( player );
+	alerts = messages = 0;
+
+	client.free = true;
+	assert( !votes.PerformVoteAction( VOTE_KILL ) );
+	assert( !alerts && !messages );
+
+	client.free = false;
+	player->m_fConnected = false;
+	assert( !votes.PerformVoteAction( VOTE_KILL ) );
+	assert( !alerts && !messages );
 }
 
 static void TestSnarkThrow()
@@ -348,6 +372,7 @@ int main()
 	auto engine = CServer_SoundEngine::GetSoundEngine();
 	engine->Initialize();
 	TestSnarkThrow();
+	TestKillVoteAfterDisconnect();
 	TestSounds();
 	TestLayHeadcrab();
 	engine->m_Sounds.emplace_back( "weapons/g_bounce3.wav" );

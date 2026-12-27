@@ -128,6 +128,7 @@ static void TestAngles()
 	struct Sample { float input, expected; };
 	const Sample cases[] = {
 		{-720, 0}, {-450, 270}, {-360, 0}, {-0.25f, 359.75f}, {-0.000001f, 0},
+		{-0.000015f, 0}, {-0.000016f, std::nextafter(360.0f, 0.0f)},
 		{0, 0}, {360, 0}, {720.25f, 0.25f}
 	};
 	for (const auto &sample : cases)

@@ -527,7 +527,11 @@ static float IN_WrapYaw(float angle)
 
 	angle = fmodf(angle, 360.0f);
 	if (angle < 0)
-		angle += 360.0f;
+	{
+		// Round to float before the comparison even when x87 retains extra precision.
+		volatile float wrapped = angle + 360.0f;
+		angle = wrapped;
+	}
 
 	// Adding a very small negative remainder can round back to 360.
 	return angle == 360.0f ? 0.0f : angle;

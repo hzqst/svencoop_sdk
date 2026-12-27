@@ -44,9 +44,6 @@ public:
 	void GetWeaponData( weapon_data_s *data );
 	void SetWeaponData( weapon_data_s *data );
 
-#ifdef CLIENT_DLL
-	int            m_iSpecialState;
-#endif
 	int            m_ReloadState;
 	float          m_flNextReload;
 	unsigned short m_usFireSpore;

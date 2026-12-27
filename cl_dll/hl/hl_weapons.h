@@ -580,7 +580,7 @@ public:
 
 	bool	UseDecrement( void ) { return true; }
 
-	int				m_iReloadEndAnim;	// second reload stage, played by WeaponIdle
+	int				m_iReserved; // Preserve the slot after moving reload state to m_iSpecialState.
 	int				m_iShell;
 	bool			m_fLegacyModel;
 	unsigned short	m_usFireM249Legacy;
@@ -617,7 +617,7 @@ public:
 
 	bool	UseDecrement( void ) { return true; }
 
-	int				m_iReloadEndAnim;	// second reload stage, played by WeaponIdle
+	int				m_iReserved; // Preserve the slot after moving reload state to m_iSpecialState.
 	int				m_iShell;
 	unsigned short	m_usSniper;
 };
@@ -735,7 +735,7 @@ public:
 #define GLOCK_BODY_PLAIN		0
 #define GLOCK_BODY_SILENCER		1
 
-// CGlock::m_iSilencerState
+// CGlock::m_iSpecialState, silencer animation WeaponIdle still has to play
 #define GLOCK_SILENCER_NONE		0
 #define GLOCK_SILENCER_ADD		1
 #define GLOCK_SILENCER_REMOVE	2
@@ -762,7 +762,6 @@ public:
 
 	bool	UseDecrement( void ) { return true; }
 
-	int				m_iSilencerState;	// silencer animation WeaponIdle still has to play
 	int				m_iShell;
 	unsigned short	m_usFireGlock1;
 	unsigned short	m_usFireGlock2;

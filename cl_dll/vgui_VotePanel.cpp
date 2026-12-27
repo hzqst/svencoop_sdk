@@ -6,8 +6,18 @@
 #include "client_support.h"
 
 #include <stdio.h>
+#include <string.h>
 
 extern hud_player_info_t g_PlayerInfoList[MAX_PLAYERS + 1];
+
+class CVotePlayerButton : public CommandButton
+{
+public:
+	using CommandButton::CommandButton;
+
+	int m_iPlayer = 0;
+	uint64 m_nSteamID = 0;
+};
 
 class CMenuHandler_VoteSelect : public ActionSignal
 {
@@ -133,7 +143,7 @@ CVotePanel::CVotePanel(int iTrans, int iRemoveMe, int x, int y, int wide, int ta
 			buttonX += buttonWide;
 
 		snprintf(text, sizeof(text), "Player %d", i);
-		m_pPlayers[i] = new CommandButton(text, (int)buttonX, (int)buttonY, (int)buttonWide, (int)buttonTall);
+		m_pPlayers[i] = new CVotePlayerButton(text, (int)buttonX, (int)buttonY, (int)buttonWide, (int)buttonTall);
 		m_pPlayers[i]->setParent(this);
 		m_pPlayers[i]->addActionSignal(new CMenuHandler_VoteSelect(MENU_VOTE, m_pPlayers[i]));
 		m_pPlayers[i]->setVisible(true);
@@ -159,15 +169,24 @@ void CVotePanel::UpdatePlayers(void)
 
 	for (int player = 1; player <= MAX_PLAYERS; player++)
 	{
-		const char *name = g_PlayerInfoList[player].name;
+		const hud_player_info_t &info = g_PlayerInfoList[player];
+		if (!info.name || !*info.name)
+			continue;
 
-		if (name && *name)
-		{
-			m_pPlayers[button]->setText(name);
-			m_pPlayers[button]->setVisible(true);
-			button++;
-		}
+		// Rows are packed, so a disconnect can move another player under the selection.
+		CVotePlayerButton *row = m_pPlayers[button++];
+		if (row == m_pActiveButton && (row->m_iPlayer != player ||
+			row->m_nSteamID != info.m_nSteamID || strcmp(row->m_sMainText, info.name)))
+			m_pActiveButton = NULL;
+
+		row->m_iPlayer = player;
+		row->m_nSteamID = info.m_nSteamID;
+		row->setText(info.name);
+		row->setVisible(true);
 	}
+
+	if (m_pActiveButton && !m_pActiveButton->isVisible())
+		m_pActiveButton = NULL;
 }
 
 void CVotePanel::Update(void)

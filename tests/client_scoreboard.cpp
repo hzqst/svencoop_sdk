@@ -55,6 +55,7 @@ extern "C" void TestClientScoreboard()
 	ScreenWidth = 640;
 	ScreenHeight = 480;
 	gEngfuncs.pfnRandomLong = [](int32 low, int32) { return low; };
+	gEngfuncs.GetClientTime = []() { return 1.0f; };
 	gEngfuncs.Con_DPrintf = IgnorePrint;
 	gEngfuncs.Con_Printf = IgnorePrint;
 	gEngfuncs.pfnRegisterVariable = [](char *, char *, int) -> cvar_t * { return nullptr; };

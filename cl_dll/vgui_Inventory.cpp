@@ -5,6 +5,7 @@
 #include "cl_util.h"
 #include "parsemsg.h"
 #include "vgui_Inventory.h"
+#include "client_sound.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -517,7 +518,7 @@ void CInventoryPanel::FireAction(const char *action)
 	if (*command)
 	{
 		gEngfuncs.pfnClientCmd(command);
-		gEngfuncs.pfnPlaySoundByName("misc/talk.wav", 1);
+		CClient_SoundEngine::GetSoundEngine()->Play2DSound("misc/talk.wav", 1);
 	}
 
 	gViewPort->HideTopMenu();

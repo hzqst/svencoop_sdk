@@ -1165,7 +1165,7 @@ static void TestWorldModels()
 
 	StandardWeaponModels &weapon = g_pStandardWeaponModels[1];
 	const auto original = weapon;
-	weapon = { "models/v_test.mdl", "models/w_test.mdl", "models/p_test.mdl" };
+	weapon = StandardWeaponModels{ "models/v_test.mdl", "models/w_test.mdl", "models/p_test.mdl" };
 	models.clear();
 	world.PrecacheStandardWeaponModels();
 	const auto view = std::find( models.begin(), models.end(), weapon.view );

@@ -20,6 +20,7 @@
 #include "gamerules.h"
 #include "squeakgrenade.h"
 #include "squadtalkmonster.h"
+#include "voltigore.h"
 #include "CMap.h"
 #include "WorldModels.h"
 #include "item_inventory.h"
@@ -103,6 +104,7 @@ extern "C" void monster_houndeye( entvars_t * );
 extern "C" void monster_ichthyosaur( entvars_t * );
 extern "C" void monster_kingpin( entvars_t * );
 extern "C" void kingpin_teleport_check( entvars_t * );
+extern "C" void voltigoreshock( entvars_t * );
 
 static edict_t *nextEntity;
 static int alerts;
@@ -2390,6 +2392,92 @@ static void TestKingpin()
 	g_engfuncs = savedEngine;
 }
 
+static void TestVoltigores()
+{
+	TestEdict adult, baby, enemy, shock;
+	auto volt = GetClassPtr( (CVoltigore *)&adult.v );
+	auto young = GetClassPtr( (CBabyVoltigore *)&baby.v );
+	auto target = GetClassPtr( (CBaseEntity *)&enemy.v );
+	for ( CBaseMonster *monster : { static_cast<CBaseMonster *>( volt ), static_cast<CBaseMonster *>( young ) } )
+	{
+		assert( R_NO == monster->IRelationship( nullptr ) );
+		for ( auto name : { "monster_alien_grunt", "monster_babygarg", "monster_gargantua" } )
+		{
+			enemy.v.classname = MAKE_STRING( name );
+			assert( R_NM == monster->IRelationship( target ) );
+		}
+		monster->m_fPlayerAlly = true;
+		assert( R_NM != monster->IRelationship( target ) );
+		monster->m_fPlayerAlly = false;
+	}
+
+	voltigoreshock( &shock.v );
+	CBaseEntity::Instance( &shock )->Spawn();
+	assert( kRenderTransAdd == shock.v.rendermode && 200 == shock.v.renderamt );
+
+	auto savedEngine = g_engfuncs;
+	auto savedGlobals = *gpGlobals;
+	constexpr int beamCount = 10;
+	constexpr int firstGib = beamCount + 1; // The explosion sprite follows the beams.
+	constexpr int entityCount = firstGib + beamCount;
+	TestEdict effects[entityCount];
+	static TestEdict *entities;
+	static int created, draws;
+	entities = effects;
+	created = draws = 0;
+	g_engfuncs.pfnCreateEntity = []() -> edict_t * {
+		assert( created < entityCount );
+		return &entities[created++];
+	};
+	g_engfuncs.pfnIndexOfEdict = []( const edict_t *ed ) {
+		for ( int i = 0; i < created; ++i )
+			if ( &entities[i] == ed )
+				return i + 1;
+		return 0;
+	};
+	g_engfuncs.pfnPEntityOfEntIndex = []( int index ) -> edict_t * {
+		return index > 0 && index <= created ? &entities[index - 1] : nullptr;
+	};
+	g_engfuncs.pfnModelFrames = []( int ) { return 1; };
+	g_engfuncs.pfnMakeVectors = []( const float * ) {
+		gpGlobals->v_forward = Vector( 1, 0, 0 );
+		gpGlobals->v_up = Vector( 0, 1, 0 );
+		gpGlobals->v_right = Vector( 0, 0, 1 );
+	};
+	g_engfuncs.pfnRandomFloat = []( float low, float high ) {
+		int axis = draws++ % 3;
+		assert( ( axis == 1 ? 0 : -1 ) == low && 1 == high );
+		return axis == 0 ? -1.0f : axis == 1 ? 0.5f : 1.0f;
+	};
+	g_engfuncs.pfnTraceLine = []( const float *, const float *end, int, edict_t *, TraceResult *tr ) {
+		*tr = {};
+		tr->vecEndPos = Vector( end );
+#ifdef _WIN32
+		assert( Vector( 256, 128, -256 ) == tr->vecEndPos );
+#else
+		assert( Vector( -256, 128, 256 ) == tr->vecEndPos );
+#endif
+	};
+	volt->CreateDeathBeams();
+	assert( beamCount == created && beamCount * 3 == draws );
+	g_engfuncs.pfnRandomFloat = savedEngine.pfnRandomFloat;
+	g_engfuncs.pfnTraceLine = savedEngine.pfnTraceLine;
+	volt->SpawnGibs();
+	assert( entityCount == created );
+	assert( kRenderTransAdd == effects[beamCount].v.rendermode );
+	assert( Vector( 200, 200, 95 ) == effects[beamCount].v.rendercolor );
+	for ( int i = 0; i < beamCount; ++i )
+	{
+		assert( SOLID_TRIGGER == effects[firstGib + i].v.solid );
+		auto beam = static_cast<CBeam *>( CBaseEntity::Instance( &effects[i] ) );
+		assert( firstGib + i + 1 == beam->GetStartEntity() );
+		int adjacent = i == beamCount - 1 ? i - 1 : i + 1;
+		assert( firstGib + adjacent + 1 == beam->GetEndEntity() );
+	}
+	g_engfuncs = savedEngine;
+	*gpGlobals = savedGlobals;
+}
+
 static void TestAlienModels()
 {
 	auto savedEngine = g_engfuncs;
@@ -2516,6 +2604,7 @@ int main()
 	TestAlienMovement();
 	engine->Initialize();
 	TestKingpin();
+	TestVoltigores();
 	TestAlienModels();
 	g_pGameRules = nullptr;
 }

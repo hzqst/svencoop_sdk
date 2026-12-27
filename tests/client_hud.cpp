@@ -5,6 +5,7 @@
 
 #include "hud.h"
 #include "cl_util.h"
+#include "com_weapons.h"
 #include "cl_entity.h"
 #include "event_api.h"
 #include "ev_sven_events.h"
@@ -13,8 +14,6 @@
 #include "ammohistory.h"
 #include <cassert>
 #include <cstring>
-
-extern cvar_t *cl_lw;
 
 static float clientTime;
 static int spinSounds;
@@ -139,4 +138,13 @@ extern "C" void TestClientHud()
 	TestViewMode();
 	TestMapReset();
 	TestSharedAmmoSprites();
+
+	gHUD.m_iHideHUDDisplay = HIDEHUD_WEAPONS;
+	assert(HUD_IsWeaponSelectionBlocked());
+	gHUD.m_iHideHUDDisplay = HIDEHUD_WEAPON_SELECT;
+	assert(HUD_IsWeaponSelectionBlocked());
+	gHUD.m_iHideHUDDisplay = HIDEHUD_CROSSHAIR;
+	assert(!HUD_IsWeaponSelectionBlocked());
+	gHUD.m_iHideHUDDisplay = 0;
+	assert(!HUD_IsWeaponSelectionBlocked());
 }

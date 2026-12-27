@@ -179,7 +179,7 @@ void CMP5::PrimaryAttack( void )
 
 		m_hPlayer->FireBullets( 1, vecSrc, vecAiming, vecSpread, 8192, BULLET_PLAYER_MP5, 2, (int)m_flCustomDmg, NULL, FBDM_DRAW );
 
-		PLAYBACK_EVENT_FULL( FEV_NOTHOST, NULL, m_usMP5, 0.0, (float *)&g_vecZero, (float *)&g_vecZero, 0.0, 0.0, 0, 0, 1, 0 );
+		PLAYBACK_EVENT_FULL( FEV_NOTHOST, m_hPlayer->edict(), m_usMP5, 0.0, (float *)&g_vecZero, (float *)&g_vecZero, 0.0, 0.0, 0, 0, 1, 0 );
 	}
 	else
 	{

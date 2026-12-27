@@ -609,7 +609,7 @@ void CPlayerAmmo::Precache( void )
 
 bool CPlayerAmmo::AddAmmo( CBaseEntity *pOther )
 {
-	if ( pOther->GiveAmmo( m_iAmmoGive, (char *)m_pszAmmoName, m_iMaxCarry ) == -1 )
+	if ( pOther->GiveAmmo( m_iAmmoGive, m_pszAmmoName, m_iMaxCarry, false ) == -1 )
 		return false;
 
 	EMIT_SOUND_DYN( ENT( pev ), CHAN_ITEM, GetPickupSound(), 1.0, ATTN_NORM, 0, PITCH_NORM );
@@ -1050,9 +1050,9 @@ void HUD_WeaponsPostThink( local_state_s *from, local_state_s *to, usercmd_t *cm
 	// Assume that we are not going to switch weapons
 	to->client.m_iId					= from->client.m_iId;
 
-	// Now see if we issued a changeweapon command ( and we're not dead )
-	if ( cmd->weaponselect && player.pev->viewmodel
-	     && ( player.pev->deadflag != ( DEAD_DISCARDBODY + 1 ) ) )
+	// A switch can restore a missing viewmodel unless weapons or selection are blocked.
+	if ( cmd->weaponselect && player.pev->deadflag != ( DEAD_DISCARDBODY + 1 )
+	     && !( player.pev->flags & FL_NOWEAPONS ) && !HUD_IsWeaponSelectionBlocked() )
 	{
 		// Switched to a different weapon?
 		if ( from->weapondata[ cmd->weaponselect ].m_iId == cmd->weaponselect )

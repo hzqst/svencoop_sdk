@@ -17,6 +17,8 @@ class TestApp : public vgui::App
 public:
 	TestApp() : vgui::App(true) {}
 	void main(int, char **) override {}
+	// Headless tests have no VGUI surface to supply a cursor position.
+	void getCursorPos(int &x, int &y) override { x = y = -1; }
 };
 
 int main(int argc, char **argv)

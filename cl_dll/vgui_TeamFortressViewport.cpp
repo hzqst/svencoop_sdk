@@ -658,6 +658,8 @@ void TeamFortressViewport::Initialize()
 	memset(m_szServerName, 0, sizeof(m_szServerName));
 	memset(m_szServerHostname, 0, sizeof(m_szServerHostname));
 	memset(m_sMapName, 0, sizeof(m_sMapName));
+	m_sNextMapName[0] = 0;
+	gHUD.m_flTimeEnd = 0;
 	sprintf(m_szServerName, "Sven Co-op " SVEN_GAME_VERSION_STRING);
 	for (int i = 0; i < 5; i++)
 	{

@@ -17,6 +17,8 @@
 #include<VGUI_BitmapTGA.h>
 #include "../game_shared/vgui_listbox.h"
 
+#include "client_support.h"
+
 #include <ctype.h>
 
 #define MAX_SCORES					10
@@ -161,10 +163,10 @@ public:
 	{
 		// strip any non-alnum characters from the end
 		char buf[512];
-		strcpy(buf, text);
+		UTIL_CopyString(buf, text, sizeof(buf));
 
 		int len = strlen(buf);
-		while (len && isspace(buf[--len]))
+		while (len && isspace((unsigned char)buf[--len]))
 		{
 			buf[len] = 0;
 		}
@@ -280,6 +282,7 @@ private:
 	BitmapTGA		*m_pExtrasIcons[6];
 	BitmapTGA		*m_pAdminIcon;
 	BitmapTGA		*m_pOwnerIcon;
+	int PlayerAtRow(int row) const;
 	CLabelHeader*	GetPlayerEntry(int x, int y)	{return &m_PlayerEntries[x][y];}
 
 public:

@@ -47,5 +47,16 @@ extern "C" void TestClientMedia()
 	assert(!MediaPlayer.PlaySong());
 	assert(2 == messages && 0 == MediaPlayer.m_iSongIndex);
 	assert(MEDIA_STOPPED == MediaPlayer.m_State);
+
+	// Stop the playlist before HUD_Shutdown tears down the sound engine.
+	MediaPlayer.m_bPlaylistLoaded = true;
+	MediaPlayer.m_State = MEDIA_PAUSED;
+	MediaPlayer.m_iPausePosition = 500;
+	gHUD.Shutdown();
+	assert(MEDIA_STOPPED == MediaPlayer.m_State);
+	assert(!MediaPlayer.m_bPlaylistLoaded && 0 == MediaPlayer.m_iPausePosition);
+	assert(engine.m_bSoundListLoaded);
+	gHUD.Shutdown();
+	assert(MEDIA_STOPPED == MediaPlayer.m_State);
 	engine.m_bSoundListLoaded = false;
 }

@@ -77,8 +77,6 @@ static void TestSporeReload( CSporeLauncher &launcher )
 extern "C" void TestClientWeapons()
 {
 	gEngfuncs.pfnWeaponAnim = []( int, int ) {};
-	// HUD shutdown initializes the Discord party ID even without a running engine.
-	gEngfuncs.pfnRandomLong = []( int32 low, int32 ) { return low; };
 	edict_t owner{};
 	CBasePlayer player{};
 	player.pev = &owner.v;

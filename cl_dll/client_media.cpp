@@ -315,7 +315,7 @@ bool CMediaPlayer::PlaySong(void)
 
 	char text[512];
 
-	_snprintf(text, sizeof(text), "* Unknown file: %s:\n", m_Songs[0]);
+	_snprintf(text, sizeof(text), "* Unknown file: %s:\n", m_Songs[m_iSongIndex]);
 	text[sizeof(text) - 1] = 0;
 	gHUD.m_SayText.Print(text, sizeof(text));
 	Shutdown();
